@@ -28,7 +28,7 @@ x-vllm-common: &vllm-common
   restart: unless-stopped
   ipc: host
   ports:
-    - "${VLLM_PORT:-8000}:8000"
+    - "127.0.0.1:${VLLM_PORT:-8000}:8000"
   volumes:
     - luminapath-vllm-hf-cache:/root/.cache/huggingface
   command: *vllm-command

@@ -23,7 +23,7 @@ LABEL org.opencontainers.image.licenses="AGPL-3.0-only" \
       org.opencontainers.image.revision=$SOURCE_REVISION
 WORKDIR /usr/share/nginx/html
 
-COPY src/LuminaPath.MobileApp/docker/nginx.conf /etc/nginx/conf.d/default.conf
+COPY src/LuminaPath.MobileApp/docker/nginx.conf /etc/nginx/luminapath.conf.template
 COPY src/LuminaPath.MobileApp/docker/99-luminapath-env.sh /docker-entrypoint.d/99-luminapath-env.sh
 RUN chmod +x /docker-entrypoint.d/99-luminapath-env.sh
 
