@@ -22,9 +22,10 @@ public sealed partial class GameImportPipeline
         CancellationToken cancellationToken = default)
     {
         await using var context = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
-        var games = await LoadGames(context)
+        var games = await LoadGames(context, user.Id)
             .AsNoTracking()
             .ToListAsync(cancellationToken);
+        var index = new GameLookupIndex(games);
 
         var result = new GameImportPreviewResult();
         var sequence = 1;
@@ -64,7 +65,7 @@ public sealed partial class GameImportPipeline
                     continue;
                 }
 
-                var game = FindGame(games, item);
+                var game = index.FindGame(item);
                 if (game is null)
                 {
                     preview.GameAction = "Create";
@@ -112,7 +113,8 @@ public sealed partial class GameImportPipeline
         CancellationToken cancellationToken = default)
     {
         await using var context = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
-        var games = await LoadGames(context).ToListAsync(cancellationToken);
+        var games = await LoadGames(context, user.Id).ToListAsync(cancellationToken);
+        var index = new GameLookupIndex(games);
         var names = new HashSet<string>(games.Select(game => game.Name), StringComparer.OrdinalIgnoreCase);
         var result = new GameImportResult();
         var sequence = 1;
@@ -138,12 +140,13 @@ public sealed partial class GameImportPipeline
                     continue;
                 }
 
-                var game = FindGame(games, item);
+                var game = index.FindGame(item);
                 if (game is null)
                 {
                     game = CreateGame(item, names);
                     games.Add(game);
                     context.Games.Add(game);
+                    index.Register(game);
                     result.CreatedGames++;
                 }
                 else
@@ -153,6 +156,7 @@ public sealed partial class GameImportPipeline
                 }
 
                 EnsureExternalId(game, item);
+                index.RegisterExternalIds(game);
                 game.MyGames ??= new List<MyGame>();
                 var myGame = game.MyGames.FirstOrDefault(entry => entry.LuminaUserId == user.Id);
                 if (myGame is null)

@@ -16,31 +16,79 @@ public sealed partial class GameImportPipeline
         ExternalMediaProvider.Rawg
     ];
 
-    private static IQueryable<Game> LoadGames(LuminaPathDbContext context)
+    private static IQueryable<Game> LoadGames(LuminaPathDbContext context, string userId)
     {
         return context.Games
             .Include(game => game.ExternalIds)
-            .Include(game => game.MyGames!)
+            .Include(game => game.MyGames!.Where(myGame => myGame.LuminaUserId == userId))
                 .ThenInclude(myGame => myGame.MyGameInfo)
             .AsSplitQuery();
     }
 
-    private static Game? FindGame(IEnumerable<Game> games, GameImportItem item)
+    private sealed class GameLookupIndex
     {
-        foreach (var candidateExternalId in GetExternalIds(item))
-        {
-            var byExternalId = games.FirstOrDefault(game =>
-                game.ExternalIds.Any(externalId =>
-                    externalId.Provider == candidateExternalId.Key
-                    && externalId.ExternalId.Equals(candidateExternalId.Value, StringComparison.OrdinalIgnoreCase)));
+        private readonly Dictionary<(ExternalMediaProvider Provider, string ExternalId), Game> _byExternalId = new(ExternalIdKeyComparer.Instance);
+        private readonly Dictionary<string, Game> _byName = new(StringComparer.OrdinalIgnoreCase);
 
-            if (byExternalId is not null)
+        public GameLookupIndex(IEnumerable<Game> games)
+        {
+            foreach (var game in games)
             {
-                return byExternalId;
+                Register(game);
             }
         }
 
-        return games.FirstOrDefault(game => game.Name.Equals(item.Name, StringComparison.OrdinalIgnoreCase));
+        public void Register(Game game)
+        {
+            if (!string.IsNullOrWhiteSpace(game.Name))
+            {
+                _byName.TryAdd(game.Name, game);
+            }
+
+            RegisterExternalIds(game);
+        }
+
+        public void RegisterExternalIds(Game game)
+        {
+            if (game.ExternalIds is null)
+            {
+                return;
+            }
+
+            foreach (var ext in game.ExternalIds)
+            {
+                if (!string.IsNullOrWhiteSpace(ext.ExternalId))
+                {
+                    _byExternalId.TryAdd((ext.Provider, ext.ExternalId), game);
+                }
+            }
+        }
+
+        public Game? FindGame(GameImportItem item)
+        {
+            foreach (var candidateExternalId in GetExternalIds(item))
+            {
+                if (_byExternalId.TryGetValue((candidateExternalId.Key, candidateExternalId.Value), out var byExternalId))
+                {
+                    return byExternalId;
+                }
+            }
+
+            return !string.IsNullOrWhiteSpace(item.Name) && _byName.TryGetValue(item.Name, out var byName)
+                ? byName
+                : null;
+        }
+
+        private sealed class ExternalIdKeyComparer : IEqualityComparer<(ExternalMediaProvider Provider, string ExternalId)>
+        {
+            public static readonly ExternalIdKeyComparer Instance = new();
+
+            public bool Equals((ExternalMediaProvider Provider, string ExternalId) x, (ExternalMediaProvider Provider, string ExternalId) y)
+                => x.Provider == y.Provider && string.Equals(x.ExternalId, y.ExternalId, StringComparison.OrdinalIgnoreCase);
+
+            public int GetHashCode((ExternalMediaProvider Provider, string ExternalId) obj)
+                => HashCode.Combine(obj.Provider, StringComparer.OrdinalIgnoreCase.GetHashCode(obj.ExternalId));
+        }
     }
 
     private static Game CreateGame(GameImportItem item, HashSet<string> names)

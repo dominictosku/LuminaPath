@@ -96,12 +96,19 @@ namespace LuminaPath.Infrastructure.Services.ModelServices
         public async Task<int> MarkConversationReadAsync(string userId, string otherUserId)
         {
             await using var dbContext = await _dbContextFactory.CreateDbContextAsync();
-            var unread = await dbContext.DirectMessages
+            var now = UtcNow;
+            var query = dbContext.DirectMessages
                 .Where(message => message.RecipientId == userId
                     && message.SenderId == otherUserId
-                    && message.ReadAt == null)
-                .ToListAsync();
-            var now = UtcNow;
+                    && message.ReadAt == null);
+
+            if (dbContext.Database.IsRelational())
+            {
+                return await query.ExecuteUpdateAsync(
+                    setters => setters.SetProperty(message => message.ReadAt, now));
+            }
+
+            var unread = await query.ToListAsync();
             foreach (var message in unread)
             {
                 message.ReadAt = now;

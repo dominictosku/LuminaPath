@@ -19,8 +19,24 @@ public sealed class BrowseLibraryService
     {
         await using var context = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
 
+        var games = await context.Games
+            .AsNoTracking()
+            .Include(game => game.Image)
+            .Where(game => game.ReleaseDate != null && game.ParentGameId == null)
+            .OrderByDescending(game => game.ReleaseDate)
+            .Take(MaxReleaseItems)
+            .ToListAsync(cancellationToken);
+
+        if (games.Count == 0)
+        {
+            return Array.Empty<BrowseItemDto>();
+        }
+
+        var gameIds = games.Select(game => game.Id).ToList();
+
         var addedCounts = await context.MyGames
             .AsNoTracking()
+            .Where(myGame => gameIds.Contains(myGame.GameId))
             .GroupBy(myGame => myGame.GameId)
             .Select(group => new
             {
@@ -29,21 +45,20 @@ public sealed class BrowseLibraryService
             })
             .ToDictionaryAsync(row => row.GameId, row => row.Count, cancellationToken);
 
-        var userEntries = string.IsNullOrWhiteSpace(userId)
-            ? new Dictionary<int, MyGame>()
-            : await context.MyGames
+        var userEntries = new Dictionary<int, MyGame>();
+        if (!string.IsNullOrWhiteSpace(userId))
+        {
+            var myGames = await context.MyGames
                 .AsNoTracking()
                 .Include(myGame => myGame.MyGameInfo)
-                .Where(myGame => myGame.LuminaUserId == userId)
-                .ToDictionaryAsync(myGame => myGame.GameId, cancellationToken);
+                .Where(myGame => myGame.LuminaUserId == userId && gameIds.Contains(myGame.GameId))
+                .ToListAsync(cancellationToken);
 
-        var games = await context.Games
-            .AsNoTracking()
-            .Include(game => game.Image)
-            .Where(game => game.ReleaseDate != null && game.ParentGameId == null)
-            .OrderByDescending(game => game.ReleaseDate)
-            .Take(MaxReleaseItems)
-            .ToListAsync(cancellationToken);
+            foreach (var entry in myGames)
+            {
+                userEntries.TryAdd(entry.GameId, entry);
+            }
+        }
 
         return games
             .Select(game => new BrowseItemDto
@@ -69,8 +84,24 @@ public sealed class BrowseLibraryService
     {
         await using var context = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
 
+        var animes = await context.Animes
+            .AsNoTracking()
+            .Include(anime => anime.Image)
+            .Where(anime => anime.ReleaseDate != null && anime.ParentAnimeId == null)
+            .OrderByDescending(anime => anime.ReleaseDate)
+            .Take(MaxReleaseItems)
+            .ToListAsync(cancellationToken);
+
+        if (animes.Count == 0)
+        {
+            return Array.Empty<BrowseItemDto>();
+        }
+
+        var animeIds = animes.Select(anime => anime.Id).ToList();
+
         var addedCounts = await context.MyAnimes
             .AsNoTracking()
+            .Where(myAnime => animeIds.Contains(myAnime.AnimeId))
             .GroupBy(myAnime => myAnime.AnimeId)
             .Select(group => new
             {
@@ -79,20 +110,19 @@ public sealed class BrowseLibraryService
             })
             .ToDictionaryAsync(row => row.AnimeId, row => row.Count, cancellationToken);
 
-        var userEntries = string.IsNullOrWhiteSpace(userId)
-            ? new Dictionary<int, MyAnime>()
-            : await context.MyAnimes
+        var userEntries = new Dictionary<int, MyAnime>();
+        if (!string.IsNullOrWhiteSpace(userId))
+        {
+            var myAnimes = await context.MyAnimes
                 .AsNoTracking()
-                .Where(myAnime => myAnime.LuminaUserId == userId)
-                .ToDictionaryAsync(myAnime => myAnime.AnimeId, cancellationToken);
+                .Where(myAnime => myAnime.LuminaUserId == userId && animeIds.Contains(myAnime.AnimeId))
+                .ToListAsync(cancellationToken);
 
-        var animes = await context.Animes
-            .AsNoTracking()
-            .Include(anime => anime.Image)
-            .Where(anime => anime.ReleaseDate != null && anime.ParentAnimeId == null)
-            .OrderByDescending(anime => anime.ReleaseDate)
-            .Take(MaxReleaseItems)
-            .ToListAsync(cancellationToken);
+            foreach (var entry in myAnimes)
+            {
+                userEntries.TryAdd(entry.AnimeId, entry);
+            }
+        }
 
         return animes
             .Select(anime => new BrowseItemDto

@@ -194,8 +194,8 @@ public sealed class DatabaseBackupService
         {
             if (completed)
             {
-                _logger.LogWarning("Remote backup upload failed ({ErrorType}); local backup retained.", ex.GetType().Name);
-                return new FailedResult("Database dump created locally, but its remote upload failed. The local backup was retained; check Google Drive authorization, quota and connectivity.");
+                _logger.LogWarning(ex, "Remote backup upload failed ({ErrorType}); local backup retained.", ex.GetType().Name);
+                return new FailedResult("Database dump created locally, but its remote upload failed. The local backup was retained; check your configured remote storage authorization, quota and connectivity.");
             }
             DeletePartialBackup(filePath);
             _logger.LogWarning(ex, "Could not create PostgreSQL backup.");

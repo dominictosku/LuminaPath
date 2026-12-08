@@ -149,12 +149,17 @@ public sealed partial class BackgroundJobService
     {
         var cutoff = _now().AddDays(-Math.Max(retentionDays, 1));
         await using var context = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
-        var oldJobs = await context.BackgroundJobs
+        var query = context.BackgroundJobs
             .Where(job => job.Status != BackgroundJobStatus.Pending
                 && job.Status != BackgroundJobStatus.Running
-                && (job.CompletedAt ?? job.CreatedAt) < cutoff)
-            .ToListAsync(cancellationToken);
+                && (job.CompletedAt ?? job.CreatedAt) < cutoff);
 
+        if (context.Database.IsRelational())
+        {
+            return await query.ExecuteDeleteAsync(cancellationToken);
+        }
+
+        var oldJobs = await query.ToListAsync(cancellationToken);
         context.BackgroundJobs.RemoveRange(oldJobs);
         await context.SaveChangesAsync(cancellationToken);
         return oldJobs.Count;
