@@ -15,7 +15,9 @@ public abstract partial class MediaModelService<TMedia, TUserMedia> : GenericMod
     public virtual async Task<List<TMedia>> GetDropdownMedia(string? searchName = null)
     {
         await using var context = await GetDbContextAsync();
-        IQueryable<TMedia> query = context.Set<TMedia>().Include(media => media.Image);
+        IQueryable<TMedia> query = context.Set<TMedia>()
+            .AsNoTracking()
+            .Include(media => media.Image);
 
         if (!string.IsNullOrWhiteSpace(searchName))
         {
@@ -34,6 +36,7 @@ public abstract partial class MediaModelService<TMedia, TUserMedia> : GenericMod
     {
         await using var context = await GetDbContextAsync();
         IQueryable<TMedia> query = context.Set<TMedia>()
+            .AsNoTracking()
             .Include(media => media.Image)
             .Where(parentFilter);
 
@@ -75,7 +78,9 @@ public abstract partial class MediaModelService<TMedia, TUserMedia> : GenericMod
         IEnumerable<string>? includes = null)
     {
         await using var context = await GetDbContextAsync();
-        IQueryable<TMedia> entities = GetEntities(context).Include(media => media.Image);
+        IQueryable<TMedia> entities = GetEntities(context)
+            .AsNoTracking()
+            .Include(media => media.Image);
         entities = IncludeUserLibrary(entities, userId);
 
         var composedFilter = ComposeFilter(mediaFilter, userId, filter);
@@ -106,7 +111,9 @@ public abstract partial class MediaModelService<TMedia, TUserMedia> : GenericMod
         }
 
         await using var context = await GetDbContextAsync();
-        IQueryable<TMedia> query = context.Set<TMedia>().Include(media => media.Image);
+        IQueryable<TMedia> query = context.Set<TMedia>()
+            .AsNoTracking()
+            .Include(media => media.Image);
 
         if (userId != null)
         {

@@ -81,6 +81,7 @@ public sealed class ChatService
         for (var iteration = 0; iteration < settings.MaxToolIterations; iteration++)
         {
             var assistantBlocks = new List<AnthropicContentBlock>();
+            var pendingText = new StringBuilder();
             var toolUseBuffers = new Dictionary<int, ToolUseBuffer>();
             string? stopReason = null;
             var hadError = false;
@@ -95,10 +96,11 @@ public sealed class ChatService
                 {
                     case TextDeltaEvent text:
                         yield return new ChatTextEvent(text.Text);
-                        AppendText(assistantBlocks, text.Text);
+                        pendingText.Append(text.Text);
                         break;
 
                     case ToolUseStartEvent start:
+                        FlushPendingText(assistantBlocks, pendingText);
                         toolUseBuffers[start.Index] = new ToolUseBuffer { Id = start.Id, Name = start.Name };
                         break;
 
@@ -112,6 +114,7 @@ public sealed class ChatService
                     case ContentBlockStopEvent stop:
                         if (toolUseBuffers.TryGetValue(stop.Index, out var done))
                         {
+                            FlushPendingText(assistantBlocks, pendingText);
                             assistantBlocks.Add(BuildToolUseBlock(done));
                         }
                         break;
@@ -126,6 +129,8 @@ public sealed class ChatService
                         break;
                 }
             }
+
+            FlushPendingText(assistantBlocks, pendingText);
 
             if (hadError)
             {
@@ -192,15 +197,12 @@ public sealed class ChatService
             .ToList();
     }
 
-    private static void AppendText(List<AnthropicContentBlock> blocks, string text)
+    private static void FlushPendingText(List<AnthropicContentBlock> blocks, StringBuilder pendingText)
     {
-        if (blocks.Count > 0 && blocks[^1] is TextBlock last)
+        if (pendingText.Length > 0)
         {
-            blocks[^1] = new TextBlock(last.Text + text);
-        }
-        else
-        {
-            blocks.Add(new TextBlock(text));
+            blocks.Add(new TextBlock(pendingText.ToString()));
+            pendingText.Clear();
         }
     }
 

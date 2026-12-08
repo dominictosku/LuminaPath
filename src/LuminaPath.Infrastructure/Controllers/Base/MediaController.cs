@@ -46,8 +46,19 @@ public abstract class MediaController<TMedia, TMediaDto, TService, TUserMedia> :
         var includes = extraIncludes.Length == 0
             ? Includes
             : Includes.Concat(extraIncludes);
-        var result = await MediaService.GetByIdAndMap<TMediaDto>(id, includes, userId);
-        return Ok(result);
+        try
+        {
+            var result = await MediaService.GetByIdAndMap<TMediaDto>(id, includes, userId);
+            return Ok(result);
+        }
+        catch (KeyNotFoundException)
+        {
+            return NotFound();
+        }
+        catch (ArgumentNullException)
+        {
+            return NotFound();
+        }
     }
 
     // ---------------------------------------------------------------------

@@ -6,6 +6,7 @@ using LuminaPath.Infrastructure.Identity;
 using LuminaPath.Infrastructure.Services.ModelServices.Base;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.AspNetCore.RateLimiting;
 using System.Linq.Expressions;
 
@@ -79,9 +80,8 @@ namespace LuminaPath.Infrastructure.Controllers.Base
             var entity = Mapper.Map<TEntity>(viewModel);
             var result = await _service.PostAsync(entity, user);
             return result.Match<ActionResult>(
-                m => CreatedAtAction("GetById", new { id = viewModel.Id }, Mapper.Map<TEntityDto>(m)),
-                f => BadRequest(f)
-                );
+                m => CreatedAtAction("GetById", new { id = m.Id }, Mapper.Map<TEntityDto>(m)),
+                FailureToActionResult);
         }
 
         [HttpPut("{id}")]
@@ -115,7 +115,7 @@ namespace LuminaPath.Infrastructure.Controllers.Base
             var result = await _service.PutAsync(entity, user);
             return result.Match<IActionResult>(
                 m => Ok(Mapper.Map<TEntityDto>(m)),
-                f => BadRequest(f));
+                FailureToActionResult);
         }
 
         [HttpDelete("{id}")]
@@ -127,23 +127,25 @@ namespace LuminaPath.Infrastructure.Controllers.Base
                 return LoginRequired();
             }
 
-            try
-            {
-                _ = await _service.GetById(id, user.Id);
-            }
-            catch (KeyNotFoundException)
-            {
-                return NotFound(new FailedResult("Entry not found"));
-            }
-            catch (ArgumentNullException)
-            {
-                return NotFound(new FailedResult("Entry not found"));
-            }
-
             var result = await _service.DeleteAsync(id, user);
             return result.Match<IActionResult>(
                 m => Ok(),
                 f => NotFound(f));
+        }
+
+        protected ActionResult FailureToActionResult(FailedResult failure)
+        {
+            if (failure is ValidationFailed validation)
+            {
+                var modelState = new ModelStateDictionary();
+                foreach (var error in validation.Errors)
+                {
+                    modelState.AddModelError(error.PropertyName, error.ErrorMessage);
+                }
+                return ValidationProblem(modelState);
+            }
+
+            return BadRequest(failure);
         }
     }
 }

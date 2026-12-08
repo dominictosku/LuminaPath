@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -184,5 +185,5 @@ public sealed class GoogleCalendarController : AuthorizedControllerBase
     // Relative redirect so the browser resolves it against the current origin
     // (the SPA frontend that proxies /api, or the Blazor app), not a fixed host.
     private static string BuildReturn(string returnPath, string status)
-        => $"{returnPath}?google={status}";
+        => QueryHelpers.AddQueryString(returnPath, "google", status);
 }

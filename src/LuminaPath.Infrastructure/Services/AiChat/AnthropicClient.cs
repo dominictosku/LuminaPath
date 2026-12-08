@@ -76,72 +76,79 @@ public sealed class AnthropicClient : IAiProvider
         httpRequest.Content = JsonContent.Create(request, options: SerializerOptions);
 
         HttpResponseMessage? response = null;
-        string? sendError = null;
         try
         {
-            response = await _http.SendAsync(httpRequest, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            _logger.LogError(ex, "Failed to call Anthropic API");
-            sendError = "Could not reach the AI service.";
-        }
-
-        if (sendError is not null)
-        {
-            yield return new StreamErrorEvent(sendError);
-            yield break;
-        }
-
-        if (response is null || !response.IsSuccessStatusCode)
-        {
-            var body = response is null ? "" : await response.Content.ReadAsStringAsync(cancellationToken);
-            _logger.LogWarning("Anthropic API returned {Status}: {Body}", (int?)response?.StatusCode ?? 0, body);
-            yield return new StreamErrorEvent($"AI service error ({(int?)response?.StatusCode ?? 0}).");
-            yield break;
-        }
-
-        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
-        using var reader = new StreamReader(stream);
-
-        string? currentEvent = null;
-        while (!cancellationToken.IsCancellationRequested)
-        {
-            var line = await reader.ReadLineAsync(cancellationToken);
-            if (line is null) break;
-
-            if (line.Length == 0)
-            {
-                currentEvent = null;
-                continue;
-            }
-
-            if (line.StartsWith("event:", StringComparison.Ordinal))
-            {
-                currentEvent = line[6..].Trim();
-                continue;
-            }
-
-            if (!line.StartsWith("data:", StringComparison.Ordinal)) continue;
-
-            var payload = line[5..].Trim();
-            if (payload.Length == 0) continue;
-
-            AnthropicStreamEvent? parsed;
+            string? sendError = null;
             try
             {
-                parsed = ParseEvent(currentEvent, payload);
+                response = await _http.SendAsync(httpRequest, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                _logger.LogWarning(ex, "Failed to parse SSE payload: {Payload}", payload);
-                continue;
+                _logger.LogError(ex, "Failed to call Anthropic API");
+                sendError = "Could not reach the AI service.";
             }
 
-            if (parsed is not null)
+            if (sendError is not null)
             {
-                yield return parsed;
+                yield return new StreamErrorEvent(sendError);
+                yield break;
             }
+
+            if (response is null || !response.IsSuccessStatusCode)
+            {
+                var body = response is null ? "" : await response.Content.ReadAsStringAsync(cancellationToken);
+                _logger.LogWarning("Anthropic API returned {Status}: {Body}", (int?)response?.StatusCode ?? 0, body);
+                yield return new StreamErrorEvent($"AI service error ({(int?)response?.StatusCode ?? 0}).");
+                yield break;
+            }
+
+            await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+            using var reader = new StreamReader(stream);
+
+            string? currentEvent = null;
+            while (!cancellationToken.IsCancellationRequested)
+            {
+                var line = await reader.ReadLineAsync(cancellationToken);
+                if (line is null) break;
+
+                if (line.Length == 0)
+                {
+                    currentEvent = null;
+                    continue;
+                }
+
+                if (line.StartsWith("event:", StringComparison.Ordinal))
+                {
+                    currentEvent = line[6..].Trim();
+                    continue;
+                }
+
+                if (!line.StartsWith("data:", StringComparison.Ordinal)) continue;
+
+                var payload = line[5..].Trim();
+                if (payload.Length == 0) continue;
+
+                AnthropicStreamEvent? parsed;
+                try
+                {
+                    parsed = ParseEvent(currentEvent, payload);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "Failed to parse SSE payload: {Payload}", payload);
+                    continue;
+                }
+
+                if (parsed is not null)
+                {
+                    yield return parsed;
+                }
+            }
+        }
+        finally
+        {
+            response?.Dispose();
         }
     }
 

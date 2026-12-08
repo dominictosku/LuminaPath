@@ -63,7 +63,8 @@ public sealed class IntegrationConnectionTestService
 
         var url = $"{_steamOptions.ApiBaseUrl.TrimEnd('/')}/ISteamUser/GetPlayerSummaries/v2/"
             + $"?key={Uri.EscapeDataString(apiKey.Trim())}&steamids={SteamTestUserId}";
-        using var response = await SendAsync(new HttpRequestMessage(HttpMethod.Get, url), cancellationToken);
+        using var request = new HttpRequestMessage(HttpMethod.Get, url);
+        using var response = await SendAsync(request, cancellationToken);
 
         if (!response.IsSuccessStatusCode)
         {
@@ -128,7 +129,8 @@ public sealed class IntegrationConnectionTestService
 
         var tokenUrl = $"{_metadataOptions.TwitchTokenUrl}?client_id={Uri.EscapeDataString(clientId)}"
             + $"&client_secret={Uri.EscapeDataString(clientSecret)}&grant_type=client_credentials";
-        using var tokenResponse = await SendAsync(new HttpRequestMessage(HttpMethod.Post, tokenUrl), cancellationToken);
+        using var tokenRequest = new HttpRequestMessage(HttpMethod.Post, tokenUrl);
+        using var tokenResponse = await SendAsync(tokenRequest, cancellationToken);
         if (!tokenResponse.IsSuccessStatusCode)
         {
             return IntegrationConnectionTestResult.Failed(
@@ -172,7 +174,8 @@ public sealed class IntegrationConnectionTestService
 
         var url = $"{_metadataOptions.RawgBaseUrl.TrimEnd('/')}/games"
             + $"?key={Uri.EscapeDataString(apiKey)}&search=Portal&page_size=1";
-        using var response = await SendAsync(new HttpRequestMessage(HttpMethod.Get, url), cancellationToken);
+        using var request = new HttpRequestMessage(HttpMethod.Get, url);
+        using var response = await SendAsync(request, cancellationToken);
 
         return response.IsSuccessStatusCode
             ? IntegrationConnectionTestResult.Success("RAWG", "RAWG API key and games endpoint work.")
@@ -193,9 +196,8 @@ public sealed class IntegrationConnectionTestService
             return IntegrationConnectionTestResult.Failed("Google Calendar", "Google OAuth client ID and secret are required.");
         }
 
-        using var response = await SendAsync(
-            new HttpRequestMessage(HttpMethod.Get, $"{_googleOptions.CalendarApiBaseUrl.TrimEnd('/')}/users/me/calendarList"),
-            cancellationToken);
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"{_googleOptions.CalendarApiBaseUrl.TrimEnd('/')}/users/me/calendarList");
+        using var response = await SendAsync(request, cancellationToken);
 
         if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
         {
@@ -230,7 +232,13 @@ public sealed class IntegrationConnectionTestService
             stream = false
         };
 
-        using var request = new HttpRequestMessage(HttpMethod.Post, $"{FirstNonEmpty(settings.AnthropicBaseUrl, "https://api.anthropic.com").TrimEnd('/')}/v1/messages")
+        var baseUrl = FirstNonEmpty(settings.AnthropicBaseUrl, "https://api.anthropic.com");
+        if (!IsValidHttpBaseUrl(baseUrl))
+        {
+            return IntegrationConnectionTestResult.Failed("Anthropic", "Anthropic base URL must be a valid http or https URL.");
+        }
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"{baseUrl.TrimEnd('/')}/v1/messages")
         {
             Content = JsonContent.Create(body, options: SerializerOptions)
         };
@@ -252,9 +260,9 @@ public sealed class IntegrationConnectionTestService
         CancellationToken cancellationToken)
     {
         var baseUrl = FirstNonEmpty(settings.OpenAiBaseUrl, "http://localhost:11434/v1");
-        if (string.IsNullOrWhiteSpace(baseUrl))
+        if (!IsValidHttpBaseUrl(baseUrl))
         {
-            return IntegrationConnectionTestResult.Failed("OpenAI-compatible", "Base URL is missing.");
+            return IntegrationConnectionTestResult.Failed("OpenAI-compatible", "Base URL must be a valid http or https URL.");
         }
 
         var body = new
@@ -300,7 +308,7 @@ public sealed class IntegrationConnectionTestService
                 Content = new StringContent($"Connection test timed out after {TestTimeout.TotalSeconds:0} seconds.")
             };
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
             {
@@ -339,6 +347,10 @@ public sealed class IntegrationConnectionTestService
 
     private static string FirstNonEmpty(params string?[] values)
         => values.FirstOrDefault(value => !string.IsNullOrWhiteSpace(value))?.Trim() ?? string.Empty;
+
+    private static bool IsValidHttpBaseUrl(string url)
+        => Uri.TryCreate(url, UriKind.Absolute, out var uri)
+            && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
 
     private static string NormalizeProvider(string provider)
         => string.IsNullOrWhiteSpace(provider)

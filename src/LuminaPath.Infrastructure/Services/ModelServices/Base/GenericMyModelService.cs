@@ -36,14 +36,14 @@ namespace LuminaPath.Infrastructure.Services.ModelServices.Base
         public virtual async Task<List<TEntity>> GetAll()
         {
             await using var dbContext = await GetDbContextAsync();
-            IQueryable<TEntity> query = GetEntities(dbContext);
+            IQueryable<TEntity> query = GetEntities(dbContext).AsNoTracking();
             return await QueryDefaultIncludes(query).ToListAsync();
         }
 
         public async Task<List<TEntity>> GetMyMedia(string UserId, Expression<Func<TEntity, bool>>? filter = null)
         {
             await using var context = await GetDbContextAsync();
-            IQueryable<TEntity> entities = GetEntities(context);
+            IQueryable<TEntity> entities = GetEntities(context).AsNoTracking();
             entities = entities.Where(g => g.LuminaUserId == UserId);
             entities = QueryDefaultIncludes(entities);
             entities = PrepareEntity(entities, filter, DefaultOrderBy);
@@ -56,10 +56,10 @@ namespace LuminaPath.Infrastructure.Services.ModelServices.Base
             Expression<Func<TEntity, bool>>? filter = null,
             Func<IQueryable<TEntity>, IOrderedQueryable<TEntity>>? orderBy = null)
         {
-            if (orderBy == null)
-                orderBy = DefaultOrderBy;
+            orderBy ??= DefaultOrderBy;
             Expression<Func<TEntity, bool>> userFilter = g => g.LuminaUserId == UserId;
-            return await GetAllPaginated<TEntity>(mediaFilter, Includes, userFilter, orderBy);
+            var combinedFilter = filter is null ? userFilter : CombineFilters(userFilter, filter);
+            return await GetAllPaginated<TEntity>(mediaFilter, Includes, combinedFilter, orderBy);
         }
 
         public virtual async Task<PaginatedList<Dto>> GetAllPaginated<Dto>(
@@ -69,7 +69,7 @@ namespace LuminaPath.Infrastructure.Services.ModelServices.Base
             Func<IQueryable<TEntity>, IOrderedQueryable<TEntity>>? orderBy = null)
         {
             await using var dbContext = await GetDbContextAsync();
-            IQueryable<TEntity> entities = GetEntities(dbContext);
+            IQueryable<TEntity> entities = GetEntities(dbContext).AsNoTracking();
             entities = PrepareEntity(entities, filter, orderBy, includes);
 
             var paginatedEntities = await CreatePaginatedList(entities, mediaFilter.Paging);
@@ -92,7 +92,7 @@ namespace LuminaPath.Infrastructure.Services.ModelServices.Base
 
             await using (var dbContext = await GetDbContextAsync())
             {
-                IQueryable<TEntity> entities = GetEntities(dbContext);
+                IQueryable<TEntity> entities = GetEntities(dbContext).AsNoTracking();
                 if (includes != null)
                 {
                     entities = includes.Aggregate(entities, (current, include) => current.Include(include));
@@ -137,8 +137,14 @@ namespace LuminaPath.Infrastructure.Services.ModelServices.Base
 
         public async Task DeleteMyData(ILuminaUser user)
         {
-            using var context = await GetDbContextAsync();
+            await using var context = await GetDbContextAsync();
             var myEntities = GetEntities(context).Where(g => g.LuminaUserId == user.Id);
+            if (context.Database.IsRelational())
+            {
+                await myEntities.ExecuteDeleteAsync();
+                return;
+            }
+
             context.RemoveRange(myEntities);
             await context.SaveChangesAsync();
         }
@@ -172,7 +178,7 @@ namespace LuminaPath.Infrastructure.Services.ModelServices.Base
                 }
                 catch (DbUpdateConcurrencyException)
                 {
-                    if (!EntityExists(id, dbContext))
+                    if (!await EntityExistsAsync(id, dbContext))
                     {
                         return new FailedResult("Entity could not be saved");
                     }
@@ -225,19 +231,7 @@ namespace LuminaPath.Infrastructure.Services.ModelServices.Base
             Func<IQueryable<TEntity>, IOrderedQueryable<TEntity>>? orderBy = null,
             IEnumerable<string>? includes = null)
         {
-            if (filter != null)
-            {
-                entities = entities.Where(filter);
-            }
-            if (includes != null)
-            {
-                entities = includes.Aggregate(entities, (current, include) => current.Include(include));
-            }
-            if (orderBy != null)
-            {
-                entities = orderBy(entities);
-            }
-            return entities;
+            return QueryableHelper.Prepare(entities, filter, orderBy, includes);
         }
 
         private IQueryable<TEntity> QueryDefaultIncludes(IQueryable<TEntity> query)
@@ -253,9 +247,25 @@ namespace LuminaPath.Infrastructure.Services.ModelServices.Base
                 .AnyAsync(e => e.Id != myId && e.LuminaUserId == userId && e.MediaId == id);
         }
 
-        protected bool EntityExists(int id, LuminaPathDbContext dbContext)
+        protected Task<bool> EntityExistsAsync(int id, LuminaPathDbContext dbContext)
         {
-            return dbContext.Set<TEntity>().Any(e => e.Id == id);
+            return dbContext.Set<TEntity>().AsNoTracking().AnyAsync(e => e.Id == id);
+        }
+
+        private static Expression<Func<TEntity, bool>> CombineFilters(
+            Expression<Func<TEntity, bool>> first,
+            Expression<Func<TEntity, bool>> second)
+        {
+            var parameter = Expression.Parameter(typeof(TEntity), "entity");
+            var left = new ParameterReplaceVisitor(first.Parameters[0], parameter).Visit(first.Body);
+            var right = new ParameterReplaceVisitor(second.Parameters[0], parameter).Visit(second.Body);
+            return Expression.Lambda<Func<TEntity, bool>>(Expression.AndAlso(left, right), parameter);
+        }
+
+        private sealed class ParameterReplaceVisitor(ParameterExpression source, ParameterExpression target) : ExpressionVisitor
+        {
+            protected override Expression VisitParameter(ParameterExpression node)
+                => node == source ? target : base.VisitParameter(node);
         }
     }
 }

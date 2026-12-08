@@ -80,7 +80,7 @@ public sealed partial class SteamService : ISteamAchievementClient
         var apiKey = await _settings.GetSteamApiKeyAsync(cancellationToken);
         if (string.IsNullOrWhiteSpace(apiKey)) return null;
 
-        var url = $"{_options.ApiBaseUrl.TrimEnd('/')}/ISteamUser/ResolveVanityURL/v1/?key={apiKey}&vanityurl={Uri.EscapeDataString(input)}";
+        var url = $"{_options.ApiBaseUrl.TrimEnd('/')}/ISteamUser/ResolveVanityURL/v1/?key={Uri.EscapeDataString(apiKey)}&vanityurl={Uri.EscapeDataString(input)}";
 
         try
         {
@@ -103,7 +103,7 @@ public sealed partial class SteamService : ISteamAchievementClient
         var apiKey = await _settings.GetSteamApiKeyAsync(cancellationToken);
         if (string.IsNullOrWhiteSpace(apiKey) || string.IsNullOrWhiteSpace(steamId)) return null;
 
-        var url = $"{_options.ApiBaseUrl.TrimEnd('/')}/ISteamUser/GetPlayerSummaries/v2/?key={apiKey}&steamids={steamId}";
+        var url = $"{_options.ApiBaseUrl.TrimEnd('/')}/ISteamUser/GetPlayerSummaries/v2/?key={Uri.EscapeDataString(apiKey)}&steamids={Uri.EscapeDataString(steamId)}";
 
         try
         {
@@ -131,7 +131,7 @@ public sealed partial class SteamService : ISteamAchievementClient
         var apiKey = await _settings.GetSteamApiKeyAsync(cancellationToken);
         if (string.IsNullOrWhiteSpace(apiKey) || string.IsNullOrWhiteSpace(steamId)) return new List<SteamOwnedGame>();
 
-        var url = $"{_options.ApiBaseUrl.TrimEnd('/')}/IPlayerService/GetOwnedGames/v1/?key={apiKey}&steamid={steamId}&include_appinfo=true&include_played_free_games=true";
+        var url = $"{_options.ApiBaseUrl.TrimEnd('/')}/IPlayerService/GetOwnedGames/v1/?key={Uri.EscapeDataString(apiKey)}&steamid={Uri.EscapeDataString(steamId)}&include_appinfo=true&include_played_free_games=true";
 
         try
         {

@@ -22,121 +22,66 @@ namespace LuminaPath.Infrastructure.Controllers
         }
 
         [HttpGet("board")]
-        public async Task<ActionResult<QuestBoardDto>> GetBoard()
-        {
-            var userId = CurrentUserId;
-            return string.IsNullOrWhiteSpace(userId)
-                ? LoginRequired()
-                : Ok(await _service.GetBoardAsync(userId));
-        }
+        public Task<ActionResult<QuestBoardDto>> GetBoard()
+            => WithUserOkAsync(userId => _service.GetBoardAsync(userId));
 
         [HttpPut("skills")]
-        public async Task<ActionResult<QuestBoardDto>> SaveSkills(QuestBoardDto board)
-        {
-            var userId = CurrentUserId;
-            return string.IsNullOrWhiteSpace(userId)
-                ? LoginRequired()
-                : Ok(await _service.SaveSkillsAsync(userId, board));
-        }
+        public Task<ActionResult<QuestBoardDto>> SaveSkills(QuestBoardDto board)
+            => WithUserOkAsync(userId => _service.SaveSkillsAsync(userId, board));
 
         [HttpGet("for-game/{myGameId:int}")]
-        public async Task<ActionResult<List<QuestDto>>> GetForGame(int myGameId)
-        {
-            var userId = CurrentUserId;
-            return string.IsNullOrWhiteSpace(userId)
-                ? LoginRequired()
-                : Ok(await _service.GetQuestsForMyGameAsync(userId, myGameId));
-        }
+        public Task<ActionResult<List<QuestDto>>> GetForGame(int myGameId)
+            => WithUserOkAsync(userId => _service.GetQuestsForMyGameAsync(userId, myGameId));
 
         [HttpPost]
-        public async Task<ActionResult<QuestMutationResultDto>> Create(QuestCreateDto dto)
-        {
-            var userId = CurrentUserId;
-            if (string.IsNullOrWhiteSpace(userId)) return LoginRequired();
-
-            var result = await _service.CreateAsync(userId, dto);
-            return result.Match<ActionResult<QuestMutationResultDto>>(
-                mutation => Ok(mutation),
-                failed => BadRequest(failed));
-        }
+        public Task<ActionResult<QuestMutationResultDto>> Create(QuestCreateDto dto)
+            => WithUserAsync(async userId =>
+                (await _service.CreateAsync(userId, dto)).Match<ActionResult<QuestMutationResultDto>>(
+                    mutation => Ok(mutation),
+                    failed => BadRequest(failed)));
 
         [HttpPatch("{id:int}")]
-        public async Task<ActionResult<QuestMutationResultDto>> Update(int id, QuestUpdateDto dto)
-        {
-            var userId = CurrentUserId;
-            if (string.IsNullOrWhiteSpace(userId)) return LoginRequired();
-
-            var result = await _service.UpdateAsync(userId, id, dto);
-            return result.Match<ActionResult<QuestMutationResultDto>>(
-                mutation => Ok(mutation),
-                failed => NotFound(failed));
-        }
+        public Task<ActionResult<QuestMutationResultDto>> Update(int id, QuestUpdateDto dto)
+            => WithUserAsync(async userId =>
+                (await _service.UpdateAsync(userId, id, dto)).Match<ActionResult<QuestMutationResultDto>>(
+                    mutation => Ok(mutation),
+                    failed => NotFound(failed)));
 
         [HttpPost("{id:int}/occurrences")]
-        public async Task<ActionResult<QuestMutationResultDto>> MaterializeOccurrence(int id, QuestOccurrenceCreateDto dto)
-        {
-            var userId = CurrentUserId;
-            if (string.IsNullOrWhiteSpace(userId)) return LoginRequired();
-
-            var result = await _service.MaterializeOccurrenceAsync(userId, id, dto);
-            return result.Match<ActionResult<QuestMutationResultDto>>(
-                mutation => Ok(mutation),
-                failed => BadRequest(failed));
-        }
+        public Task<ActionResult<QuestMutationResultDto>> MaterializeOccurrence(int id, QuestOccurrenceCreateDto dto)
+            => WithUserAsync(async userId =>
+                (await _service.MaterializeOccurrenceAsync(userId, id, dto)).Match<ActionResult<QuestMutationResultDto>>(
+                    mutation => Ok(mutation),
+                    failed => BadRequest(failed)));
 
         [HttpDelete("{id:int}")]
-        public async Task<IActionResult> Delete(int id)
-        {
-            var userId = CurrentUserId;
-            if (string.IsNullOrWhiteSpace(userId)) return LoginRequired();
-
-            var result = await _service.DeleteAsync(userId, id);
-            return result.Match<IActionResult>(_ => NoContent(), f => NotFound(f));
-        }
+        public Task<IActionResult> Delete(int id)
+            => WithUserAsync(async userId =>
+                (await _service.DeleteAsync(userId, id)).Match<IActionResult>(_ => NoContent(), f => NotFound(f)));
 
         [HttpPut("reorder")]
-        public async Task<IActionResult> Reorder(List<QuestReorderItemDto> items)
-        {
-            var userId = CurrentUserId;
-            if (string.IsNullOrWhiteSpace(userId)) return LoginRequired();
-
-            var result = await _service.ReorderAsync(userId, items);
-            return result.Match<IActionResult>(_ => NoContent(), f => BadRequest(f));
-        }
+        public Task<IActionResult> Reorder(List<QuestReorderItemDto> items)
+            => WithUserAsync(async userId =>
+                (await _service.ReorderAsync(userId, items)).Match<IActionResult>(_ => NoContent(), f => BadRequest(f)));
 
         [HttpPost("{questId:int}/subtasks")]
-        public async Task<ActionResult<QuestMutationResultDto>> AddSubtask(int questId, QuestSubtaskCreateDto dto)
-        {
-            var userId = CurrentUserId;
-            if (string.IsNullOrWhiteSpace(userId)) return LoginRequired();
-
-            var result = await _service.AddSubtaskAsync(userId, questId, dto);
-            return result.Match<ActionResult<QuestMutationResultDto>>(
-                mutation => Ok(mutation),
-                failed => NotFound(failed));
-        }
+        public Task<ActionResult<QuestMutationResultDto>> AddSubtask(int questId, QuestSubtaskCreateDto dto)
+            => WithUserAsync(async userId =>
+                (await _service.AddSubtaskAsync(userId, questId, dto)).Match<ActionResult<QuestMutationResultDto>>(
+                    mutation => Ok(mutation),
+                    failed => NotFound(failed)));
 
         [HttpPatch("{questId:int}/subtasks/{subtaskId:int}")]
-        public async Task<ActionResult<QuestMutationResultDto>> UpdateSubtask(int questId, int subtaskId, QuestSubtaskUpdateDto dto)
-        {
-            var userId = CurrentUserId;
-            if (string.IsNullOrWhiteSpace(userId)) return LoginRequired();
-
-            var result = await _service.UpdateSubtaskAsync(userId, questId, subtaskId, dto);
-            return result.Match<ActionResult<QuestMutationResultDto>>(
-                mutation => Ok(mutation),
-                failed => NotFound(failed));
-        }
+        public Task<ActionResult<QuestMutationResultDto>> UpdateSubtask(int questId, int subtaskId, QuestSubtaskUpdateDto dto)
+            => WithUserAsync(async userId =>
+                (await _service.UpdateSubtaskAsync(userId, questId, subtaskId, dto)).Match<ActionResult<QuestMutationResultDto>>(
+                    mutation => Ok(mutation),
+                    failed => NotFound(failed)));
 
         [HttpDelete("{questId:int}/subtasks/{subtaskId:int}")]
-        public async Task<IActionResult> DeleteSubtask(int questId, int subtaskId)
-        {
-            var userId = CurrentUserId;
-            if (string.IsNullOrWhiteSpace(userId)) return LoginRequired();
-
-            var result = await _service.DeleteSubtaskAsync(userId, questId, subtaskId);
-            return result.Match<IActionResult>(_ => NoContent(), f => NotFound(f));
-        }
+        public Task<IActionResult> DeleteSubtask(int questId, int subtaskId)
+            => WithUserAsync(async userId =>
+                (await _service.DeleteSubtaskAsync(userId, questId, subtaskId)).Match<IActionResult>(_ => NoContent(), f => NotFound(f)));
 
         // ===== Folders =================================================
         // Kept under /api/quests/folders rather than a sibling controller
@@ -144,52 +89,40 @@ namespace LuminaPath.Infrastructure.Controllers
         // parent quest endpoints.
 
         [HttpGet("folders")]
-        public async Task<ActionResult<List<QuestFolderDto>>> GetFolders()
-        {
-            var userId = CurrentUserId;
-            return string.IsNullOrWhiteSpace(userId)
-                ? LoginRequired()
-                : Ok(await _service.GetFoldersAsync(userId));
-        }
+        public Task<ActionResult<List<QuestFolderDto>>> GetFolders()
+            => WithUserOkAsync(userId => _service.GetFoldersAsync(userId));
 
         [HttpPost("folders")]
-        public async Task<ActionResult<QuestFolderDto>> CreateFolder(QuestFolderCreateDto dto)
-        {
-            var userId = CurrentUserId;
-            if (string.IsNullOrWhiteSpace(userId)) return LoginRequired();
-
-            var result = await _service.CreateFolderAsync(userId, dto);
-            return result.Match<ActionResult<QuestFolderDto>>(folder => Ok(folder), failed => BadRequest(failed));
-        }
+        public Task<ActionResult<QuestFolderDto>> CreateFolder(QuestFolderCreateDto dto)
+            => WithUserAsync(async userId =>
+                (await _service.CreateFolderAsync(userId, dto)).Match<ActionResult<QuestFolderDto>>(
+                    folder => Ok(folder),
+                    failed => BadRequest(failed)));
 
         [HttpPatch("folders/{folderId:int}")]
-        public async Task<ActionResult<QuestFolderDto>> UpdateFolder(int folderId, QuestFolderUpdateDto dto)
-        {
-            var userId = CurrentUserId;
-            if (string.IsNullOrWhiteSpace(userId)) return LoginRequired();
-
-            var result = await _service.UpdateFolderAsync(userId, folderId, dto);
-            return result.Match<ActionResult<QuestFolderDto>>(folder => Ok(folder), failed => NotFound(failed));
-        }
+        public Task<ActionResult<QuestFolderDto>> UpdateFolder(int folderId, QuestFolderUpdateDto dto)
+            => WithUserAsync(async userId =>
+                (await _service.UpdateFolderAsync(userId, folderId, dto)).Match<ActionResult<QuestFolderDto>>(
+                    folder => Ok(folder),
+                    failed => NotFound(failed)));
 
         [HttpDelete("folders/{folderId:int}")]
-        public async Task<IActionResult> DeleteFolder(int folderId)
-        {
-            var userId = CurrentUserId;
-            if (string.IsNullOrWhiteSpace(userId)) return LoginRequired();
-
-            var result = await _service.DeleteFolderAsync(userId, folderId);
-            return result.Match<IActionResult>(_ => NoContent(), f => NotFound(f));
-        }
+        public Task<IActionResult> DeleteFolder(int folderId)
+            => WithUserAsync(async userId =>
+                (await _service.DeleteFolderAsync(userId, folderId)).Match<IActionResult>(_ => NoContent(), f => NotFound(f)));
 
         [HttpPut("folders/reorder")]
-        public async Task<IActionResult> ReorderFolders(List<QuestFolderReorderItemDto> items)
-        {
-            var userId = CurrentUserId;
-            if (string.IsNullOrWhiteSpace(userId)) return LoginRequired();
+        public Task<IActionResult> ReorderFolders(List<QuestFolderReorderItemDto> items)
+            => WithUserAsync(async userId =>
+                (await _service.ReorderFoldersAsync(userId, items)).Match<IActionResult>(_ => NoContent(), f => BadRequest(f)));
 
-            var result = await _service.ReorderFoldersAsync(userId, items);
-            return result.Match<IActionResult>(_ => NoContent(), f => BadRequest(f));
-        }
+        private async Task<ActionResult<T>> WithUserOkAsync<T>(Func<string, Task<T>> action)
+            => TryGetCurrentUserId(out var userId) ? Ok(await action(userId)) : LoginRequired();
+
+        private async Task<ActionResult<T>> WithUserAsync<T>(Func<string, Task<ActionResult<T>>> action)
+            => TryGetCurrentUserId(out var userId) ? await action(userId) : LoginRequired();
+
+        private async Task<IActionResult> WithUserAsync(Func<string, Task<IActionResult>> action)
+            => TryGetCurrentUserId(out var userId) ? await action(userId) : LoginRequired();
     }
 }

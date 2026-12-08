@@ -33,7 +33,7 @@ namespace LuminaPath.Infrastructure.Services.ModelServices.Base
         public virtual async Task<List<TEntity>> GetAll()
         {
             await using var dbContext = await GetDbContextAsync();
-            IQueryable<TEntity> query = GetEntities(dbContext);
+            IQueryable<TEntity> query = GetEntities(dbContext).AsNoTracking();
             return await QueryIncludes(query, Includes).ToListAsync();
         }
 
@@ -53,7 +53,7 @@ namespace LuminaPath.Infrastructure.Services.ModelServices.Base
             Func<IQueryable<TEntity>, IOrderedQueryable<TEntity>>? orderBy = null)
         {
             await using var dbContext = await GetDbContextAsync();
-            IQueryable<TEntity> entities = GetEntities(dbContext);
+            IQueryable<TEntity> entities = GetEntities(dbContext).AsNoTracking();
             entities = PrepareEntity(entities, filter, orderBy, includes);
 
             var paginatedEntities = await CreatePaginatedList(entities, mediaFilter.Paging);
@@ -74,7 +74,7 @@ namespace LuminaPath.Infrastructure.Services.ModelServices.Base
 
             await using (var dbContext = await GetDbContextAsync())
             {
-                IQueryable<TEntity> entities = GetEntities(dbContext);
+                IQueryable<TEntity> entities = GetEntities(dbContext).AsNoTracking();
                 entities = QueryIncludes(entities, includes);
 
                 return await entities.FirstOrDefaultAsync(e => e.Id == id) ?? throw new KeyNotFoundException("Entity not found");
@@ -110,7 +110,7 @@ namespace LuminaPath.Infrastructure.Services.ModelServices.Base
                 }
                 catch (DbUpdateConcurrencyException)
                 {
-                    if (!EntityExists(id, dbContext))
+                    if (!await EntityExistsAsync(id, dbContext))
                     {
                         return new FailedResult("Entity could not be saved");
                     }
@@ -161,19 +161,7 @@ namespace LuminaPath.Infrastructure.Services.ModelServices.Base
             Func<IQueryable<TEntity>, IOrderedQueryable<TEntity>>? orderBy = null,
             IEnumerable<string>? includes = null)
         {
-            if (filter != null)
-            {
-                entities = entities.Where(filter);
-            }
-            if (includes != null)
-            {
-                entities = includes.Aggregate(entities, (current, include) => current.Include(include));
-            }
-            if (orderBy != null)
-            {
-                entities = orderBy(entities);
-            }
-            return entities;
+            return QueryableHelper.Prepare(entities, filter, orderBy, includes);
         }
 
         private static IQueryable<TEntity> QueryIncludes(IQueryable<TEntity> query, IEnumerable<string>? includes)
@@ -181,9 +169,9 @@ namespace LuminaPath.Infrastructure.Services.ModelServices.Base
             return includes?.Aggregate(query, (current, include) => current.Include(include)) ?? query;
         }
 
-        protected bool EntityExists(int id, LuminaPathDbContext dbContext)
+        protected Task<bool> EntityExistsAsync(int id, LuminaPathDbContext dbContext)
         {
-            return dbContext.Set<TEntity>().Any(e => e.Id == id);
+            return dbContext.Set<TEntity>().AsNoTracking().AnyAsync(e => e.Id == id);
         }
     }
 }

@@ -17,6 +17,19 @@ public abstract class AuthorizedControllerBase : ControllerBase
 
     protected string? CurrentUserId => User?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
 
+    protected bool TryGetCurrentUserId(out string userId)
+    {
+        var id = CurrentUserId;
+        if (string.IsNullOrWhiteSpace(id))
+        {
+            userId = string.Empty;
+            return false;
+        }
+
+        userId = id;
+        return true;
+    }
+
     protected ILuminaUser? CurrentLuminaUser => CurrentUserId is { } id ? new CurrentUserProxy(id) : null;
 
     private sealed class CurrentUserProxy(string id) : ILuminaUser

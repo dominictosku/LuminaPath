@@ -117,7 +117,8 @@ public sealed class GoogleDriveClient : IDisposable
     {
         using var response = await SendAsync(() => new(HttpMethod.Get, Api + "files/generateIds?count=1&space=drive&type=files"), ct);
         await EnsureSuccessAsync(response);
-        using var json = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
+        await using var stream = await response.Content.ReadAsStreamAsync(ct);
+        using var json = await JsonDocument.ParseAsync(stream, cancellationToken: ct);
         return json.RootElement.GetProperty("ids")[0].GetString()!;
     }
 
@@ -243,7 +244,8 @@ public sealed class GoogleDriveClient : IDisposable
             }), ct);
             if (!response.IsSuccessStatusCode)
                 throw new InvalidOperationException("Google Drive authorization failed. Check credentials or authorize the account again.");
-            using var json = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
+            await using var stream = await response.Content.ReadAsStreamAsync(ct);
+            using var json = await JsonDocument.ParseAsync(stream, cancellationToken: ct);
             _accessToken = json.RootElement.GetProperty("access_token").GetString()
                 ?? throw new InvalidOperationException("Google did not return an access token.");
             _expires = DateTimeOffset.UtcNow.AddSeconds(Math.Max(0, json.RootElement.GetProperty("expires_in").GetInt32() - 60));

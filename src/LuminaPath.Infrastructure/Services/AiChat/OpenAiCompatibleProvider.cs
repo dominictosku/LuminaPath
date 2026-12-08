@@ -80,86 +80,92 @@ public sealed class OpenAiCompatibleProvider : IAiProvider
         httpRequest.Content = JsonContent.Create(body, options: SerializerOptions);
 
         HttpResponseMessage? response = null;
-        string? sendError = null;
         try
         {
-            response = await _http.SendAsync(httpRequest, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            _logger.LogError(ex, "Failed to call OpenAI-compatible endpoint at {Url}", options.BaseUrl);
-            sendError = "Could not reach the AI service.";
-        }
-
-        if (sendError is not null)
-        {
-            yield return new StreamErrorEvent(sendError);
-            yield break;
-        }
-
-        if (response is null || !response.IsSuccessStatusCode)
-        {
-            var errBody = response is null ? "" : await response.Content.ReadAsStringAsync(cancellationToken);
-            _logger.LogWarning("OpenAI-compatible endpoint returned {Status}: {Body}", (int?)response?.StatusCode ?? 0, errBody);
-            yield return new StreamErrorEvent($"AI service error ({(int?)response?.StatusCode ?? 0}).");
-            yield break;
-        }
-
-        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
-        using var reader = new StreamReader(stream);
-
-        var toolBuffers = new Dictionary<int, ToolCallBuffer>();
-        var startedToolIndices = new HashSet<int>();
-        string? finishReason = null;
-        var done = false;
-
-        while (!done && !cancellationToken.IsCancellationRequested)
-        {
-            var line = await reader.ReadLineAsync(cancellationToken);
-            if (line is null) break;
-            if (line.Length == 0) continue;
-            if (!line.StartsWith("data:", StringComparison.Ordinal)) continue;
-
-            var payload = line[5..].Trim();
-            if (payload.Length == 0) continue;
-            if (payload == "[DONE]") { done = true; break; }
-
-            JsonDocument? doc = null;
+            string? sendError = null;
             try
             {
-                doc = JsonDocument.Parse(payload);
+                response = await _http.SendAsync(httpRequest, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                _logger.LogWarning(ex, "Failed to parse OpenAI SSE payload: {Payload}", payload);
-                continue;
+                _logger.LogError(ex, "Failed to call OpenAI-compatible endpoint at {Url}", options.BaseUrl);
+                sendError = "Could not reach the AI service.";
             }
 
-            foreach (var ev in HandleChunk(doc.RootElement, toolBuffers, startedToolIndices, ref finishReason))
+            if (sendError is not null)
             {
-                yield return ev;
+                yield return new StreamErrorEvent(sendError);
+                yield break;
             }
 
-            doc.Dispose();
-        }
+            if (response is null || !response.IsSuccessStatusCode)
+            {
+                var errBody = response is null ? "" : await response.Content.ReadAsStringAsync(cancellationToken);
+                _logger.LogWarning("OpenAI-compatible endpoint returned {Status}: {Body}", (int?)response?.StatusCode ?? 0, errBody);
+                yield return new StreamErrorEvent($"AI service error ({(int?)response?.StatusCode ?? 0}).");
+                yield break;
+            }
 
-        // Close any open tool blocks so the agent loop can finalize them.
-        foreach (var index in startedToolIndices)
-        {
-            yield return new ContentBlockStopEvent(index);
-        }
+            await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+            using var reader = new StreamReader(stream);
 
-        var stopReason = finishReason switch
+            var toolBuffers = new Dictionary<int, ToolCallBuffer>();
+            var startedToolIndices = new HashSet<int>();
+            string? finishReason = null;
+            var done = false;
+
+            while (!done && !cancellationToken.IsCancellationRequested)
+            {
+                var line = await reader.ReadLineAsync(cancellationToken);
+                if (line is null) break;
+                if (line.Length == 0) continue;
+                if (!line.StartsWith("data:", StringComparison.Ordinal)) continue;
+
+                var payload = line[5..].Trim();
+                if (payload.Length == 0) continue;
+                if (payload == "[DONE]") { done = true; break; }
+
+                List<AnthropicStreamEvent> chunkEvents;
+                try
+                {
+                    using var doc = JsonDocument.Parse(payload);
+                    chunkEvents = HandleChunk(doc.RootElement, toolBuffers, startedToolIndices, ref finishReason);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "Failed to parse OpenAI SSE payload: {Payload}", payload);
+                    continue;
+                }
+
+                foreach (var ev in chunkEvents)
+                {
+                    yield return ev;
+                }
+            }
+
+            // Close any open tool blocks so the agent loop can finalize them.
+            foreach (var index in startedToolIndices)
+            {
+                yield return new ContentBlockStopEvent(index);
+            }
+
+            var stopReason = finishReason switch
+            {
+                "tool_calls" => "tool_use",
+                "stop" => "end_turn",
+                "length" => "max_tokens",
+                _ => finishReason,
+            };
+            yield return new MessageStopEvent(stopReason);
+        }
+        finally
         {
-            "tool_calls" => "tool_use",
-            "stop" => "end_turn",
-            "length" => "max_tokens",
-            _ => finishReason,
-        };
-        yield return new MessageStopEvent(stopReason);
+            response?.Dispose();
+        }
     }
 
-    private static IEnumerable<AnthropicStreamEvent> HandleChunk(
+    private static List<AnthropicStreamEvent> HandleChunk(
         JsonElement root,
         Dictionary<int, ToolCallBuffer> toolBuffers,
         HashSet<int> startedToolIndices,

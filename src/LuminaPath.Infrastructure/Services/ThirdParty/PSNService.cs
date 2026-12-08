@@ -55,7 +55,7 @@ namespace LuminaPath.Infrastructure.Services.ThirdParty
 
             try
             {
-                var request = new HttpRequestMessage(HttpMethod.Get, requestUri);
+                using var request = new HttpRequestMessage(HttpMethod.Get, requestUri);
                 request.Headers.Add("Cookie", $"npsso={npsso}");
 
                 using var response = await _httpClient.SendAsync(request);
@@ -83,7 +83,7 @@ namespace LuminaPath.Infrastructure.Services.ThirdParty
                 new KeyValuePair<string, string>("token_format", "jwt")
                 });
 
-                var tokenRequest = new HttpRequestMessage(HttpMethod.Post, tokenUrl)
+                using var tokenRequest = new HttpRequestMessage(HttpMethod.Post, tokenUrl)
                 {
                     Content = formContent
                 };
@@ -148,63 +148,68 @@ namespace LuminaPath.Infrastructure.Services.ThirdParty
             return list;
         }
 
-        public async Task<ProfileData> GetProfile(string userName)
+        public Task<ProfileData> GetProfile(string userName)
         {
-            string apiUrl = $"{_options.ProfileBaseUrl.TrimEnd('/')}/userProfile/v1/users/{userName}/profile2?fields=accountId,onlineId,currentOnlineId";
-            var responseData = await MakeRequest(apiUrl);
-            ProfileData profile = JsonSerializer.Deserialize<ProfileData>(responseData) ?? new();
-            return profile;
+            string apiUrl = $"{_options.ProfileBaseUrl.TrimEnd('/')}/userProfile/v1/users/{Uri.EscapeDataString(userName)}/profile2?fields=accountId,onlineId,currentOnlineId";
+            return GetJsonAsync<ProfileData>(apiUrl);
         }
 
-        public async Task<ProfileData> GetMyProfile()
+        public Task<ProfileData> GetMyProfile()
         {
             string apiUrl = $"{_options.ProfileBaseUrl.TrimEnd('/')}/userProfile/v1/users/me/profile2?fields=accountId,onlineId,currentOnlineId";
-            var responseData = await MakeRequest(apiUrl);
-            ProfileData profile = JsonSerializer.Deserialize<ProfileData>(responseData) ?? new();
-            return profile;
+            return GetJsonAsync<ProfileData>(apiUrl);
         }
 
-        public async Task<GameData> GetTitles(int offset, string accountId)
+        public Task<GameData> GetTitles(int offset, string accountId)
         {
             var input = $"?limit=200&offset={offset}";
-            string apiUrl = $"{_options.ApiBaseUrl.TrimEnd('/')}/gamelist/v2/users/{accountId}/titles{input}";
-            var responseData = await MakeRequest(apiUrl);
-            GameData gameData = JsonSerializer.Deserialize<GameData>(responseData) ?? new();
-            return gameData;
-
+            string apiUrl = $"{_options.ApiBaseUrl.TrimEnd('/')}/gamelist/v2/users/{Uri.EscapeDataString(accountId)}/titles{input}";
+            return GetJsonAsync<GameData>(apiUrl);
         }
 
-        public async Task<TrophyProfileData> GetUserProfileTrophy(string accountId)
+        public Task<TrophyProfileData> GetUserProfileTrophy(string accountId)
         {
-            string apiUrl = $"{_options.ApiBaseUrl.TrimEnd('/')}/trophy/v1/users/{accountId}/trophySummary";
-            var responseData = await MakeRequest(apiUrl);
-            TrophyProfileData trophyData = JsonSerializer.Deserialize<TrophyProfileData>(responseData) ?? new();
-            return trophyData;
+            string apiUrl = $"{_options.ApiBaseUrl.TrimEnd('/')}/trophy/v1/users/{Uri.EscapeDataString(accountId)}/trophySummary";
+            return GetJsonAsync<TrophyProfileData>(apiUrl);
         }
 
-
-        public async Task<TrophyData> GetUserTrophyTitles(string accountId)
+        public Task<TrophyData> GetUserTrophyTitles(string accountId)
         {
-            string apiUrl = $"{_options.ApiBaseUrl.TrimEnd('/')}/trophy/v1/users/{accountId}/trophyTitles";
-            var responseData = await MakeRequest(apiUrl);
-            TrophyData trophyData = JsonSerializer.Deserialize<TrophyData>(responseData) ?? new();
-            return trophyData;
+            string apiUrl = $"{_options.ApiBaseUrl.TrimEnd('/')}/trophy/v1/users/{Uri.EscapeDataString(accountId)}/trophyTitles";
+            return GetJsonAsync<TrophyData>(apiUrl);
         }
 
-        public async Task<TitleTrophyData> GetTitleTrophies(string npCommunicationId, string? npServiceName = null)
+        public Task<TitleTrophyData> GetTitleTrophies(string npCommunicationId, string? npServiceName = null)
         {
-            var apiUrl = $"{_options.ApiBaseUrl.TrimEnd('/')}/trophy/v1/npCommunicationIds/{npCommunicationId}/trophyGroups/all/trophies";
+            var apiUrl = $"{_options.ApiBaseUrl.TrimEnd('/')}/trophy/v1/npCommunicationIds/{Uri.EscapeDataString(npCommunicationId)}/trophyGroups/all/trophies";
             apiUrl = AppendNpServiceName(apiUrl, npServiceName);
-            var responseData = await MakeRequest(apiUrl);
-            return JsonSerializer.Deserialize<TitleTrophyData>(responseData) ?? new();
+            return GetJsonAsync<TitleTrophyData>(apiUrl);
         }
 
-        public async Task<UserTrophyData> GetUserTrophiesEarnedForTitle(string accountId, string npCommunicationId, string? npServiceName = null)
+        public Task<UserTrophyData> GetUserTrophiesEarnedForTitle(string accountId, string npCommunicationId, string? npServiceName = null)
         {
-            var apiUrl = $"{_options.ApiBaseUrl.TrimEnd('/')}/trophy/v1/users/{accountId}/npCommunicationIds/{npCommunicationId}/trophyGroups/all/trophies";
+            var apiUrl = $"{_options.ApiBaseUrl.TrimEnd('/')}/trophy/v1/users/{Uri.EscapeDataString(accountId)}/npCommunicationIds/{Uri.EscapeDataString(npCommunicationId)}/trophyGroups/all/trophies";
             apiUrl = AppendNpServiceName(apiUrl, npServiceName);
+            return GetJsonAsync<UserTrophyData>(apiUrl);
+        }
+
+        private async Task<T> GetJsonAsync<T>(string apiUrl) where T : new()
+        {
             var responseData = await MakeRequest(apiUrl);
-            return JsonSerializer.Deserialize<UserTrophyData>(responseData) ?? new();
+            if (string.IsNullOrWhiteSpace(responseData))
+            {
+                return new T();
+            }
+
+            try
+            {
+                return JsonSerializer.Deserialize<T>(responseData) ?? new T();
+            }
+            catch (JsonException ex)
+            {
+                _logger.LogWarning(ex, "Failed to deserialize PlayStation response for {ApiUrl}.", apiUrl);
+                return new T();
+            }
         }
 
         private async Task<string> MakeRequest(string apiUrl)

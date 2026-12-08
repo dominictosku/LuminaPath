@@ -48,6 +48,7 @@ public sealed class McpHostService : IHostedService, IAsyncDisposable
                 continue;
             }
 
+            McpClient? client = null;
             try
             {
                 var transport = new StdioClientTransport(new StdioClientTransportOptions
@@ -60,14 +61,26 @@ public sealed class McpHostService : IHostedService, IAsyncDisposable
                         .ToDictionary(kv => kv.Key, kv => (string?)kv.Value),
                 });
 
-                var client = await McpClient.CreateAsync(transport, cancellationToken: cancellationToken);
+                client = await McpClient.CreateAsync(transport, cancellationToken: cancellationToken);
                 var tools = await client.ListToolsAsync(cancellationToken: cancellationToken);
 
                 _connected.Add(new ConnectedServer(config.Name, client, tools));
+                client = null;
                 _logger.LogInformation("MCP server '{Name}' connected with {Count} tools", config.Name, tools.Count);
             }
             catch (Exception ex)
             {
+                if (client is not null)
+                {
+                    try
+                    {
+                        await client.DisposeAsync();
+                    }
+                    catch
+                    {
+                        // best-effort cleanup
+                    }
+                }
                 _logger.LogWarning(ex, "Failed to start MCP server '{Name}'. Chat will work without it.", config.Name);
             }
         }

@@ -31,8 +31,19 @@ namespace LuminaPath.Infrastructure.Controllers.Base
         [HttpGet("{id}")]
         public virtual async Task<ActionResult<TEntityDto>> GetById(int? id)
         {
-            var result = await _service.GetById(id, Includes);
-            return Ok(Mapper.Map<TEntityDto>(result));
+            try
+            {
+                var result = await _service.GetById(id, Includes);
+                return Ok(Mapper.Map<TEntityDto>(result));
+            }
+            catch (KeyNotFoundException)
+            {
+                return NotFound();
+            }
+            catch (ArgumentNullException)
+            {
+                return NotFound();
+            }
         }
 
         [HttpPost]
@@ -41,7 +52,7 @@ namespace LuminaPath.Infrastructure.Controllers.Base
             var entity = Mapper.Map<TEntity>(viewModel);
             var result = await _service.PostAsync(entity);
             return result.Match<ActionResult>(
-                m => CreatedAtAction("GetById", new { id = viewModel.Id }, Mapper.Map<TEntityDto>(m)),
+                m => CreatedAtAction("GetById", new { id = m.Id }, Mapper.Map<TEntityDto>(m)),
                 FailureToActionResult);
         }
 
