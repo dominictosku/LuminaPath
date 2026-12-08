@@ -1,4 +1,5 @@
 using LuminaPath.Components.Dialogs;
+using LuminaPath.Core.Entities.Results;
 using LuminaPath.Core.Enums;
 using LuminaPath.Core.Interfaces;
 using LuminaPath.Core.Mapping;
@@ -337,23 +338,9 @@ public abstract class UnifiedMediaPageBase : BaseAuth
                 {
                     var entity = await MySeriesService.GetById(id, UserId, MySeriesService.Includes);
                     var series = entity.Series;
-                    var addEp = Math.Max(1, (int)Math.Round(args.Amount));
-                    entity.CurrentEpisode = (entity.CurrentEpisode ?? 0) + addEp;
-                    if (series?.EpisodeCount is > 0 && entity.CurrentEpisode >= series.EpisodeCount)
-                    {
-                        entity.CurrentEpisode = series.EpisodeCount;
-                        entity.Status = MediaStatus.Completed;
-                        args.Item.MediaStatus = MediaStatus.Completed;
-                    }
-                    else if (entity.Status == MediaStatus.Planned)
-                    {
-                        entity.Status = MediaStatus.Watching;
-                        args.Item.MediaStatus = MediaStatus.Watching;
-                    }
-                    entity.RecalculateWatchTime(series);
+                    ApplyEpisodicProgress(entity, series, args.Amount, args.Item);
+                    entity.Series = null;
                     await MySeriesService.PutAsync(entity, User);
-                    args.Item.CurrentEpisode = entity.CurrentEpisode;
-                    args.Item.ManualHours = Math.Round(entity.TimeSpend ?? 0, 1);
                     Snackbar.Add($"Updated to episode {entity.CurrentEpisode}", Severity.Success);
                     break;
                 }
@@ -361,23 +348,9 @@ public abstract class UnifiedMediaPageBase : BaseAuth
                 {
                     var entity = await MyAnimeService.GetById(id, UserId, MyAnimeService.Includes);
                     var anime = entity.Anime;
-                    var addEp = Math.Max(1, (int)Math.Round(args.Amount));
-                    entity.CurrentEpisode = (entity.CurrentEpisode ?? 0) + addEp;
-                    if (anime?.EpisodeCount is > 0 && entity.CurrentEpisode >= anime.EpisodeCount)
-                    {
-                        entity.CurrentEpisode = anime.EpisodeCount;
-                        entity.Status = MediaStatus.Completed;
-                        args.Item.MediaStatus = MediaStatus.Completed;
-                    }
-                    else if (entity.Status == MediaStatus.Planned)
-                    {
-                        entity.Status = MediaStatus.Watching;
-                        args.Item.MediaStatus = MediaStatus.Watching;
-                    }
-                    entity.RecalculateWatchTime(anime);
+                    ApplyEpisodicProgress(entity, anime, args.Amount, args.Item);
+                    entity.Anime = null;
                     await MyAnimeService.PutAsync(entity, User);
-                    args.Item.CurrentEpisode = entity.CurrentEpisode;
-                    args.Item.ManualHours = Math.Round(entity.TimeSpend ?? 0, 1);
                     Snackbar.Add($"Updated to episode {entity.CurrentEpisode}", Severity.Success);
                     break;
                 }
@@ -461,10 +434,9 @@ public abstract class UnifiedMediaPageBase : BaseAuth
                     { x => x.Refresh, new Action(() => _ = InvokeAsync(OnMediaDataMutatedAsync)) },
                     { x => x.EventCallBack, new Func<Core.Models.MySeries, Task>(async entity =>
                     {
+                        entity.Series = null;
                         var res = await MySeriesService.PostAsync(entity, User);
-                        res.Match(
-                            _ => { Snackbar.Add("Added series to library", Severity.Success); return 0; },
-                            err => { Snackbar.Add(string.Join(", ", err.errorMessage), Severity.Error); return 0; });
+                        ShowMutationResult(res, "Added series to library");
                     }) }
                 };
                 var dialog = await DialogService.ShowAsync<MySeriesFormDialog>("Add Series to Library", parameters, options);
@@ -483,10 +455,9 @@ public abstract class UnifiedMediaPageBase : BaseAuth
                     { x => x.Refresh, new Action(() => _ = InvokeAsync(OnMediaDataMutatedAsync)) },
                     { x => x.EventCallBack, new Func<MyAnime, Task>(async entity =>
                     {
+                        entity.Anime = null;
                         var res = await MyAnimeService.PostAsync(entity, User);
-                        res.Match(
-                            _ => { Snackbar.Add("Added anime to library", Severity.Success); return 0; },
-                            err => { Snackbar.Add(string.Join(", ", err.errorMessage), Severity.Error); return 0; });
+                        ShowMutationResult(res, "Added anime to library");
                     }) }
                 };
                 var dialog = await DialogService.ShowAsync<MyAnimeFormDialog>("Add Anime to Library", parameters, options);
@@ -567,10 +538,9 @@ public abstract class UnifiedMediaPageBase : BaseAuth
                     { x => x.Refresh, new Action(() => _ = InvokeAsync(OnMediaDataMutatedAsync)) },
                     { x => x.EventCallBack, new Func<Core.Models.MySeries, Task>(async entity =>
                     {
+                        entity.Series = null;
                         var res = await MySeriesService.PutAsync(entity, User);
-                        res.Match(
-                            _ => { Snackbar.Add("Updated library entry", Severity.Success); return 0; },
-                            err => { Snackbar.Add(string.Join(", ", err.errorMessage), Severity.Error); return 0; });
+                        ShowMutationResult(res, "Updated library entry");
                     }) }
                 };
                 var dialog = await DialogService.ShowAsync<MySeriesFormDialog>("Edit Series in Library", parameters, options);
@@ -589,10 +559,9 @@ public abstract class UnifiedMediaPageBase : BaseAuth
                     { x => x.Refresh, new Action(() => _ = InvokeAsync(OnMediaDataMutatedAsync)) },
                     { x => x.EventCallBack, new Func<MyAnime, Task>(async entity =>
                     {
+                        entity.Anime = null;
                         var res = await MyAnimeService.PutAsync(entity, User);
-                        res.Match(
-                            _ => { Snackbar.Add("Updated library entry", Severity.Success); return 0; },
-                            err => { Snackbar.Add(string.Join(", ", err.errorMessage), Severity.Error); return 0; });
+                        ShowMutationResult(res, "Updated library entry");
                     }) }
                 };
                 var dialog = await DialogService.ShowAsync<MyAnimeFormDialog>("Edit Anime in Library", parameters, options);
@@ -1037,5 +1006,65 @@ public abstract class UnifiedMediaPageBase : BaseAuth
         var dialog = await DialogService.ShowAsync<ConfirmationDialog>("Confirm", parameters, options);
         var result = await dialog.Result;
         return result is { Canceled: false };
+    }
+
+    private void ShowMutationResult<T>(Result<T, FailedResult> result, string successMessage)
+    {
+        result.Match(
+            _ =>
+            {
+                Snackbar.Add(successMessage, Severity.Success);
+                return 0;
+            },
+            err =>
+            {
+                Snackbar.Add(string.Join(", ", err.errorMessage), Severity.Error);
+                return 0;
+            });
+    }
+
+    private static void ApplyEpisodicProgress(Core.Models.MySeries entity, Core.Models.Series? series, double amount, UnifiedMediaItem item)
+    {
+        var (nextEpisode, nextStatus) = ComputeEpisodicUpdate(entity.CurrentEpisode, entity.Status, series?.EpisodeCount, amount);
+        entity.CurrentEpisode = nextEpisode;
+        entity.Status = nextStatus;
+        entity.RecalculateWatchTime(series);
+        item.MediaStatus = nextStatus;
+        item.CurrentEpisode = entity.CurrentEpisode;
+        item.ManualHours = Math.Round(entity.TimeSpend ?? 0, 1);
+    }
+
+    private static void ApplyEpisodicProgress(MyAnime entity, Anime? anime, double amount, UnifiedMediaItem item)
+    {
+        var (nextEpisode, nextStatus) = ComputeEpisodicUpdate(entity.CurrentEpisode, entity.Status, anime?.EpisodeCount, amount);
+        entity.CurrentEpisode = nextEpisode;
+        entity.Status = nextStatus;
+        entity.RecalculateWatchTime(anime);
+        item.MediaStatus = nextStatus;
+        item.CurrentEpisode = entity.CurrentEpisode;
+        item.ManualHours = Math.Round(entity.TimeSpend ?? 0, 1);
+    }
+
+    private static (int NextEpisode, MediaStatus NextStatus) ComputeEpisodicUpdate(
+        int? currentEpisode,
+        MediaStatus currentStatus,
+        int? totalEpisodes,
+        double amount)
+    {
+        var addEp = Math.Max(1, (int)Math.Round(amount));
+        var nextEpisode = (currentEpisode ?? 0) + addEp;
+        var nextStatus = currentStatus;
+
+        if (totalEpisodes is > 0 && nextEpisode >= totalEpisodes.Value)
+        {
+            nextEpisode = totalEpisodes.Value;
+            nextStatus = MediaStatus.Completed;
+        }
+        else if (nextStatus == MediaStatus.Planned)
+        {
+            nextStatus = MediaStatus.Watching;
+        }
+
+        return (nextEpisode, nextStatus);
     }
 }

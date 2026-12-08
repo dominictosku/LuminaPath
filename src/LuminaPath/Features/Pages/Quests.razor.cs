@@ -6,8 +6,9 @@ using MudBlazor;
 
 namespace LuminaPath.Features.Pages;
 
-public partial class Quests
+public partial class Quests : IDisposable
 {
+    private readonly CancellationTokenSource _disposeCts = new();
     private enum PageMode
     {
         Quests,
@@ -158,14 +159,7 @@ public partial class Quests
                 if (newCompleted)
                 {
                     _celebratingQuestId = quest.Id;
-                    _ = Task.Delay(1200).ContinueWith(_ => InvokeAsync(() =>
-                    {
-                        if (_celebratingQuestId == quest.Id)
-                        {
-                            _celebratingQuestId = null;
-                            StateHasChanged();
-                        }
-                    }));
+                    _ = ClearCelebrationAfterDelayAsync(quest.Id);
                 }
                 Snackbar.Add(newCompleted ? CompletionMessage(mutation) : "Quest reopened", Severity.Success);
                 return 0;
@@ -794,5 +788,35 @@ public partial class Quests
                 SkillId = quest.SkillId
             };
         }
+    }
+
+    private async Task ClearCelebrationAfterDelayAsync(int questId)
+    {
+        try
+        {
+            await Task.Delay(1200, _disposeCts.Token);
+            await InvokeAsync(() =>
+            {
+                if (!_disposeCts.IsCancellationRequested && _celebratingQuestId == questId)
+                {
+                    _celebratingQuestId = null;
+                    StateHasChanged();
+                }
+            });
+        }
+        catch (OperationCanceledException)
+        {
+            // Component disposed before the celebration delay finished.
+        }
+        catch (ObjectDisposedException)
+        {
+            // Circuit ended before InvokeAsync could complete.
+        }
+    }
+
+    public void Dispose()
+    {
+        _disposeCts.Cancel();
+        _disposeCts.Dispose();
     }
 }

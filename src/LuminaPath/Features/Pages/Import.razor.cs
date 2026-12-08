@@ -105,8 +105,9 @@ public partial class Import
             await userService.UpdateThirdParty(UserId, model);
             Snackbar.Add("Imported Profile", Severity.Success);
         }
-        catch
+        catch (Exception ex)
         {
+            Logger.LogWarning(ex, "Failed to import PSN profile for {OnlineId}", model.PSNOnlineId);
             Snackbar.Add("Profile not found", Severity.Warning);
         }
     }
@@ -142,8 +143,10 @@ public partial class Import
             games = result.AsQueryable();
             psnPreview = User is null ? null : await psnService.PreviewGames(User, result);
 
-        }catch
+        }
+        catch (Exception ex)
         {
+            Logger.LogWarning(ex, "Failed to load PSN games for account {AccountId}", model.PSNAccountId);
             Snackbar.Add("Admin token expired, please notify the admin", Severity.Warning);
         }
     }
@@ -178,8 +181,9 @@ public partial class Import
 
             Snackbar.Add($"Loaded {steamPreview.GameCount} Steam games", Severity.Success);
         }
-        catch
+        catch (Exception ex)
         {
+            Logger.LogWarning(ex, "Failed to preview Steam library for {Identifier}", steamIdentifier);
             Snackbar.Add("Steam library could not be loaded", Severity.Warning);
         }
         finally
@@ -230,8 +234,9 @@ public partial class Import
 
             Snackbar.Add($"Imported {steamImportResult.Total} Steam games", Severity.Success);
         }
-        catch
+        catch (Exception ex)
         {
+            Logger.LogError(ex, "Steam library import failed for {Identifier}", steamIdentifier);
             Snackbar.Add("Steam import failed", Severity.Error);
         }
         finally
@@ -262,8 +267,9 @@ public partial class Import
                 $"Synced Steam achievements: {steamAchievementSyncResult.UnlocksAdded} new unlocks",
                 Severity.Success);
         }
-        catch
+        catch (Exception ex)
         {
+            Logger.LogError(ex, "Steam achievement sync failed");
             Snackbar.Add("Steam achievement sync failed", Severity.Error);
         }
         finally
@@ -295,8 +301,9 @@ public partial class Import
                 $"Synced PSN trophies: {psnAchievementSyncResult.UnlocksAdded} new unlocks",
                 Severity.Success);
         }
-        catch
+        catch (Exception ex)
         {
+            Logger.LogError(ex, "PSN trophy sync failed for account {AccountId}", model.PSNAccountId);
             Snackbar.Add("PSN trophy sync failed", Severity.Error);
         }
         finally
