@@ -1,14 +1,15 @@
 import { TestBed } from '@angular/core/testing';
-import { Router } from '@angular/router';
-import { of } from 'rxjs';
+import { ActivatedRouteSnapshot, Router, RouterStateSnapshot, UrlTree } from '@angular/router';
+import { Observable, of } from 'rxjs';
 
 import { AuthService } from '../auth/services/auth.service';
-import { AuthGuard } from './auth.guard';
+import { authChildGuard, authGuard } from './auth.guard';
 
-describe('AuthGuard', () => {
-  let service: AuthGuard;
+describe('authGuard / authChildGuard', () => {
   let auth: jasmine.SpyObj<AuthService>;
   let router: jasmine.SpyObj<Router>;
+  const route = {} as ActivatedRouteSnapshot;
+  const state = {} as RouterStateSnapshot;
 
   beforeEach(() => {
     auth = jasmine.createSpyObj<AuthService>('AuthService', ['isLoggedIn']);
@@ -17,22 +18,20 @@ describe('AuthGuard', () => {
 
     TestBed.configureTestingModule({
       providers: [
-        AuthGuard,
         { provide: AuthService, useValue: auth },
         { provide: Router, useValue: router },
       ],
     });
-    service = TestBed.inject(AuthGuard);
-  });
-
-  it('should be created', () => {
-    expect(service).toBeTruthy();
   });
 
   it('allows authenticated users', (done) => {
     auth.isLoggedIn.and.returnValue(of(true));
 
-    service.canActivate().subscribe((result) => {
+    const result$ = TestBed.runInInjectionContext(
+      () => authGuard(route, state) as Observable<boolean | UrlTree>,
+    );
+
+    result$.subscribe((result) => {
       expect(result).toBeTrue();
       expect(router.createUrlTree).not.toHaveBeenCalled();
       done();
@@ -40,11 +39,15 @@ describe('AuthGuard', () => {
   });
 
   it('returns a login UrlTree for anonymous users', (done) => {
-    const loginTree = {} as never;
+    const loginTree = {} as UrlTree;
     auth.isLoggedIn.and.returnValue(of(false));
     router.createUrlTree.and.returnValue(loginTree);
 
-    service.canActivateChild().subscribe((result) => {
+    const result$ = TestBed.runInInjectionContext(
+      () => authChildGuard(route, state) as Observable<boolean | UrlTree>,
+    );
+
+    result$.subscribe((result) => {
       expect(result).toBe(loginTree);
       expect(router.createUrlTree).toHaveBeenCalledWith(['/auth/login']);
       done();

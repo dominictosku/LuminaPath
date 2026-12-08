@@ -1,5 +1,5 @@
 import { canEditCatalog, Credentials, hasAdminRole, User } from '../models/user.model';
-import { catchError, map, Observable, of, switchMap, tap, throwError } from 'rxjs';
+import { catchError, finalize, map, Observable, of, shareReplay, switchMap, tap, throwError } from 'rxjs';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { ApiEndpointService } from 'src/app/shared/services/api-endpoint.service';
@@ -79,12 +79,16 @@ interface UserRolesResponse {
   providedIn: 'root',
 })
 export class AuthService {
+  private static readonly SESSION_TTL_MS = 5 * 60_000;
+
   private http = inject(HttpClient);
   private apiEndpoint = inject(ApiEndpointService);
   private requestCache = inject(RequestCache);
 
   private readonly authenticatedSignal = signal<boolean>(false);
   readonly isAuthenticated = this.authenticatedSignal.asReadonly();
+  private lastVerifiedAt = 0;
+  private inFlightSessionCheck$: Observable<boolean> | null = null;
 
   /**
    * Roles for the current session, populated from `/api/manage/roles`
@@ -145,7 +149,11 @@ export class AuthService {
         this.authenticatedSignal.set(false);
         return throwError(() => error);
       }),
-      tap((result) => this.authenticatedSignal.set(result.authenticated))
+      tap((result) => {
+        this.authenticatedSignal.set(result.authenticated);
+        // Reset verification timestamp so the next guarded navigation hydrates roles once.
+        this.lastVerifiedAt = 0;
+      })
     );
   }
 
@@ -182,47 +190,67 @@ export class AuthService {
       {},
       { withCredentials: true }
     ).pipe(
-      tap(() => {
-        this.authenticatedSignal.set(false);
-        this.rolesSignal.set([]);
-        // Wipe persisted snapshots so a second user on the same device
-        // can't see the previous user's library, dashboard, or stats.
-        this.requestCache.clear();
-      }),
+      tap(() => this.clearSession()),
       catchError((error) => {
-        this.authenticatedSignal.set(false);
-        this.rolesSignal.set([]);
-        this.requestCache.clear();
+        this.clearSession();
         throw error;
       })
     );
   }
 
-  isLoggedIn(): Observable<boolean> {
-    return this.getUserInfo().pipe(
+  isLoggedIn(forceRefresh = false): Observable<boolean> {
+    if (
+      !forceRefresh
+      && this.authenticatedSignal()
+      && this.lastVerifiedAt > 0
+      && Date.now() - this.lastVerifiedAt < AuthService.SESSION_TTL_MS
+    ) {
+      return of(true);
+    }
+
+    if (this.inFlightSessionCheck$) {
+      return this.inFlightSessionCheck$;
+    }
+
+    const check$ = this.getUserInfo().pipe(
       switchMap(() => {
         this.authenticatedSignal.set(true);
         // Hydrate roles alongside the auth check so admin-only UI is
         // available immediately. `refreshRoles` swallows its own errors,
         // so a missing endpoint can't make a logged-in user look logged
         // out.
-        return this.refreshRoles().pipe(map(() => true));
+        return this.refreshRoles().pipe(
+          tap(() => {
+            this.lastVerifiedAt = Date.now();
+          }),
+          map(() => true),
+        );
       }),
       catchError(() => {
         this.authenticatedSignal.set(false);
         this.rolesSignal.set([]);
+        this.lastVerifiedAt = 0;
         return of(false);
-      })
+      }),
+      finalize(() => {
+        this.inFlightSessionCheck$ = null;
+      }),
+      shareReplay(1),
     );
+
+    this.inFlightSessionCheck$ = check$;
+    return check$;
   }
 
-  refreshSession(): Observable<any> {
-    return this.isLoggedIn();
+  refreshSession(): Observable<boolean> {
+    return this.isLoggedIn(true);
   }
 
   clearSession() {
     this.authenticatedSignal.set(false);
     this.rolesSignal.set([]);
+    this.lastVerifiedAt = 0;
+    this.inFlightSessionCheck$ = null;
     // Mirror logout(): a session being torn down (e.g. 401 from an
     // interceptor) should not leak cached snapshots to whoever signs
     // in next on this device.

@@ -33,6 +33,7 @@ export class AiChatService {
             headers: {
               'Content-Type': 'application/json',
               Accept: 'text/event-stream',
+              'X-Lumina-Client': 'web',
             },
             body: JSON.stringify({ messages }),
             signal: controller.signal,

@@ -1,6 +1,1 @@
-// The media-detail visual system (hero, panels, notes editor, news, forecast,
-// quests, live-session card, shared primitives like .section-header /
-// .empty-state) lives in a shared partial so the my-game-details sub-components
-// and the other detail pages (episodic, movie) consume one source of truth.
-// `:host`-scoped tokens resolve against each consuming component's host.
-@use '../../../shared/styles/media-detail';
+// Shared media-detail styles are loaded once globally via src/global.scss.

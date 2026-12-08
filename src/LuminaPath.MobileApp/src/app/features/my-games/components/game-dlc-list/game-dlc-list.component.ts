@@ -13,7 +13,6 @@ import { mediaImageUrl } from 'src/app/shared/utils/media-url';
 @Component({
   selector: 'app-game-dlc-list',
   templateUrl: './game-dlc-list.component.html',
-  styleUrls: ['../../pages/my-game-details.page.scss'],
   imports: [RouterLink, IonIcon],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

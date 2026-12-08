@@ -1,7 +1,6 @@
-import { APP_INITIALIZER, ApplicationConfig, ErrorHandler, inject, provideZoneChangeDetection } from '@angular/core';
+import { ApplicationConfig, ErrorHandler, inject, provideAppInitializer, provideZoneChangeDetection } from '@angular/core';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import {
-  PreloadAllModules,
   RouteReuseStrategy,
   provideRouter,
   withPreloading,
@@ -16,6 +15,7 @@ import {
 } from '@angular/common/http';
 import { routes } from '../app/app.routes';
 import { cookieInterceptor } from './core/http/cookie.interceptor';
+import { SelectivePreloadingStrategy } from './core/routing/selective-preloading.strategy';
 import { GlobalErrorHandler } from './shared/services/global-error-handler';
 import { RequestCache } from './shared/services/request-cache.service';
 
@@ -26,32 +26,26 @@ import { RequestCache } from './shared/services/request-cache.service';
  *  hydrate — pages just don't paint cached data on first load. */
 const CACHE_HYDRATE_TIMEOUT_MS = 1500;
 
-function hydrateRequestCache(): () => Promise<void> {
-  return async () => {
-    const cache = inject(RequestCache);
-    await Promise.race([
-      cache.hydrate(),
-      new Promise<void>((resolve) => setTimeout(resolve, CACHE_HYDRATE_TIMEOUT_MS)),
-    ]);
-  };
+async function hydrateRequestCache(): Promise<void> {
+  const cache = inject(RequestCache);
+  await Promise.race([
+    cache.hydrate(),
+    new Promise<void>((resolve) => setTimeout(resolve, CACHE_HYDRATE_TIMEOUT_MS)),
+  ]);
 }
 
 export const appConfig: ApplicationConfig = {
   providers: [
     provideZoneChangeDetection({ eventCoalescing: true }),
-    provideRouter(routes, withPreloading(PreloadAllModules)),
+    provideRouter(routes, withPreloading(SelectivePreloadingStrategy)),
     provideAnimationsAsync(),
     { provide: RouteReuseStrategy, useClass: IonicRouteStrategy },
     provideHttpClient(withInterceptors([cookieInterceptor])),
     { provide: ErrorHandler, useClass: GlobalErrorHandler },
-    {
-      // Pulls persisted view snapshots out of IndexedDB into RequestCache's
-      // in-memory Map before any page mounts, so dashboard/statistic/library
-      // can paint the last-known good state instantly on a cold launch.
-      provide: APP_INITIALIZER,
-      useFactory: hydrateRequestCache,
-      multi: true,
-    },
+    // Pulls persisted view snapshots out of IndexedDB into RequestCache's
+    // in-memory Map before any page mounts, so dashboard/statistic/library
+    // can paint the last-known good state instantly on a cold launch.
+    provideAppInitializer(hydrateRequestCache),
     provideIonicAngular(),
   ],
 };

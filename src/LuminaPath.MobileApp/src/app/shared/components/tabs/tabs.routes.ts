@@ -1,14 +1,14 @@
 import { libraryRoutes } from '../../../features/library/library.routes';
 import { Routes } from '@angular/router';
 import { TabsPage } from './tabs.page';
-import { AuthGuard } from '../../../core/guards/auth.guard';
+import { authChildGuard, authGuard } from '../../../core/guards/auth.guard';
 
 export const routes: Routes = [
   {
     path: '',
     component: TabsPage,
-    canActivate: [AuthGuard],
-    canActivateChild: [AuthGuard],
+    canActivate: [authGuard],
+    canActivateChild: [authChildGuard],
     children: [
       {
         path: 'home',
@@ -49,6 +49,7 @@ export const routes: Routes = [
       },
       {
         path: 'skill-tree',
+        data: { preload: false },
         loadComponent: () =>
           import('../../../features/skill-tree/pages/skill-tree.page').then((m) => m.SkillTreePage),
       },
@@ -64,11 +65,13 @@ export const routes: Routes = [
       },
       {
         path: 'friends',
+        data: { preload: false },
         loadComponent: () =>
           import('../../../features/social/pages/friends.page').then((m) => m.FriendsPage),
       },
       {
         path: 'chat/:userId',
+        data: { preload: false },
         loadComponent: () =>
           import('../../../features/social/pages/chat.page').then((m) => m.ChatPage),
       },

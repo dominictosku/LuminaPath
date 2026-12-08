@@ -21,7 +21,6 @@ import {
 @Component({
   selector: 'app-game-forecast',
   templateUrl: './game-forecast.component.html',
-  styleUrls: ['../../pages/my-game-details.page.scss'],
   imports: [IonButton, IonIcon, IonProgressBar],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

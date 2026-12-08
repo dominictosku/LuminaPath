@@ -12,7 +12,6 @@ import { GameWithFlexibleLibrary } from '../../models/my-game.model';
 @Component({
   selector: 'app-game-hero',
   templateUrl: './game-hero.component.html',
-  styleUrls: ['../../pages/my-game-details.page.scss'],
   imports: [RouterLink, IonBadge, IonIcon],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

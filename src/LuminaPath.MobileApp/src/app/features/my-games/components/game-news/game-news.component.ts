@@ -15,7 +15,6 @@ import { formatShortDate } from 'src/app/shared/utils/format';
 @Component({
   selector: 'app-game-news',
   templateUrl: './game-news.component.html',
-  styleUrls: ['../../pages/my-game-details.page.scss'],
   imports: [IonBadge, IonButton, IonIcon, IonSkeletonText, EmptyStateComponent],
 })
 export class GameNewsComponent implements OnChanges {

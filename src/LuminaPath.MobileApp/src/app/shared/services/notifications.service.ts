@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { Observable, catchError, combineLatest, map, of } from 'rxjs';
+import { Observable, catchError, combineLatest, finalize, map, of, shareReplay, tap } from 'rxjs';
 import { startOfDay } from 'src/app/shared/utils/date-helpers';
 import { Game } from 'src/app/features/games/models/games.model';
 import { GameService } from 'src/app/features/games/services/game.service';
@@ -35,6 +35,7 @@ const RELEASE_WINDOW_DAYS = 7;
 const POST_RELEASE_WINDOW_DAYS = 3;
 const MAX_ITEMS = 6;
 const MAX_HISTORY_ITEMS = 60;
+const ACTIVE_CACHE_TTL_MS = 60_000;
 const PREFS_KEY = 'luminapath.notification-preferences.v1';
 const HISTORY_KEY = 'luminapath.notification-history.v1';
 
@@ -77,12 +78,34 @@ type NotificationPreferenceState = Partial<Record<NotificationCategory, boolean>
 export class NotificationsService {
   private gameService = inject(GameService);
   private sessionService = inject(GamingSessionService);
+  private cachedActiveItems: NotificationItem[] | null = null;
+  private cachedActiveAt = 0;
+  private inFlightActive$: Observable<NotificationItem[]> | null = null;
 
-  load(): Observable<NotificationItem[]> {
-    return this.loadActive(MAX_ITEMS);
+  load(forceRefresh = false): Observable<NotificationItem[]> {
+    return this.loadActive(MAX_ITEMS, forceRefresh);
   }
 
-  loadActive(limit?: number): Observable<NotificationItem[]> {
+  invalidate(): void {
+    this.cachedActiveItems = null;
+    this.cachedActiveAt = 0;
+  }
+
+  loadActive(limit?: number, forceRefresh = false): Observable<NotificationItem[]> {
+    const slice = (items: NotificationItem[]) => items.slice(0, limit ?? items.length);
+
+    if (
+      !forceRefresh
+      && this.cachedActiveItems !== null
+      && Date.now() - this.cachedActiveAt < ACTIVE_CACHE_TTL_MS
+    ) {
+      return of(slice(this.filterEnabled(this.cachedActiveItems)));
+    }
+
+    if (!forceRefresh && this.inFlightActive$) {
+      return this.inFlightActive$.pipe(map(slice));
+    }
+
     const today = startOfDay(new Date());
     const horizon = new Date(today);
     horizon.setDate(today.getDate() + RELEASE_WINDOW_DAYS + 1);
@@ -95,15 +118,23 @@ export class NotificationsService {
       catchError(() => of([] as GamingSession[])),
     );
 
-    return combineLatest([games$, sessions$]).pipe(
+    const request$ = combineLatest([games$, sessions$]).pipe(
       map(([games, sessions]) => {
-        const activeItems = this.filterEnabled(this.build(games, sessions, today));
+        const built = this.build(games, sessions, today);
+        const activeItems = this.filterEnabled(built);
         this.upsertHistory(activeItems);
-        return activeItems
-          .sort((a, b) => a.sortAt - b.sortAt)
-          .slice(0, limit ?? activeItems.length);
+        this.cachedActiveItems = built;
+        this.cachedActiveAt = Date.now();
+        return activeItems.sort((a, b) => a.sortAt - b.sortAt);
       }),
+      finalize(() => {
+        this.inFlightActive$ = null;
+      }),
+      shareReplay(1),
     );
+
+    this.inFlightActive$ = request$;
+    return request$.pipe(map(slice));
   }
 
   loadFeed(): Observable<NotificationItem[]> {

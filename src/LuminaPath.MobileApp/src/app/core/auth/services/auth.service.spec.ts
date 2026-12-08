@@ -117,6 +117,35 @@ describe('AuthService', () => {
     expect(service.isAuthenticated()).toBeTrue();
   });
 
+  it('deduplicates concurrent isLoggedIn checks and caches verified sessions', () => {
+    const results: boolean[] = [];
+
+    service.isLoggedIn().subscribe((value) => results.push(value));
+    service.isLoggedIn().subscribe((value) => results.push(value));
+
+    const infoReq = httpMock.expectOne('/api/manage/info');
+    infoReq.flush({ email: 'user@example.com' });
+
+    const rolesReq = httpMock.expectOne('/api/manage/roles');
+    rolesReq.flush({ roles: ['Editor'] });
+
+    expect(results).toEqual([true, true]);
+    expect(service.canEditCatalog()).toBeTrue();
+
+    // Subsequent navigation within TTL uses cached session with 0 HTTP requests.
+    let cachedResult = false;
+    service.isLoggedIn().subscribe((value) => {
+      cachedResult = value;
+    });
+    expect(cachedResult).toBeTrue();
+
+    // clearSession forces a fresh verification next time.
+    service.clearSession();
+    expect(service.isAuthenticated()).toBeFalse();
+    service.isLoggedIn().subscribe();
+    httpMock.expectOne('/api/manage/info').flush({}, { status: 401, statusText: 'Unauthorized' });
+  });
+
   function createCredentials(overrides: Partial<Credentials> = {}): Credentials {
     const credentials = new Credentials();
     credentials.email = 'user@example.com';

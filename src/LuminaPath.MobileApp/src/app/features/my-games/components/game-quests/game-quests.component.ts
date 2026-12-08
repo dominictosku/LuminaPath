@@ -13,7 +13,6 @@ import { Quest, QuestBoardService, QuestType } from 'src/app/features/quests/ser
 @Component({
   selector: 'app-game-quests',
   templateUrl: './game-quests.component.html',
-  styleUrls: ['../../pages/my-game-details.page.scss'],
   imports: [FormsModule, IonBadge, IonButton, IonIcon, IonSelect, IonSelectOption, EmptyStateComponent],
 })
 export class GameQuestsComponent implements OnChanges {

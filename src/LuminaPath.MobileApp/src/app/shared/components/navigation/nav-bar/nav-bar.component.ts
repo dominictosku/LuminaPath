@@ -44,16 +44,17 @@ export class NavBarComponent implements OnInit, OnDestroy {
     effect(() => {
       this.mediaMode = this.mediaModeService.mode();
     });
+    effect(() => {
+      const hasLiveSessions = this.liveSessions().length > 0;
+      if (hasLiveSessions) {
+        this.startLiveSessionTimer();
+      } else {
+        this.stopLiveSessionTimer();
+      }
+    });
   }
 
   ngOnInit() {
-    this.zone.runOutsideAngular(() => {
-      this.liveSessionTimerId = window.setInterval(() => {
-        this.zone.run(() => {
-          this.liveSessionNow = Date.now();
-        });
-      }, 30000);
-    });
     this.refreshNotifications();
     this.routerSub = this.router.events
       .pipe(filter((event) => event instanceof NavigationEnd))
@@ -66,8 +67,27 @@ export class NavBarComponent implements OnInit, OnDestroy {
   ngOnDestroy() {
     this.routerSub?.unsubscribe();
     this.notificationsSub?.unsubscribe();
+    this.stopLiveSessionTimer();
+  }
+
+  private startLiveSessionTimer() {
+    if (this.liveSessionTimerId !== null) {
+      return;
+    }
+    this.liveSessionNow = Date.now();
+    this.zone.runOutsideAngular(() => {
+      this.liveSessionTimerId = window.setInterval(() => {
+        this.zone.run(() => {
+          this.liveSessionNow = Date.now();
+        });
+      }, 30000);
+    });
+  }
+
+  private stopLiveSessionTimer() {
     if (this.liveSessionTimerId !== null) {
       window.clearInterval(this.liveSessionTimerId);
+      this.liveSessionTimerId = null;
     }
   }
 
@@ -84,7 +104,7 @@ export class NavBarComponent implements OnInit, OnDestroy {
     const next = this.openMenu === menu ? null : menu;
     this.openMenu = next;
     if (next === 'notifications') {
-      this.refreshNotifications();
+      this.refreshNotifications(true);
     }
   }
 
@@ -148,7 +168,7 @@ export class NavBarComponent implements OnInit, OnDestroy {
     return `Started ${started.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
   }
 
-  private refreshNotifications() {
+  private refreshNotifications(forceRefresh = false) {
     if (!this.showShellNavigation) {
       this.notifications = [];
       return;
@@ -156,7 +176,7 @@ export class NavBarComponent implements OnInit, OnDestroy {
 
     this.notificationsLoading = true;
     this.notificationsSub?.unsubscribe();
-    this.notificationsSub = this.notificationsService.load().subscribe({
+    this.notificationsSub = this.notificationsService.load(forceRefresh).subscribe({
       next: (items) => {
         this.notifications = items;
         this.notificationsLoading = false;

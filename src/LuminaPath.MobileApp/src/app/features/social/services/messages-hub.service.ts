@@ -1,15 +1,18 @@
-import { Injectable, OnDestroy, inject } from '@angular/core';
+import { Injectable, OnDestroy, effect, inject, untracked } from '@angular/core';
 import { HubConnection, HubConnectionBuilder, HubConnectionState, LogLevel } from '@microsoft/signalr';
 import { Observable, Subject } from 'rxjs';
+import { AuthService } from 'src/app/core/auth/services/auth.service';
 import { ApiEndpointService } from 'src/app/shared/services/api-endpoint.service';
 import { DirectMessage } from '../models/friend.model';
 
 @Injectable({ providedIn: 'root' })
 export class MessagesHubService implements OnDestroy {
   private apiEndpoint = inject(ApiEndpointService);
+  private auth = inject(AuthService, { optional: true });
 
   private connection: HubConnection | null = null;
   private startPromise: Promise<void> | null = null;
+  private wasAuthenticated = false;
 
   private readonly received$ = new Subject<DirectMessage>();
   private readonly sent$ = new Subject<DirectMessage>();
@@ -18,6 +21,20 @@ export class MessagesHubService implements OnDestroy {
   readonly messageReceived: Observable<DirectMessage> = this.received$.asObservable();
   readonly messageSent: Observable<DirectMessage> = this.sent$.asObservable();
   readonly messagesRead: Observable<{ byUserId: string }> = this.read$.asObservable();
+
+  constructor() {
+    if (this.auth) {
+      effect(() => {
+        const authenticated = this.auth!.isAuthenticated();
+        untracked(() => {
+          if (this.wasAuthenticated && !authenticated) {
+            void this.stop();
+          }
+          this.wasAuthenticated = authenticated;
+        });
+      });
+    }
+  }
 
   async ensureStarted(): Promise<void> {
     if (this.connection && this.connection.state === HubConnectionState.Connected) {

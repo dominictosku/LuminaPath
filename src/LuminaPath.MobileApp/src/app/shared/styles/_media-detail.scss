@@ -1,4 +1,11 @@
-:host {
+// Compiled once globally via src/global.scss and scoped to the media-detail
+// host elements so all detail pages and child components share one stylesheet
+// instead of duplicating ~1,385 lines of CSS into 11 separate component bundles.
+app-my-game-details,
+app-episodic-media-details,
+app-movie-details,
+app-anime-details-modal,
+app-series-details-modal {
   display: flex;
   flex-direction: column;
   width: 100%;
@@ -19,7 +26,6 @@
   --success: #4ade80;
   color: var(--text);
   font-family: 'DM Sans', var(--ion-font-family, sans-serif);
-}
 
 .details-shell {
   flex: 1 1 auto;
@@ -1371,6 +1377,7 @@
       }
     }
   }
+}
 }
 
 @keyframes collection-enter {

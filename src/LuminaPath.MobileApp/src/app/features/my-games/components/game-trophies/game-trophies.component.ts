@@ -14,7 +14,6 @@ import { UserGameAchievement } from '../../models/my-game.model';
 @Component({
   selector: 'app-game-trophies',
   templateUrl: './game-trophies.component.html',
-  styleUrls: ['../../pages/my-game-details.page.scss'],
   imports: [IonBadge, IonIcon, EmptyStateComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

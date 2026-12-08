@@ -9,6 +9,7 @@ import {
   withEntities,
 } from '@ngrx/signals/entities';
 import { firstValueFrom } from 'rxjs';
+import { AuthService } from 'src/app/core/auth/services/auth.service';
 import { MediaFilter } from 'src/app/core/entities/mediaFilter';
 import { MediaModeService } from 'src/app/shared/services/media-mode.service';
 import { RequestCache } from 'src/app/shared/services/request-cache.service';
@@ -274,9 +275,9 @@ export const MediaStore = signalStore(
         persistCurrentList();
       },
 
-      /** Synchronous lookup. Returns undefined if the item isn't cached. */
+      /** Synchronous O(1) lookup. Returns undefined if the item isn't cached. */
       findById(mediaId: number): MediaItem | undefined {
-        return store.entities().find((item) => item.id === mediaId);
+        return store.entityMap()[mediaId];
       },
 
       /** Reset the cache and all flags. */
@@ -290,6 +291,8 @@ export const MediaStore = signalStore(
   withHooks({
     onInit(store) {
       const mediaMode = inject(MediaModeService);
+      const auth = inject(AuthService, { optional: true });
+      let wasAuthenticated = false;
       effect(() => {
         const kind = mediaMode.mode().id;
         untracked(() => {
@@ -297,6 +300,17 @@ export const MediaStore = signalStore(
           if (loaded !== null && loaded !== kind) store.clear();
         });
       });
+      if (auth) {
+        effect(() => {
+          const authenticated = auth.isAuthenticated();
+          untracked(() => {
+            if (wasAuthenticated && !authenticated) {
+              store.clear();
+            }
+            wasAuthenticated = authenticated;
+          });
+        });
+      }
     },
   }),
 );

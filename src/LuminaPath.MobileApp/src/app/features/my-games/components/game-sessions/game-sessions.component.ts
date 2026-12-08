@@ -32,7 +32,7 @@ type DraftSession = {
 @Component({
   selector: 'app-game-sessions',
   templateUrl: './game-sessions.component.html',
-  styleUrls: ['../../pages/my-game-details.page.scss', './game-sessions.component.scss'],
+  styleUrls: ['./game-sessions.component.scss'],
   imports: [
     FormsModule,
     IonBadge,

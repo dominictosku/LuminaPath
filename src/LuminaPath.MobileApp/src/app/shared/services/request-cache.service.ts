@@ -27,6 +27,8 @@ interface CacheEntry<T> {
 export class RequestCache {
   /** Default freshness window. Override via `isFresh(key, ms)` per call site. */
   static readonly DEFAULT_TTL_MS = 60_000;
+  /** Cap stored snapshots to prevent unbounded memory/IndexedDB growth from unique search filters. */
+  static readonly MAX_ENTRIES = 100;
 
   private readonly entries = new Map<string, CacheEntry<unknown>>();
   /** Resolves once hydrate() has either completed or timed out. */
@@ -34,7 +36,12 @@ export class RequestCache {
 
   /** Sync read. Returns the cached value regardless of age, or undefined. */
   get<T>(key: string): T | undefined {
-    return this.entries.get(key)?.data as T | undefined;
+    const entry = this.entries.get(key);
+    if (!entry) return undefined;
+    // Refresh insertion order for LRU eviction.
+    this.entries.delete(key);
+    this.entries.set(key, entry);
+    return entry.data as T;
   }
 
   /**
@@ -51,9 +58,20 @@ export class RequestCache {
   /** Store (or replace) a snapshot. Stamps fetchedAt to now and persists. */
   set<T>(key: string, data: T): void {
     const fetchedAt = Date.now();
+    this.entries.delete(key);
     this.entries.set(key, { data, fetchedAt });
+    this.evictOverflow();
     // Persist async; never block the caller. Errors are swallowed in idb.ts.
     void idbSet(key, data, fetchedAt);
+  }
+
+  private evictOverflow(): void {
+    while (this.entries.size > RequestCache.MAX_ENTRIES) {
+      const oldestKey = this.entries.keys().next().value;
+      if (oldestKey === undefined) break;
+      this.entries.delete(oldestKey);
+      void idbDelete(oldestKey);
+    }
   }
 
   /** Drop one or many entries. String form matches by exact key or `prefix:*`. */
