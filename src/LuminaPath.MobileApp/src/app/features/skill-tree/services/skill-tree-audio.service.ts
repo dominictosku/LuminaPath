@@ -1,5 +1,10 @@
 import { Injectable } from '@angular/core';
 
+interface WindowWithWebkitAudio extends Window {
+  AudioContext?: typeof AudioContext;
+  webkitAudioContext?: typeof AudioContext;
+}
+
 @Injectable({ providedIn: 'root' })
 export class SkillTreeAudioService {
   private ctx: AudioContext | null = null;
@@ -8,12 +13,14 @@ export class SkillTreeAudioService {
 
   init(): void {
     if (this.ctx) return;
-    const AC = (window as any).AudioContext || (window as any).webkitAudioContext;
-    if (!AC) return;
-    this.ctx = new AC();
-    this.masterGain = this.ctx!.createGain();
+    const win = window as WindowWithWebkitAudio;
+    const AudioContextCtor = win.AudioContext ?? win.webkitAudioContext;
+    if (!AudioContextCtor) return;
+    const ctx = new AudioContextCtor();
+    this.ctx = ctx;
+    this.masterGain = ctx.createGain();
     this.masterGain.gain.value = 0.5;
-    this.masterGain.connect(this.ctx!.destination);
+    this.masterGain.connect(ctx.destination);
   }
 
   setMuted(muted: boolean): void {

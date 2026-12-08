@@ -1,6 +1,7 @@
 import { Location } from '@angular/common';
 import {
   Component,
+  DestroyRef,
   EventEmitter,
   Input,
   OnChanges,
@@ -11,6 +12,7 @@ import {
   ViewChild,
   inject,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import {
@@ -182,6 +184,8 @@ export class MyGameDetailsPage implements OnInit, OnChanges, OnDestroy {
     },
   );
 
+  private readonly destroyRef = inject(DestroyRef);
+
   ngOnInit(): void {
     if (this.isModal && this.gameId != null) {
       const id = Number(this.gameId);
@@ -193,7 +197,9 @@ export class MyGameDetailsPage implements OnInit, OnChanges, OnDestroy {
       return;
     }
 
-    this.route.paramMap.subscribe(async (params) => {
+    this.route.paramMap
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(async (params) => {
       const paramId = params.get('gameId');
       const gameId = Number(this.gameId ?? paramId);
       if (!Number.isInteger(gameId) || gameId <= 0) {

@@ -14,7 +14,7 @@
       ],
       "rules": {
         "@angular-eslint/prefer-inject": "off",
-        "@angular-eslint/prefer-standalone": "off",
+        "@angular-eslint/prefer-standalone": "error",
         "@angular-eslint/component-class-suffix": [
           "error",
           {
@@ -43,7 +43,7 @@
       "files": ["*.html"],
       "extends": ["plugin:@angular-eslint/template/recommended"],
       "rules": {
-        "@angular-eslint/template/prefer-control-flow": "off"
+        "@angular-eslint/template/prefer-control-flow": "error"
       }
     }
   ]

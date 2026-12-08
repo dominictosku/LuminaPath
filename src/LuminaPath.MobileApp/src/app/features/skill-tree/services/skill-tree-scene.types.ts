@@ -1,3 +1,14 @@
+import {
+  BufferGeometry,
+  Group,
+  Line,
+  Mesh,
+  MeshBasicMaterial,
+  Points,
+  ShaderMaterial,
+  Sprite,
+  SpriteMaterial,
+} from 'three';
 import { SkillTreeBranch, SkillTreeNode, SkillTreeNodeStatus, SkillTreePickedNode } from '../models/skill-tree.model';
 
 export type BeaconData = {
@@ -9,22 +20,24 @@ export type BeaconData = {
 };
 
 export type NodeMeshes = {
-  core: any;
-  glow: any;
-  ring: any;
-  veil?: any;
-  beacon?: any;
+  core: Mesh<BufferGeometry, MeshBasicMaterial>;
+  glow: Sprite;
+  ring: Mesh<BufferGeometry, MeshBasicMaterial>;
+  veil?: Mesh<BufferGeometry, ShaderMaterial>;
+  beacon?: Points<BufferGeometry, ShaderMaterial>;
   beaconData?: BeaconData;
   node: SkillTreeNode;
   status?: SkillTreeNodeStatus;
 };
 
+export type ConstellationLine = Line<BufferGeometry, ShaderMaterial>;
+
 export type Constellation = {
   branch: SkillTreeBranch;
-  group: any;
+  group: Group;
   nodeMeshes: Map<string, NodeMeshes>;
-  lineMeshes: any[];
-  outline?: any;
+  lineMeshes: ConstellationLine[];
+  outline?: Line<BufferGeometry, ShaderMaterial>;
 };
 
 export type SceneListeners = {
@@ -33,3 +46,5 @@ export type SceneListeners = {
   whoosh: (() => void)[];
   hoverSound: (() => void)[];
 };
+
+export type SpriteWithMaterial = Sprite & { material: SpriteMaterial };

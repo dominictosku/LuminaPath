@@ -1,6 +1,7 @@
 import { Location } from '@angular/common';
 import {
   Component,
+  DestroyRef,
   EventEmitter,
   Input,
   OnChanges,
@@ -9,6 +10,7 @@ import {
   SimpleChanges,
   inject,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   ActionSheetController,
@@ -134,6 +136,8 @@ export class EpisodicMediaDetailsPage implements OnInit, OnChanges {
     },
   );
 
+  private readonly destroyRef = inject(DestroyRef);
+
   ngOnInit(): void {
     if (this.isModal && this.mediaId != null) {
       const id = Number(this.mediaId);
@@ -146,7 +150,9 @@ export class EpisodicMediaDetailsPage implements OnInit, OnChanges {
       return;
     }
 
-    this.route.paramMap.subscribe(async (params) => {
+    this.route.paramMap
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(async (params) => {
       const paramId = params.get(this.config.paramKey);
       const mediaId = Number(this.mediaId ?? paramId);
       if (!Number.isInteger(mediaId) || mediaId <= 0) {

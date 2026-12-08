@@ -1,5 +1,5 @@
-import { CommonModule } from '@angular/common';
-import { AfterViewChecked, Component, ElementRef, OnDestroy, OnInit, ViewChild, inject } from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { AfterViewChecked, Component, OnDestroy, OnInit, ViewChild, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import {
@@ -18,6 +18,12 @@ import {
 import { Subscription, firstValueFrom } from 'rxjs';
 import { DirectMessage, FriendUser } from '../models/friend.model';
 import { DirectMessagesService } from '../services/direct-messages.service';
+import {
+  appendMessageIfNew,
+  deriveCurrentUserId,
+  involvesConversation,
+  sendDirectMessageWithFallback,
+} from '../services/direct-chat.helpers';
 import { FriendsService } from '../services/friends.service';
 import { MessagesHubService } from '../services/messages-hub.service';
 
@@ -26,7 +32,7 @@ import { MessagesHubService } from '../services/messages-hub.service';
   templateUrl: './chat.page.html',
   styleUrls: ['./chat.page.scss'],
   imports: [
-    CommonModule,
+    DatePipe,
     FormsModule,
     IonBackButton,
     IonButton,
@@ -60,6 +66,7 @@ export class ChatPage implements OnInit, OnDestroy, AfterViewChecked {
   isSending = false;
 
   private shouldScroll = false;
+  private destroyed = false;
   private subscriptions: Subscription[] = [];
 
   async ngOnInit(): Promise<void> {
@@ -81,7 +88,7 @@ export class ChatPage implements OnInit, OnDestroy, AfterViewChecked {
 
       const history = await firstValueFrom(this.messagesService.conversation(this.otherUserId, { take: 100 }));
       this.messages = history;
-      this.currentUserId = this.deriveCurrentUserId(history) ?? '';
+      this.currentUserId = deriveCurrentUserId(history, this.otherUserId) ?? '';
       this.shouldScroll = true;
     } catch {
       this.errorMessage = 'Could not load conversation.';
@@ -91,6 +98,9 @@ export class ChatPage implements OnInit, OnDestroy, AfterViewChecked {
 
     try {
       await this.hub.ensureStarted();
+      if (this.destroyed) {
+        return;
+      }
       this.subscriptions.push(
         this.hub.messageReceived.subscribe((message) => this.onIncoming(message)),
         this.hub.messageSent.subscribe((message) => this.onIncoming(message)),
@@ -106,14 +116,11 @@ export class ChatPage implements OnInit, OnDestroy, AfterViewChecked {
     if (!content || this.isSending) return;
     this.isSending = true;
     try {
-      const sent = await this.hub.send(this.otherUserId, content).catch(() => null);
-      if (sent) {
-        this.draft = '';
-      } else {
-        const fallback = await firstValueFrom(this.messagesService.send(this.otherUserId, content));
-        this.appendIfNew(fallback);
-        this.draft = '';
+      const result = await sendDirectMessageWithFallback(this.hub, this.messagesService, this.otherUserId, content);
+      if (!result.viaHub && result.message) {
+        this.appendIfNew(result.message);
       }
+      this.draft = '';
     } catch {
       this.errorMessage = 'Failed to send message.';
     } finally {
@@ -133,15 +140,13 @@ export class ChatPage implements OnInit, OnDestroy, AfterViewChecked {
   }
 
   ngOnDestroy(): void {
+    this.destroyed = true;
     this.subscriptions.forEach((sub) => sub.unsubscribe());
+    this.subscriptions = [];
   }
 
   private onIncoming(message: DirectMessage): void {
-    const involves = (message.senderId === this.otherUserId && message.recipientId === this.currentUserId)
-      || (message.senderId === this.currentUserId && message.recipientId === this.otherUserId)
-      || (!this.currentUserId && (message.senderId === this.otherUserId || message.recipientId === this.otherUserId));
-
-  if (!involves) return;
+    if (!involvesConversation(message, this.otherUserId, this.currentUserId)) return;
     if (!this.currentUserId) {
       this.currentUserId = message.senderId === this.otherUserId ? message.recipientId : message.senderId;
     }
@@ -152,16 +157,9 @@ export class ChatPage implements OnInit, OnDestroy, AfterViewChecked {
   }
 
   private appendIfNew(message: DirectMessage): void {
-    if (this.messages.some((existing) => existing.id === message.id)) return;
-    this.messages = [...this.messages, message];
+    const next = appendMessageIfNew(this.messages, message);
+    if (!next) return;
+    this.messages = next;
     this.shouldScroll = true;
-  }
-
-  private deriveCurrentUserId(history: DirectMessage[]): string | null {
-    for (const message of history) {
-      if (message.senderId !== this.otherUserId) return message.senderId;
-      if (message.recipientId !== this.otherUserId) return message.recipientId;
-    }
-    return null;
   }
 }

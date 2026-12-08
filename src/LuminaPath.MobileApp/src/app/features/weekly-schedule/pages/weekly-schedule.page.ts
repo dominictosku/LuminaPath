@@ -91,6 +91,11 @@ import {
   type SidebarQuestGroup,
 } from '../domain/weekly-schedule.view';
 
+import {
+  WeeklyScheduleModalsComponent,
+  type SlotActionDraft,
+} from '../components/weekly-schedule-modals/weekly-schedule-modals.component';
+
 type CalendarGroupId = WeeklyScheduleCalendarGroupId;
 type ScheduleViewMode = 'planner' | 'overview';
 type ScheduleLoadOptions = {
@@ -98,12 +103,6 @@ type ScheduleLoadOptions = {
   restoreCalendarScrollTop?: number;
   forceBoard?: boolean;
   forceLibrary?: boolean;
-};
-type SlotActionDraft = {
-  day: WeekScheduleDay;
-  minutes: number;
-  game: LibraryGameOption | null;
-  quest: Quest | null;
 };
 
 @Component({
@@ -117,6 +116,7 @@ type SlotActionDraft = {
     IonSegment,
     IonSegmentButton,
     IonSpinner,
+    WeeklyScheduleModalsComponent,
   ],
 })
 export class WeeklySchedulePage implements OnInit, AfterViewInit {

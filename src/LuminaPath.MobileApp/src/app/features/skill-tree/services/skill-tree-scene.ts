@@ -13,6 +13,7 @@ import {
   Mesh,
   MeshBasicMaterial,
   NormalBlending,
+  Object3D,
   PerspectiveCamera,
   PlaneGeometry,
   Points,
@@ -33,7 +34,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { SkillTreeBranch, SkillTreeNode, SkillTreeNodeStatus, SkillTreePickedNode } from '../models/skill-tree.model';
-import { BeaconData, Constellation, NodeMeshes, SceneListeners } from './skill-tree-scene.types';
+import { BeaconData, Constellation, ConstellationLine, NodeMeshes, SceneListeners } from './skill-tree-scene.types';
 import {
   BEACON_FRAGMENT,
   BEACON_VERTEX,
@@ -56,13 +57,13 @@ function easeInOutCubic(x: number): number {
 }
 
 export class SkillTreeScene {
-  private renderer: any;
-  private scene: any;
-  private camera: any;
-  private raycaster: any;
-  private mouse: any;
-  private starField: any;
-  private nebula: any;
+  private renderer!: WebGLRenderer;
+  private scene!: Scene;
+  private camera!: PerspectiveCamera;
+  private raycaster!: Raycaster;
+  private mouse!: Vector2;
+  private starField: Points<BufferGeometry, ShaderMaterial> | null = null;
+  private nebula: Group | null = null;
   private constellations: Constellation[] = [];
   private currentSkillIdx = 0;
   private targetSkillIdx = 0;
@@ -77,7 +78,7 @@ export class SkillTreeScene {
   private listeners: SceneListeners = { hover: [], click: [], whoosh: [], hoverSound: [] };
   private unlockedIds = new Set<string>();
   private animations: { update(): boolean }[] = [];
-  private glowTexture: any = null;
+  private glowTexture: CanvasTexture | null = null;
   private canvas!: HTMLCanvasElement;
   private rafId: number | null = null;
   private lastTime = 0;
@@ -85,6 +86,9 @@ export class SkillTreeScene {
   private bloomPass: UnrealBloomPass | null = null;
   private caPass: ShaderPass | null = null;
   private lineTimeUniform = { value: 0 };
+  private pointerDirty = false;
+  private readonly breathScaleScratch = new Vector3();
+  private readonly unitScaleScratch = new Vector3(1, 1, 1);
   private resizeHandler = () => this.onResize();
   private pointerMoveHandler = (e: PointerEvent) => this.onPointerMove(e);
   private clickHandler = () => this.onClick();
@@ -191,8 +195,8 @@ export class SkillTreeScene {
     this.constellations = [];
   }
 
-  on(evt: 'hover' | 'click' | 'whoosh' | 'hoverSound', fn: any): void {
-    this.listeners[evt].push(fn);
+  on<K extends keyof SceneListeners>(evt: K, fn: SceneListeners[K][number]): void {
+    (this.listeners[evt] as SceneListeners[K][number][]).push(fn);
   }
 
   goToSkill(idx: number, branchCount: number): void {
@@ -217,13 +221,14 @@ export class SkillTreeScene {
 
     const t0 = performance.now();
     const dur = 1600;
-    const baseGlowSize = m.glow.userData.baseSize;
+    const baseGlowSize = m.glow.userData['baseSize'] as number;
+    const baseColor = m.core.userData['baseColor'] as Color;
     const startCol = m.core.material.color.clone();
-    const endCol = m.core.userData.baseColor.clone();
+    const endCol = baseColor.clone();
 
     const ringGeo = new RingGeometry(0.3, 0.34, 64);
     const ringMat = new MeshBasicMaterial({
-      color: m.core.userData.baseColor.clone(),
+      color: baseColor.clone(),
       transparent: true,
       opacity: 0.9,
       side: DoubleSide,
@@ -254,7 +259,7 @@ export class SkillTreeScene {
     }
     partGeo.setAttribute('position', new BufferAttribute(partPos, 3));
     const partMat = new PointsMaterial({
-      color: m.core.userData.baseColor.clone(),
+      color: baseColor.clone(),
       size: 4,
       sizeAttenuation: false,
       transparent: true,
@@ -377,7 +382,7 @@ export class SkillTreeScene {
       const dimColor = new Color().setHSL(branch.hue / 360, 0.3, 0.28);
 
       const nodeMeshes = new Map<string, NodeMeshes>();
-      const lineMeshes: any[] = [];
+      const lineMeshes: ConstellationLine[] = [];
 
       branch.nodes.forEach(node => {
         const isCapstone = !!node.capstone;
@@ -509,7 +514,7 @@ export class SkillTreeScene {
     });
   }
 
-  private buildVeil(at: any, dimColor: any, isCapstone: boolean): any {
+  private buildVeil(at: Vector3, dimColor: Color, isCapstone: boolean): Mesh<BufferGeometry, ShaderMaterial> {
     const size = isCapstone ? 3.0 : 2.0;
     const geo = new PlaneGeometry(size, size);
     const mat = new ShaderMaterial({
@@ -531,7 +536,7 @@ export class SkillTreeScene {
     return veil;
   }
 
-  private buildBeacon(at: any, baseColor: any): { beacon: any; beaconData: BeaconData } {
+  private buildBeacon(at: Vector3, baseColor: Color): { beacon: Points<BufferGeometry, ShaderMaterial>; beaconData: BeaconData } {
     const N = 5;
     const positions = new Float32Array(N * 3);
     const alphas = new Float32Array(N);
@@ -572,7 +577,7 @@ export class SkillTreeScene {
     return { beacon, beaconData: { phases, radii, heightOffsets, speeds, angles } };
   }
 
-  private buildOutline(baseColor: any): any {
+  private buildOutline(baseColor: Color): Line<BufferGeometry, ShaderMaterial> {
     const samples = 64;
     const positions = new Float32Array(samples * 3);
     const progress = new Float32Array(samples);
@@ -613,22 +618,23 @@ export class SkillTreeScene {
     const curve = new CatmullRomCurve3(points, false, 'catmullrom', 0.35);
     const sampleCount = 64;
     const samples = curve.getSpacedPoints(sampleCount - 1);
-    const arr = geo.attributes.position.array as Float32Array;
+    const posAttr = geo.attributes['position'];
+    const arr = posAttr.array as Float32Array;
     for (let i = 0; i < sampleCount; i++) {
       arr[i * 3] = samples[i].x;
       arr[i * 3 + 1] = samples[i].y;
       arr[i * 3 + 2] = samples[i].z;
     }
-    geo.attributes.position.needsUpdate = true;
+    posAttr.needsUpdate = true;
     geo.setDrawRange(0, sampleCount);
   }
 
   private updateBeacon(m: NodeMeshes, dt: number): void {
     if (!m.beacon || !m.beaconData) return;
     const { phases, radii, heightOffsets, speeds, angles } = m.beaconData;
-    const posAttr = m.beacon.geometry.attributes.position;
-    const alphaAttr = m.beacon.geometry.attributes.aAlpha;
-    const sizeAttr = m.beacon.geometry.attributes.aSize;
+    const posAttr = m.beacon.geometry.attributes['position'];
+    const alphaAttr = m.beacon.geometry.attributes['aAlpha'];
+    const sizeAttr = m.beacon.geometry.attributes['aSize'];
     const pos = posAttr.array as Float32Array;
     const alpha = alphaAttr.array as Float32Array;
     const sizes = sizeAttr.array as Float32Array;
@@ -649,7 +655,7 @@ export class SkillTreeScene {
     sizeAttr.needsUpdate = true;
   }
 
-  private getGlowTexture(): any {
+  private getGlowTexture(): CanvasTexture {
     if (this.glowTexture) return this.glowTexture;
     const c = document.createElement('canvas');
     c.width = c.height = 128;
@@ -679,65 +685,75 @@ export class SkillTreeScene {
       if (!m) return;
       const status = this.nodeStatus(node);
       m.status = status;
+      const baseColor = m.core.userData['baseColor'] as Color;
+      const dimColor = m.core.userData['dimColor'] as Color;
       if (status === 'unlocked') {
-        m.core.material.color.copy(m.core.userData.baseColor);
+        m.core.material.color.copy(baseColor);
         m.core.material.opacity = 1;
-        m.glow.material.color.copy(m.core.userData.baseColor);
+        m.glow.material.color.copy(baseColor);
         m.glow.material.opacity = 1;
         m.ring.material.opacity = 0.55;
       } else if (status === 'available') {
-        m.core.material.color.copy(m.core.userData.baseColor).multiplyScalar(0.9);
+        m.core.material.color.copy(baseColor).multiplyScalar(0.9);
         m.core.material.opacity = 0.95;
-        m.glow.material.color.copy(m.core.userData.baseColor);
+        m.glow.material.color.copy(baseColor);
         m.glow.material.opacity = 0.7;
         m.ring.material.opacity = 0.35;
       } else {
-        m.core.material.color.copy(m.core.userData.dimColor);
+        m.core.material.color.copy(dimColor);
         m.core.material.opacity = 0.7;
-        m.glow.material.color.copy(m.core.userData.dimColor);
+        m.glow.material.color.copy(dimColor);
         m.glow.material.opacity = 0.35;
         m.ring.material.opacity = 0.12;
       }
     });
     lineMeshes.forEach(line => {
-      const fromUnlocked = this.unlockedIds.has(line.userData.from);
-      const toUnlocked = this.unlockedIds.has(line.userData.to);
+      const fromId = String(line.userData['from'] ?? '');
+      const toId = String(line.userData['to'] ?? '');
+      const lineBaseColor = line.userData['baseColor'] as Color;
+      const lineDimColor = line.userData['dimColor'] as Color;
+      const fromUnlocked = this.unlockedIds.has(fromId);
+      const toUnlocked = this.unlockedIds.has(toId);
       const u = line.material.uniforms;
+      const uColor = u['uColor'].value as Color;
+      const uPulseColor = u['uPulseColor'].value as Color;
       if (fromUnlocked && toUnlocked) {
-        u.uColor.value.copy(line.userData.baseColor);
-        u.uPulseColor.value.copy(line.userData.baseColor);
-        u.uOpacity.value = 0.75;
-        u.uActive.value = 0;
+        uColor.copy(lineBaseColor);
+        uPulseColor.copy(lineBaseColor);
+        u['uOpacity'].value = 0.75;
+        u['uActive'].value = 0;
       } else if (fromUnlocked) {
-        u.uColor.value.copy(line.userData.baseColor).lerp(line.userData.dimColor, 0.55);
-        u.uPulseColor.value.copy(line.userData.baseColor).multiplyScalar(1.4);
-        u.uOpacity.value = 0.45;
-        u.uActive.value = 1;
+        uColor.copy(lineBaseColor).lerp(lineDimColor, 0.55);
+        uPulseColor.copy(lineBaseColor).multiplyScalar(1.4);
+        u['uOpacity'].value = 0.45;
+        u['uActive'].value = 1;
       } else {
-        u.uColor.value.copy(line.userData.dimColor);
-        u.uPulseColor.value.copy(line.userData.dimColor);
-        u.uOpacity.value = 0.2;
-        u.uActive.value = 0;
+        uColor.copy(lineDimColor);
+        uPulseColor.copy(lineDimColor);
+        u['uOpacity'].value = 0.2;
+        u['uActive'].value = 0;
       }
     });
   }
 
   private drawLinesFrom(skillIdx: number, fromNodeId: string): void {
     const c = this.constellations[skillIdx];
-    const lines = c.lineMeshes.filter(l => l.userData.from === fromNodeId || l.userData.to === fromNodeId);
+    const lines = c.lineMeshes.filter(
+      l => l.userData['from'] === fromNodeId || l.userData['to'] === fromNodeId,
+    );
     lines.forEach(line => {
       const t0 = performance.now();
       const dur = 700;
-      const original = line.userData.originalPoints;
+      const original = line.userData['originalPoints'] as Vector3[];
       let p0 = original[0], p1 = original[1];
-      if (line.userData.to === fromNodeId) { p0 = original[1]; p1 = original[0]; }
+      if (line.userData['to'] === fromNodeId) { p0 = original[1]; p1 = original[0]; }
       this.animations.push({
         update: () => {
           const t = Math.min(1, (performance.now() - t0) / dur);
           const eased = 1 - Math.pow(1 - t, 3);
           const mid = new Vector3().lerpVectors(p0, p1, eased);
           line.geometry.setFromPoints([p0, mid]);
-          line.geometry.attributes.position.needsUpdate = true;
+          line.geometry.attributes['position'].needsUpdate = true;
           if (t >= 1) {
             line.geometry.setFromPoints(original);
             return true;
@@ -754,6 +770,7 @@ export class SkillTreeScene {
     this.mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
     this.cameraDriftX = this.mouse.x * 1.6;
     this.cameraDriftY = this.mouse.y * 1.0;
+    this.pointerDirty = true;
   }
 
   private onClick(): void {
@@ -765,7 +782,7 @@ export class SkillTreeScene {
     this.raycaster.setFromCamera(this.mouse, this.camera);
     const c = this.constellations[this.currentSkillIdx];
     if (!c) return null;
-    const meshes: any[] = [];
+    const meshes: Object3D[] = [];
     c.nodeMeshes.forEach(m => {
       meshes.push(m.core);
       meshes.push(m.glow);
@@ -773,7 +790,10 @@ export class SkillTreeScene {
     const hits = this.raycaster.intersectObjects(meshes, false);
     if (hits.length === 0) return null;
     const hit = hits[0].object;
-    return { branchId: hit.userData.branchId, nodeId: hit.userData.nodeId };
+    return {
+      branchId: String(hit.userData['branchId'] ?? ''),
+      nodeId: String(hit.userData['nodeId'] ?? ''),
+    };
   }
 
   private setHovered(picked: SkillTreePickedNode | null): void {
@@ -794,8 +814,15 @@ export class SkillTreeScene {
     this.lastTime = now;
     const t = now * 0.001;
 
-    if (this.starField) this.starField.material.uniforms.uTime.value = t;
-    if (this.nebula) this.nebula.children.forEach((p: any) => p.userData['shaderMat'].uniforms.uTime.value = t);
+    if (this.starField) this.starField.material.uniforms['uTime'].value = t;
+    if (this.nebula) {
+      for (const child of this.nebula.children) {
+        const shaderMat = child.userData['shaderMat'] as ShaderMaterial | undefined;
+        if (shaderMat) {
+          shaderMat.uniforms['uTime'].value = t;
+        }
+      }
+    }
     this.lineTimeUniform.value = t;
 
     if (this.caPass) {
@@ -812,7 +839,10 @@ export class SkillTreeScene {
       this.camera.position.z = this.cameraTargetZ + dollyBack;
       this.camera.position.x = baseX + this.cameraDriftX * 1.5;
       this.camera.position.y = this.cameraTargetY + this.cameraDriftY;
-      if (this.camTransitionT >= 1) this.currentSkillIdx = this.targetSkillIdx;
+      if (this.camTransitionT >= 1) {
+        this.currentSkillIdx = this.targetSkillIdx;
+        this.pointerDirty = true;
+      }
     } else {
       const targetX = this.currentSkillIdx * SKILL_SPACING + this.cameraDriftX * 1.5;
       const targetY = this.cameraTargetY + this.cameraDriftY;
@@ -832,9 +862,10 @@ export class SkillTreeScene {
         m.ring.lookAt(this.camera.position);
         const breath = 1 + Math.sin(t * 1.4 + m.core.position.x * 0.5) * 0.06;
         if (m.status !== 'unlocked' || !isActive) {
-          m.core.scale.lerp(new Vector3(breath, breath, breath), 0.1);
+          this.breathScaleScratch.set(breath, breath, breath);
+          m.core.scale.lerp(this.breathScaleScratch, 0.1);
         } else {
-          m.core.scale.lerp(new Vector3(1, 1, 1), 0.1);
+          m.core.scale.lerp(this.unitScaleScratch, 0.1);
         }
 
         const isUnlocked = this.unlockedIds.has(m.node.id);
@@ -843,7 +874,7 @@ export class SkillTreeScene {
 
         if (m.veil) {
           const target = isUnlocked || isAvailable ? 0 : 0.6;
-          const cur = m.veil.material.uniforms['uOpacity'].value;
+          const cur = Number(m.veil.material.uniforms['uOpacity'].value);
           const next = cur + (target - cur) * 0.06;
           m.veil.material.uniforms['uOpacity'].value = next;
           m.veil.visible = next > 0.01;
@@ -858,7 +889,10 @@ export class SkillTreeScene {
     });
 
     if (this.camTransitionT >= 1) {
-      this.setHovered(this.pickNode());
+      if (this.pointerDirty) {
+        this.pointerDirty = false;
+        this.setHovered(this.pickNode());
+      }
     } else {
       this.setHovered(null);
     }

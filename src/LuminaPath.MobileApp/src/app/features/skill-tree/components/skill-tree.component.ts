@@ -43,6 +43,7 @@ export class SkillTreeComponent implements AfterViewInit, OnChanges, OnDestroy {
 
   private scene: SkillTreeScene | null = null;
   private viewReady = false;
+  private loadingTimerId: number | null = null;
   private keyHandler = (e: KeyboardEvent) => this.onKey(e);
   private dragStartX: number | null = null;
   private dragHandlerDown = (e: MouseEvent) => this.onDragDown(e);
@@ -61,7 +62,8 @@ export class SkillTreeComponent implements AfterViewInit, OnChanges, OnDestroy {
     window.addEventListener('mousemove', this.dragHandlerMove);
     window.addEventListener('mouseup', this.dragHandlerUp);
 
-    setTimeout(() => {
+    this.loadingTimerId = window.setTimeout(() => {
+      this.loadingTimerId = null;
       this.loading = false;
       this.cdr.detectChanges();
     }, 600);
@@ -102,6 +104,10 @@ export class SkillTreeComponent implements AfterViewInit, OnChanges, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    if (this.loadingTimerId !== null) {
+      window.clearTimeout(this.loadingTimerId);
+      this.loadingTimerId = null;
+    }
     window.removeEventListener('keydown', this.keyHandler);
     const canvas = this.canvasRef?.nativeElement;
     if (canvas) canvas.removeEventListener('mousedown', this.dragHandlerDown);

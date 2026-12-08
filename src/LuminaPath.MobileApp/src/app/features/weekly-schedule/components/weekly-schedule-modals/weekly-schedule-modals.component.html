@@ -1,0 +1,253 @@
+@if (draft(); as activeDraft) {
+  <div class="schedule-modal-backdrop" (click)="closeDraft.emit()">
+    <section class="schedule-modal" (click)="$event.stopPropagation()">
+      <header>
+        <div>
+          <span class="schedule-eyebrow">
+            <ion-icon name="sparkles-outline"></ion-icon>
+            {{ activeDraft.mode === 'create' ? 'New quest' : 'Quest details' }}
+          </span>
+          <h2>{{ activeDraft.mode === 'create' ? 'Create scheduled quest' : 'Edit scheduled quest' }}</h2>
+        </div>
+        <button type="button" class="schedule-icon-button" aria-label="Close" (click)="closeDraft.emit()">
+          <ion-icon name="close-outline"></ion-icon>
+        </button>
+      </header>
+
+      <div class="schedule-form-grid">
+        <label class="schedule-field schedule-field--wide">
+          <span>Title</span>
+          <input type="text" [(ngModel)]="activeDraft.title" />
+        </label>
+        <label class="schedule-field">
+          <span>Date</span>
+          <input type="date" [(ngModel)]="activeDraft.scheduledDate" />
+        </label>
+        <label class="schedule-field">
+          <span>Start</span>
+          <input type="time" step="900" [(ngModel)]="activeDraft.startTime" />
+        </label>
+        <label class="schedule-field">
+          <span>End</span>
+          <input type="time" step="900" [(ngModel)]="activeDraft.endTime" />
+        </label>
+        <label class="schedule-field">
+          <span>Type</span>
+          <select [(ngModel)]="activeDraft.type">
+            <option value="sub">Sub</option>
+            <option value="main">Main</option>
+            <option value="faction">Faction</option>
+          </select>
+        </label>
+        <label class="schedule-field">
+          <span>Priority</span>
+          <select [(ngModel)]="activeDraft.priority">
+            <option value="low">Low</option>
+            <option value="medium">Medium</option>
+            <option value="high">High</option>
+          </select>
+        </label>
+        <label class="schedule-field">
+          <span>Repeat</span>
+          <select [(ngModel)]="activeDraft.recurrence">
+            <option value="none">None</option>
+            <option value="daily">Daily</option>
+            <option value="weekly">Weekly</option>
+            <option value="monthly">Monthly</option>
+          </select>
+        </label>
+        @if (canEditQuestSeries(activeDraft)) {
+          <label class="schedule-field schedule-field--wide">
+            <span>Edit</span>
+            <ion-segment
+              class="schedule-scope-toggle"
+              [ngModel]="activeDraft.editScope"
+              (ngModelChange)="activeDraft.editScope = $event"
+              aria-label="Recurring edit scope">
+              <ion-segment-button value="occurrence">This occurrence</ion-segment-button>
+              <ion-segment-button value="series">Series</ion-segment-button>
+            </ion-segment>
+          </label>
+        }
+        @if (hasRecurrence(activeDraft.recurrence)) {
+          <div class="schedule-recurrence-preview schedule-field--wide">
+            <ion-icon name="sync-outline"></ion-icon>
+            <div>
+              <strong>{{ draftRecurrencePreview(activeDraft) }}</strong>
+              @if (activeDraft.mode === 'edit') {
+                @if (activeDraft.editScope === 'series') {
+                  <span>Changes update this repeat series from the current occurrence.</span>
+                } @else {
+                  <span>This edits this scheduled occurrence only; future repeats keep the series template.</span>
+                }
+              } @else {
+                <span>Completing this quest will create the next occurrence.</span>
+              }
+            </div>
+          </div>
+        }
+        <label class="schedule-field">
+          <span>Folder</span>
+          <select [(ngModel)]="activeDraft.folderId">
+            <option [ngValue]="null">Unfiled</option>
+            @for (folder of folderOptions(); track folder.id) {
+              <option [ngValue]="folder.id">{{ folder.emoji }} {{ folder.name }}</option>
+            }
+          </select>
+        </label>
+        <label class="schedule-field">
+          <span>Game</span>
+          <select [(ngModel)]="activeDraft.myGameId">
+            <option [ngValue]="null">None</option>
+            @for (game of gameOptions(); track trackByGame($index, game)) {
+              <option [ngValue]="game.myGameId">{{ game.gameName }}</option>
+            }
+          </select>
+        </label>
+        <label class="schedule-field schedule-field--wide">
+          <span>Notes</span>
+          <textarea rows="3" [(ngModel)]="activeDraft.notes"></textarea>
+        </label>
+      </div>
+
+      @if (draftError()) {
+        <div class="schedule-modal__error">
+          <ion-icon name="alert-circle-outline"></ion-icon>
+          <span>{{ draftError() }}</span>
+        </div>
+      }
+
+      <footer>
+        @if (activeDraft.mode === 'edit') {
+          <button type="button" class="ghost-button" (click)="toggleDraftComplete.emit()" [disabled]="isSaving()">
+            <ion-icon name="checkmark-circle-outline"></ion-icon>
+            {{ selectedQuest()?.completed ? 'Reopen' : 'Complete' }}
+          </button>
+          <button type="button" class="ghost-button" (click)="clearDraftSchedule.emit()" [disabled]="isSaving()">
+            <ion-icon name="return-up-back-outline"></ion-icon>
+            Clear time
+          </button>
+          <button type="button" class="danger-button" (click)="deleteDraftQuest.emit()" [disabled]="isSaving()">
+            <ion-icon name="trash-outline"></ion-icon>
+            Delete
+          </button>
+        }
+        <span class="modal-spacer"></span>
+        <button type="button" class="ghost-button" (click)="closeDraft.emit()" [disabled]="isSaving()">Cancel</button>
+        <button type="button" class="primary-button" (click)="saveDraft.emit()" [disabled]="isSaving()">
+          <ion-icon name="save-outline"></ion-icon>
+          {{ isSaving() ? 'Saving' : 'Save' }}
+        </button>
+      </footer>
+    </section>
+  </div>
+}
+
+@if (sessionDraft(); as activeSessionDraft) {
+  <div class="schedule-modal-backdrop" (click)="closeSessionDraft.emit()">
+    <section class="schedule-modal" (click)="$event.stopPropagation()">
+      <header>
+        <div>
+          <span class="schedule-eyebrow">
+            <ion-icon name="game-controller-outline"></ion-icon>
+            Session details
+          </span>
+          <h2>Edit gaming session</h2>
+        </div>
+        <button type="button" class="schedule-icon-button" aria-label="Close" (click)="closeSessionDraft.emit()">
+          <ion-icon name="close-outline"></ion-icon>
+        </button>
+      </header>
+
+      <div class="schedule-form-grid">
+        <label class="schedule-field schedule-field--wide">
+          <span>Game</span>
+          <select [(ngModel)]="activeSessionDraft.myGameId">
+            <option [ngValue]="null">Generic gaming time</option>
+            @for (game of gameOptions(); track trackByGame($index, game)) {
+              <option [ngValue]="game.myGameId">{{ game.gameName }}</option>
+            }
+          </select>
+        </label>
+        <label class="schedule-field">
+          <span>Date</span>
+          <input type="date" [(ngModel)]="activeSessionDraft.scheduledDate" />
+        </label>
+        <label class="schedule-field">
+          <span>Start</span>
+          <input type="time" step="900" [(ngModel)]="activeSessionDraft.startTime" />
+        </label>
+        <label class="schedule-field">
+          <span>Duration (min)</span>
+          <input type="number" min="15" step="15" [(ngModel)]="activeSessionDraft.durationMinutes" />
+        </label>
+        <label class="schedule-field schedule-field--wide">
+          <span>Notes</span>
+          <textarea rows="3" [(ngModel)]="activeSessionDraft.notes"></textarea>
+        </label>
+      </div>
+
+      @if (sessionDraftError()) {
+        <div class="schedule-modal__error">
+          <ion-icon name="alert-circle-outline"></ion-icon>
+          <span>{{ sessionDraftError() }}</span>
+        </div>
+      }
+
+      <footer>
+        <button type="button" class="ghost-button" (click)="toggleSessionDraftComplete.emit()" [disabled]="isSaving()">
+          <ion-icon name="checkmark-circle-outline"></ion-icon>
+          {{ activeSessionDraft.completed ? 'Mark open' : 'Complete' }}
+        </button>
+        <button type="button" class="danger-button" (click)="deleteSessionDraft.emit()" [disabled]="isSaving()">
+          <ion-icon name="trash-outline"></ion-icon>
+          Delete
+        </button>
+        <span class="modal-spacer"></span>
+        <button type="button" class="ghost-button" (click)="closeSessionDraft.emit()" [disabled]="isSaving()">Cancel</button>
+        <button type="button" class="primary-button" (click)="saveSessionDraft.emit()" [disabled]="isSaving()">
+          <ion-icon name="save-outline"></ion-icon>
+          {{ isSaving() ? 'Saving' : 'Save' }}
+        </button>
+      </footer>
+    </section>
+  </div>
+}
+
+@if (slotActionDraft(); as activeSlotDraft) {
+  <div class="schedule-modal-backdrop" (click)="closeSlotActions.emit()">
+    <section class="schedule-modal schedule-modal--compact" (click)="$event.stopPropagation()">
+      <header>
+        <div>
+          <span class="schedule-eyebrow">
+            <ion-icon name="add-circle-outline"></ion-icon>
+            New schedule item
+          </span>
+          <h2>{{ activeSlotDraft.day.label }} {{ activeSlotDraft.day.dayNumber }} at {{ slotTimeLabel(activeSlotDraft.minutes) }}</h2>
+        </div>
+        <button type="button" class="schedule-icon-button" aria-label="Close" (click)="closeSlotActions.emit()">
+          <ion-icon name="close-outline"></ion-icon>
+        </button>
+      </header>
+
+      <div class="slot-choice-list">
+        <button type="button" class="slot-choice" (click)="planQuestFromSlot.emit()" [disabled]="isSaving()">
+          <ion-icon [name]="activeSlotDraft.quest ? 'flag-outline' : 'sparkles-outline'"></ion-icon>
+          <span>
+            <strong>{{ activeSlotDraft.quest ? 'Schedule selected quest' : 'New quest' }}</strong>
+            <small>
+              {{ activeSlotDraft.quest ? activeSlotDraft.quest.title : activeSlotDraft.game ? 'Quest for ' + activeSlotDraft.game.gameName : 'Create a task block' }}
+            </small>
+          </span>
+        </button>
+        <button type="button" class="slot-choice slot-choice--session" (click)="createSessionFromSlot.emit()" [disabled]="isSaving()">
+          <ion-icon name="game-controller-outline"></ion-icon>
+          <span>
+            <strong>Gaming session</strong>
+            <small>{{ activeSlotDraft.game ? activeSlotDraft.game.gameName : 'Generic gaming time' }} - 90 min</small>
+          </span>
+        </button>
+      </div>
+    </section>
+  </div>
+}

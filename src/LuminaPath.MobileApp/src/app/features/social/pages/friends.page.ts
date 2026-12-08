@@ -1,4 +1,4 @@
-import { CommonModule } from '@angular/common';
+import { DatePipe } from '@angular/common';
 import { AfterViewChecked, Component, ElementRef, OnDestroy, OnInit, ViewChild, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
@@ -14,7 +14,7 @@ import {
   IonSegmentButton,
   IonSpinner,
 } from '@ionic/angular/standalone';
-import { Subject, Subscription, debounceTime, firstValueFrom, switchMap } from 'rxjs';
+import { Subject, Subscription, catchError, debounceTime, firstValueFrom, of, switchMap } from 'rxjs';
 import {
   DirectMessage,
   FriendActivityItem,
@@ -24,6 +24,12 @@ import {
   Friendship,
 } from '../models/friend.model';
 import { DirectMessagesService } from '../services/direct-messages.service';
+import {
+  appendMessageIfNew,
+  deriveCurrentUserId,
+  involvesConversation,
+  sendDirectMessageWithFallback,
+} from '../services/direct-chat.helpers';
 import { FriendsService } from '../services/friends.service';
 import { MessagesHubService } from '../services/messages-hub.service';
 
@@ -34,7 +40,7 @@ type Tab = 'friends' | 'pending' | 'find';
   templateUrl: './friends.page.html',
   styleUrls: ['./friends.page.scss'],
   imports: [
-    CommonModule,
+    DatePipe,
     FormsModule,
     IonBadge,
     IonButton,
@@ -83,6 +89,8 @@ export class FriendsPage implements OnInit, OnDestroy, AfterViewChecked {
   private readonly searchInput$ = new Subject<string>();
   private readonly subscriptions: Subscription[] = [];
   private chatSubscriptions: Subscription[] = [];
+  private chatRequestSeq = 0;
+  private destroyed = false;
   private dragStart: { pointerId: number; x: number; y: number; left: number; top: number } | null = null;
   private shouldScrollChat = false;
 
@@ -92,18 +100,19 @@ export class FriendsPage implements OnInit, OnDestroy, AfterViewChecked {
         .pipe(
           debounceTime(300),
           switchMap((query) => {
-            this.isSearching = !!query.trim();
-            return this.friendsService.search(query.trim());
+            const trimmed = query.trim();
+            this.isSearching = !!trimmed;
+            if (!trimmed) {
+              return of<FriendUser[]>([]);
+            }
+            return this.friendsService.search(trimmed).pipe(
+              catchError(() => of<FriendUser[]>([])),
+            );
           }),
         )
-        .subscribe({
-          next: (results) => {
-            this.searchResults = this.filterOutExisting(results);
-            this.isSearching = false;
-          },
-          error: () => {
-            this.isSearching = false;
-          },
+        .subscribe((results) => {
+          this.searchResults = this.filterOutExisting(results);
+          this.isSearching = false;
         }),
     );
   }
@@ -202,6 +211,7 @@ export class FriendsPage implements OnInit, OnDestroy, AfterViewChecked {
   }
 
   async openChat(friendship: Friendship): Promise<void> {
+    const seq = ++this.chatRequestSeq;
     this.clearChatSubscriptions();
     this.activeChat = friendship;
     this.messages = [];
@@ -213,17 +223,29 @@ export class FriendsPage implements OnInit, OnDestroy, AfterViewChecked {
 
     try {
       const history = await firstValueFrom(this.messagesService.conversation(friendship.user.id, { take: 100 }));
+      if (this.destroyed || seq !== this.chatRequestSeq) {
+        return;
+      }
       this.messages = history;
-      this.currentUserId = this.deriveCurrentUserId(history) ?? '';
+      this.currentUserId = deriveCurrentUserId(history, friendship.user.id) ?? '';
       this.shouldScrollChat = true;
     } catch {
+      if (this.destroyed || seq !== this.chatRequestSeq) {
+        return;
+      }
       this.chatErrorMessage = 'Could not load conversation.';
     } finally {
-      this.isChatLoading = false;
+      if (!this.destroyed && seq === this.chatRequestSeq) {
+        this.isChatLoading = false;
+      }
     }
 
     try {
       await this.hub.ensureStarted();
+      if (this.destroyed || seq !== this.chatRequestSeq) {
+        return;
+      }
+      this.clearChatSubscriptions();
       this.chatSubscriptions = [
         this.hub.messageReceived.subscribe((message) => this.onIncoming(message)),
         this.hub.messageSent.subscribe((message) => this.onIncoming(message)),
@@ -235,6 +257,7 @@ export class FriendsPage implements OnInit, OnDestroy, AfterViewChecked {
   }
 
   closeChat(): void {
+    ++this.chatRequestSeq;
     this.clearChatSubscriptions();
     this.activeChat = null;
     this.messages = [];
@@ -251,14 +274,11 @@ export class FriendsPage implements OnInit, OnDestroy, AfterViewChecked {
 
     this.isSending = true;
     try {
-      const sent = await this.hub.send(userId, content).catch(() => null);
-      if (sent) {
-        this.draft = '';
-      } else {
-        const fallback = await firstValueFrom(this.messagesService.send(userId, content));
-        this.appendIfNew(fallback);
-        this.draft = '';
+      const result = await sendDirectMessageWithFallback(this.hub, this.messagesService, userId, content);
+      if (!result.viaHub && result.message) {
+        this.appendIfNew(result.message);
       }
+      this.draft = '';
     } catch {
       this.chatErrorMessage = 'Failed to send message.';
     } finally {
@@ -374,25 +394,19 @@ export class FriendsPage implements OnInit, OnDestroy, AfterViewChecked {
   }
 
   ngOnDestroy(): void {
+    this.destroyed = true;
+    ++this.chatRequestSeq;
     this.subscriptions.forEach((sub) => sub.unsubscribe());
     this.clearChatSubscriptions();
   }
 
   private onIncoming(message: DirectMessage): void {
     const otherUserId = this.activeChat?.user.id;
-    if (!otherUserId) {
+    if (!otherUserId || !involvesConversation(message, otherUserId, this.currentUserId)) {
       return;
     }
 
-    const involves = (message.senderId === otherUserId && message.recipientId === this.currentUserId)
-      || (message.senderId === this.currentUserId && message.recipientId === otherUserId)
-      || (!this.currentUserId && (message.senderId === otherUserId || message.recipientId === otherUserId));
-
-  if (!involves) {
-      return;
-    }
-
-  if (!this.currentUserId) {
+    if (!this.currentUserId) {
       this.currentUserId = message.senderId === otherUserId ? message.recipientId : message.senderId;
     }
 
@@ -403,29 +417,13 @@ export class FriendsPage implements OnInit, OnDestroy, AfterViewChecked {
   }
 
   private appendIfNew(message: DirectMessage): void {
-    if (this.messages.some((existing) => existing.id === message.id)) {
+    const next = appendMessageIfNew(this.messages, message);
+    if (!next) {
       return;
     }
 
-    this.messages = [...this.messages, message];
+    this.messages = next;
     this.shouldScrollChat = true;
-  }
-
-  private deriveCurrentUserId(history: DirectMessage[]): string | null {
-    const otherUserId = this.activeChat?.user.id;
-    if (!otherUserId) {
-      return null;
-    }
-
-  for (const message of history) {
-      if (message.senderId !== otherUserId) {
-        return message.senderId;
-      }
-      if (message.recipientId !== otherUserId) {
-        return message.recipientId;
-      }
-    }
-    return null;
   }
 
   private filterOutExisting(results: FriendUser[]): FriendUser[] {
