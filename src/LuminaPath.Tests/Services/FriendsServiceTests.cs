@@ -92,17 +92,32 @@ public class FriendsServiceTests
     }
 
     [Fact]
-    public async Task SearchUsersAsync_ExcludesCurrentUserAndMatchesNameOrEmail()
+    public async Task SearchUsersAsync_ExcludesCurrentUserAndInactiveUsers_AndDoesNotLeakEmail()
     {
         var options = Utilities.DbContext.TestDbContextOptions();
         await SeedUsers(options);
+        await using (var seedContext = new LuminaPathDbContext(options))
+        {
+            seedContext.Users.Add(new LuminaUser
+            {
+                Id = "inactive",
+                UserName = "bob-inactive",
+                Email = "inactive@example.test",
+                FullName = "Bob Inactive",
+                IsActive = false
+            });
+            await seedContext.SaveChangesAsync();
+        }
         var service = CreateService(options);
 
         var users = await service.SearchUsersAsync("alice", "bo");
 
         var user = Assert.Single(users);
         Assert.Equal("bob", user.Id);
-        Assert.Equal("bob@example.test", user.Email);
+        Assert.Equal(string.Empty, user.Email);
+
+        // Single-character / '@' queries cannot enumerate all users.
+        Assert.Empty(await service.SearchUsersAsync("alice", "@"));
     }
 
     [Fact]

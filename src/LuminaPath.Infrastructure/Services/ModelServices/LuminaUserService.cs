@@ -88,7 +88,8 @@ namespace LuminaPath.Infrastructure.Services.ModelServices
 
         public async Task<IdentityResult> UpdateUser(UserDto model)
         {
-            var user = await _userManager.FindByIdAsync(model.Id!) ?? throw new Exception($"The application user [{model.Id}] was not found.");
+            var user = await _userManager.FindByIdAsync(model.Id!)
+                ?? throw new KeyNotFoundException($"The application user [{model.Id}] was not found.");
             var oldEmail = user.Email;
             var oldFullName = user.FullName;
             var oldPhone = user.PhoneNumber;
@@ -110,8 +111,21 @@ namespace LuminaPath.Infrastructure.Services.ModelServices
             {
                 user.LockoutEnd = null;
             }
-            await SetUserRole(user, model.Role);
+
             var result = await _userManager.UpdateAsync(user);
+            if (result.Succeeded)
+            {
+                var roleResult = await SetUserRole(user, model.Role);
+                if (!roleResult.Succeeded)
+                {
+                    result = roleResult;
+                }
+
+                if (!model.Active && oldActive)
+                {
+                    await _userManager.UpdateSecurityStampAsync(user);
+                }
+            }
             var newRole = await GetUserRole(user);
 
             await _auditLog.RecordAsync(new AuditLogEntry
@@ -137,33 +151,70 @@ namespace LuminaPath.Infrastructure.Services.ModelServices
 
         public async Task<IdentityResult> UpdateThirdParty(string userId, LuminaUserInfo model)
         {
-            var user = await _userManager.FindByIdAsync(userId) ?? throw new Exception($"The application user [{userId}] was not found.");
-            user.LuminaUserInfo = model;
+            var user = await _userManager.Users
+                .Include(u => u.LuminaUserInfo)
+                .FirstOrDefaultAsync(u => u.Id == userId)
+                ?? throw new KeyNotFoundException($"The application user [{userId}] was not found.");
+
+            if (user.LuminaUserInfo is null)
+            {
+                model.UserId = user.Id;
+                user.LuminaUserInfo = model;
+            }
+            else
+            {
+                user.LuminaUserInfo.PSNAccountId = model.PSNAccountId;
+                user.LuminaUserInfo.PSNOnlineId = model.PSNOnlineId;
+                user.LuminaUserInfo.SteamId = model.SteamId;
+                user.LuminaUserInfo.SteamPersonaName = model.SteamPersonaName;
+                user.LuminaUserInfo.SteamProfileUrl = model.SteamProfileUrl;
+                user.LuminaUserInfo.SteamAvatarUrl = model.SteamAvatarUrl;
+            }
+
             return await _userManager.UpdateAsync(user);
         }
 
-        public async Task AddUserToRole(LuminaUser user, string role)
+        public Task AddUserToRole(LuminaUser user, string role)
         {
-            await SetUserRole(user, role);
+            return SetUserRole(user, role);
         }
 
-        public async Task SetUserRole(LuminaUser user, string? role)
+        public async Task<IdentityResult> SetUserRole(LuminaUser user, string? role)
         {
+            var errors = new List<IdentityError>();
             foreach (var existingRole in Roles)
             {
+                if (string.Equals(existingRole, role, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
                 if (await _userManager.IsInRoleAsync(user, existingRole))
-                    await _userManager.RemoveFromRoleAsync(user, existingRole);
+                {
+                    var removeResult = await _userManager.RemoveFromRoleAsync(user, existingRole);
+                    if (!removeResult.Succeeded)
+                    {
+                        errors.AddRange(removeResult.Errors);
+                    }
+                }
             }
 
-            if (Roles.Contains(role))
+            if (role is not null && Roles.Contains(role) && !await _userManager.IsInRoleAsync(user, role))
             {
-                await _userManager.AddToRoleAsync(user, role!);
+                var addResult = await _userManager.AddToRoleAsync(user, role);
+                if (!addResult.Succeeded)
+                {
+                    errors.AddRange(addResult.Errors);
+                }
             }
+
+            return errors.Count == 0 ? IdentityResult.Success : IdentityResult.Failed(errors.ToArray());
         }
 
         public async Task<IdentityResult> SetUserActive(string userId, bool active)
         {
-            var user = await _userManager.FindByIdAsync(userId!) ?? throw new Exception($"Application user not found {userId}.");
+            var user = await _userManager.FindByIdAsync(userId!)
+                ?? throw new KeyNotFoundException($"Application user not found {userId}.");
             var oldActive = user.IsActive;
             user.IsActive = active;
             // Activating also clears any auto-lockout that may be in
@@ -174,6 +225,10 @@ namespace LuminaPath.Infrastructure.Services.ModelServices
                 user.LockoutEnd = null;
             }
             var result = await _userManager.UpdateAsync(user);
+            if (result.Succeeded && !active)
+            {
+                await _userManager.UpdateSecurityStampAsync(user);
+            }
             await _auditLog.RecordAsync(new AuditLogEntry
             {
                 Category = AuditCategories.Admin,
@@ -191,7 +246,8 @@ namespace LuminaPath.Infrastructure.Services.ModelServices
 
         public async Task<IdentityResult> DeleteUser(string userId)
         {
-            var user = await _userManager.FindByIdAsync(userId) ?? throw new Exception("User not found");
+            var user = await _userManager.FindByIdAsync(userId)
+                ?? throw new KeyNotFoundException("User not found");
             var role = await GetUserRole(user);
             var result = await _userManager.DeleteAsync(user);
             await _auditLog.RecordAsync(new AuditLogEntry

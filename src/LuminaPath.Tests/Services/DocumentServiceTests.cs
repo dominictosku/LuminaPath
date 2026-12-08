@@ -443,6 +443,22 @@ namespace Test.Services
             storage.Verify(s => s.DeleteAsync("unsaved-blob.png"), Times.Once);
         }
 
+        [Fact]
+        public async Task CreateDocument_RejectsSvgAndHtmlPayloads()
+        {
+            var options = Utilities.DbContext.TestDbContextOptions();
+            var storage = new Mock<IStorageService>(MockBehavior.Strict);
+            var service = CreateService(options, storage);
+
+            await using var svgStream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes("<svg xmlns=\"http://www.w3.org/2000/svg\"><script>alert(1)</script></svg>"));
+            var svgResult = await service.CreateDocument(svgStream, "badge.svg", "image/svg+xml");
+            Assert.True(svgResult.IsError);
+
+            await using var disguisedStream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes("<html><body><script>alert(1)</script></body></html>"));
+            var disguisedResult = await service.CreateDocument(disguisedStream, "notes.txt", "text/plain");
+            Assert.True(disguisedResult.IsError);
+        }
+
         private static DocumentService CreateService(
             DbContextOptions<LuminaPathDbContext> options,
             Mock<IStorageService>? storage = null,

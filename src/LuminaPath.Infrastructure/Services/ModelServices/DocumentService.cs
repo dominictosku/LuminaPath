@@ -45,7 +45,7 @@ namespace LuminaPath.Infrastructure.Services.ModelServices
             IEnumerable<string>? includes = null)
         {
             await using var context = await GetDbContextAsync();
-            IQueryable<MediaDocument> entities = context.MediaDocuments;
+            IQueryable<MediaDocument> entities = context.MediaDocuments.AsNoTracking();
             entities = PrepareEntity(entities, filter, orderBy, includes);
             return await CreatePaginatedList(entities, paging);
         }
@@ -60,7 +60,7 @@ namespace LuminaPath.Infrastructure.Services.ModelServices
             }
             catch (Exception ex)
             {
-                _logger.LogError("Could not Upload File. error: {ex}", ex);
+                _logger.LogError(ex, "Could not upload file {FileName}", displayName);
                 await AuditDocumentFileUploadAsync(
                     displayName,
                     contentType: file.ContentType,
@@ -155,7 +155,7 @@ namespace LuminaPath.Infrastructure.Services.ModelServices
             }
             catch (Exception ex)
             {
-                _logger.LogError("Could not delete file. error: {ex}", ex);
+                _logger.LogError(ex, "Could not delete file {FileName}", document.Name);
                 await AuditDocumentAsync(
                     AuditActions.DocumentDeleted,
                     document,
@@ -216,22 +216,9 @@ namespace LuminaPath.Infrastructure.Services.ModelServices
             IQueryable<MediaDocument> entities,
             Expression<Func<MediaDocument, bool>>? filter = null,
             Func<IQueryable<MediaDocument>, IOrderedQueryable<MediaDocument>>? orderBy = null,
-            IEnumerable<string>? includes = null
-            )
+            IEnumerable<string>? includes = null)
         {
-            if (filter != null)
-            {
-                entities = entities.Where(filter);
-            }
-            if (includes != null)
-            {
-                entities = includes.Aggregate(entities, (current, include) => current.Include(include));
-            }
-            if (orderBy != null)
-            {
-                entities = orderBy(entities);
-            }
-            return entities;
+            return QueryableHelper.Prepare(entities, filter, orderBy, includes);
         }
     }
 }

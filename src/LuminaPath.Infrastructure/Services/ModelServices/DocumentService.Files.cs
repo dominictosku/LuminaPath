@@ -6,6 +6,7 @@ using LuminaPath.Core.Interfaces;
 using LuminaPath.Core.Models;
 using LuminaPath.Core.Models.Base;
 using LuminaPath.Infrastructure.Services.Auditing;
+using LuminaPath.Infrastructure.Services.Storage;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -43,6 +44,17 @@ public partial class DocumentService
                 checksumHex = Convert.ToHexStringLower(hashBytes);
                 memorySpool.Position = 0;
                 uploadStream = memorySpool;
+            }
+
+            if (FileUploadSecurity.IsActiveWebContent(displayName, contentType, uploadStream))
+            {
+                _logger.LogWarning("Rejected active web content upload: {FileName} ({ContentType})", displayName, contentType);
+                await AuditDocumentFileUploadAsync(
+                    displayName,
+                    contentType: contentType,
+                    outcome: AuditOutcomes.Failure,
+                    errorMessage: "Active web content uploads (SVG/HTML/JavaScript) are not allowed.");
+                return new FailedResult("Unsupported file type. SVG, HTML, and script files are not allowed.");
             }
 
             var storageName = CreateStorageFileName(displayName, contentType);
@@ -214,7 +226,6 @@ public partial class DocumentService
             "image/gif" => ".gif",
             "image/jpeg" => ".jpg",
             "image/png" => ".png",
-            "image/svg+xml" => ".svg",
             "image/webp" => ".webp",
             "application/pdf" => ".pdf",
             "text/plain" => ".txt",
@@ -237,7 +248,7 @@ public partial class DocumentService
         var extension = Path.GetExtension(fileName).TrimStart('.').ToUpperInvariant();
         return extension switch
         {
-            "PNG" or "JPG" or "JPEG" or "WEBP" or "GIF" or "BMP" or "SVG" => DocumentType.Image,
+            "PNG" or "JPG" or "JPEG" or "WEBP" or "GIF" or "BMP" => DocumentType.Image,
             "PDF" => DocumentType.PDF,
             "XLS" or "XLSX" or "CSV" => DocumentType.Excel,
             "DOC" or "DOCX" or "ODT" or "TXT" or "MD" => DocumentType.Document,

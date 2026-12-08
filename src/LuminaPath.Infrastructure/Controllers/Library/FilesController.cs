@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using LuminaPath.Core.Interfaces;
 using LuminaPath.Infrastructure.Identity;
 using LuminaPath.Infrastructure.Services.Auditing;
+using LuminaPath.Infrastructure.Services.Storage;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -76,7 +77,7 @@ namespace LuminaPath.Infrastructure.Controllers
             await sourceStream.CopyToAsync(bufferedStream, cancellationToken);
             bufferedStream.Position = 0;
 
-            var imageType = DetectAllowedRasterImage(bufferedStream);
+            var imageType = FileUploadSecurity.DetectAllowedRasterImage(bufferedStream);
             if (imageType is null)
             {
                 await AuditFileAsync(
@@ -114,7 +115,9 @@ namespace LuminaPath.Infrastructure.Controllers
                 storedName,
                 contentType);
 
-            var checksumHex = Convert.ToHexStringLower(SHA256.HashData(bufferedStream.ToArray()));
+            bufferedStream.Position = 0;
+            var checksumBytes = await SHA256.HashDataAsync(bufferedStream, cancellationToken);
+            var checksumHex = Convert.ToHexStringLower(checksumBytes);
 
             // Return enough metadata for callers to wire the file into a
             // freshly-created entity (e.g. Game.Image) without needing a
@@ -132,71 +135,6 @@ namespace LuminaPath.Infrastructure.Controllers
             });
         }
 
-        private static RasterImageType? DetectAllowedRasterImage(Stream stream)
-        {
-            Span<byte> header = stackalloc byte[16];
-            var read = stream.Read(header);
-            if (stream.CanSeek)
-            {
-                stream.Position = 0;
-            }
-
-            if (StartsWith(header, read, [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]))
-            {
-                return new RasterImageType("image/png", ".png");
-            }
-
-            if (StartsWith(header, read, [0xFF, 0xD8, 0xFF]))
-            {
-                return new RasterImageType("image/jpeg", ".jpg");
-            }
-
-            if (StartsWith(header, read, [0x47, 0x49, 0x46, 0x38, 0x37, 0x61])
-                || StartsWith(header, read, [0x47, 0x49, 0x46, 0x38, 0x39, 0x61]))
-            {
-                return new RasterImageType("image/gif", ".gif");
-            }
-
-            if (read >= 12
-                && MatchesAt(header, read, 0, [0x52, 0x49, 0x46, 0x46])
-                && MatchesAt(header, read, 8, [0x57, 0x45, 0x42, 0x50]))
-            {
-                return new RasterImageType("image/webp", ".webp");
-            }
-
-            if (StartsWith(header, read, [0x42, 0x4D]))
-            {
-                return new RasterImageType("image/bmp", ".bmp");
-            }
-
-            return null;
-        }
-
-        private static bool StartsWith(ReadOnlySpan<byte> value, int bytesRead, ReadOnlySpan<byte> expected)
-        {
-            return MatchesAt(value, bytesRead, 0, expected);
-        }
-
-        private static bool MatchesAt(ReadOnlySpan<byte> value, int bytesRead, int offset, ReadOnlySpan<byte> expected)
-        {
-            if (bytesRead < offset + expected.Length)
-            {
-                return false;
-            }
-
-            for (var i = 0; i < expected.Length; i++)
-            {
-                if (value[offset + i] != expected[i])
-                {
-                    return false;
-                }
-            }
-
-            return true;
-        }
-
-        private sealed record RasterImageType(string ContentType, string Extension);
-
         // Inherits the class-level [Authorize] — no AllowAnonymous on
         // file downloads. Cover images are still served to any signed-in
         // user (it's a shared catalog), but anonymous callers can't
@@ -204,9 +142,16 @@ namespace LuminaPath.Infrastructure.Controllers
         [HttpGet("{url}")]
         public async Task<IActionResult> GetImage(string url)
         {
+            if (!FileUploadSecurity.IsValidStorageFileName(url))
+            {
+                return BadRequest("Invalid file name.");
+            }
+
             var eTag = $"\"{url}\"";
             if (Request.Headers.IfNoneMatch.ToString() == eTag)
             {
+                Response.Headers.CacheControl = "private, max-age=31536000, immutable";
+                Response.Headers.XContentTypeOptions = "nosniff";
                 return StatusCode(StatusCodes.Status304NotModified);
             }
 
@@ -223,6 +168,7 @@ namespace LuminaPath.Infrastructure.Controllers
                 }
 
                 Response.Headers.CacheControl = "no-cache, no-store";
+                Response.Headers.XContentTypeOptions = "nosniff";
                 return File("/Images/Placeholder.png", "image/png");
             }
 
@@ -235,9 +181,19 @@ namespace LuminaPath.Infrastructure.Controllers
                     result.ContentType);
             }
 
+            var contentType = result.ContentType ?? "image/png";
             Response.Headers.ETag = eTag;
-            Response.Headers.CacheControl = "public, max-age=31536000, immutable";
-            return new FileStreamResult(result.Content, result.ContentType ?? "image/png");
+            Response.Headers.CacheControl = "private, max-age=31536000, immutable";
+            Response.Headers.XContentTypeOptions = "nosniff";
+
+            // Never serve active web content (e.g. legacy SVG/HTML) inline from the app origin.
+            if (FileUploadSecurity.IsActiveWebContent(url, contentType))
+            {
+                contentType = "application/octet-stream";
+                Response.Headers.ContentDisposition = $"attachment; filename=\"{url}\"";
+            }
+
+            return new FileStreamResult(result.Content, contentType);
         }
 
         private bool ShouldAuditDownload(string? contentType)

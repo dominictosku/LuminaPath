@@ -59,8 +59,43 @@ public class FilesControllerAuditTests
         var result = await controller.GetImage("cover.png");
 
         Assert.IsType<FileStreamResult>(result);
+        Assert.Equal("private, max-age=31536000, immutable", controller.Response.Headers.CacheControl.ToString());
+        Assert.Equal("nosniff", controller.Response.Headers.XContentTypeOptions.ToString());
         await using var assertContext = new LuminaPathDbContext(options);
         Assert.Empty(await assertContext.AuditLogs.ToListAsync());
+    }
+
+    [Fact]
+    public async Task GetImage_RejectsPathTraversalFileName()
+    {
+        var options = Utilities.DbContext.TestDbContextOptions();
+        var storage = new Mock<IStorageService>(MockBehavior.Strict);
+        var controller = CreateController(options, storage);
+
+        var result = await controller.GetImage("../secret.txt");
+
+        Assert.IsType<BadRequestObjectResult>(result);
+    }
+
+    [Fact]
+    public async Task GetImage_DowngradesLegacySvgToAttachment()
+    {
+        var options = Utilities.DbContext.TestDbContextOptions();
+        var storage = new Mock<IStorageService>();
+        storage
+            .Setup(service => service.DownloadAsync("legacy.svg"))
+            .ReturnsAsync(new BlobDto
+            {
+                Content = new MemoryStream(System.Text.Encoding.UTF8.GetBytes("<svg></svg>")),
+                ContentType = "image/svg+xml"
+            });
+
+        var controller = CreateController(options, storage);
+        var result = await controller.GetImage("legacy.svg");
+
+        var fileResult = Assert.IsType<FileStreamResult>(result);
+        Assert.Equal("application/octet-stream", fileResult.ContentType);
+        Assert.Contains("attachment", controller.Response.Headers.ContentDisposition.ToString());
     }
 
     [Fact]

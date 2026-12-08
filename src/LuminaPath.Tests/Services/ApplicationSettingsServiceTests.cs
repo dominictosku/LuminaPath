@@ -2,6 +2,7 @@ using LuminaPath.Core.Models;
 using LuminaPath.Infrastructure;
 using LuminaPath.Infrastructure.Services;
 using LuminaPath.Infrastructure.Services.Auditing;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Test.Utilities;
 
@@ -115,5 +116,54 @@ public class ApplicationSettingsServiceTests
             .ToListAsync());
         Assert.Contains("\"new\":\"set\"", auditJson);
         Assert.DoesNotContain("openai-secret", auditJson);
+    }
+
+    [Fact]
+    public async Task SensitiveKeys_AreEncryptedAtRest_WhenDataProtectionIsConfigured()
+    {
+        var options = Utilities.DbContext.TestDbContextOptions();
+        var factory = new TestDbContextFactory(options);
+        var protectorProvider = new EphemeralDataProtectionProvider();
+        var service = new ApplicationSettingsService(factory, new AuditLogService(factory), protectorProvider);
+
+        await service.SaveSteamApiKeyAsync("super-secret-steam-key");
+        await service.SaveNewsEnabledAsync(true);
+
+        await using var context = new LuminaPathDbContext(options);
+        var storedSecret = await context.ApplicationSettings
+            .Where(setting => setting.Key == ApplicationSettingsService.SteamApiKey)
+            .Select(setting => setting.Value)
+            .SingleAsync();
+        var storedNonSecret = await context.ApplicationSettings
+            .Where(setting => setting.Key == ApplicationSettingsService.NewsEnabled)
+            .Select(setting => setting.Value)
+            .SingleAsync();
+
+        Assert.StartsWith("dp:v1:", storedSecret, StringComparison.Ordinal);
+        Assert.DoesNotContain("super-secret-steam-key", storedSecret, StringComparison.Ordinal);
+        Assert.Equal("True", storedNonSecret);
+        Assert.Equal("super-secret-steam-key", await service.GetSteamApiKeyAsync());
+    }
+
+    [Fact]
+    public async Task SensitiveKeys_ReadLegacyPlaintextValues_Gracefully()
+    {
+        var options = Utilities.DbContext.TestDbContextOptions();
+        await using (var seed = new LuminaPathDbContext(options))
+        {
+            seed.ApplicationSettings.Add(new ApplicationSetting
+            {
+                Key = ApplicationSettingsService.SteamApiKey,
+                Value = "legacy-plain-key"
+            });
+            await seed.SaveChangesAsync();
+        }
+
+        var service = new ApplicationSettingsService(
+            new TestDbContextFactory(options),
+            null,
+            new EphemeralDataProtectionProvider());
+
+        Assert.Equal("legacy-plain-key", await service.GetSteamApiKeyAsync());
     }
 }

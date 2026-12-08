@@ -1,11 +1,15 @@
 using LuminaPath.Core.Models;
 using LuminaPath.Infrastructure.Services.Auditing;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace LuminaPath.Infrastructure.Services;
 
 public sealed class ApplicationSettingsService
 {
+    private const string ProtectedValuePrefix = "dp:v1:";
+    private const string DataProtectionPurpose = "ApplicationSettings.SensitiveValue";
     public const string SteamApiKey = "Steam.ApiKey";
     public const string PsnBearerToken = "PSN.BearerToken";
     public const string MetadataProvider = "Metadata.Provider";
@@ -52,16 +56,27 @@ public sealed class ApplicationSettingsService
 
     private readonly IDbContextFactory<LuminaPathDbContext> _dbContextFactory;
     private readonly AuditLogService? _auditLog;
+    private readonly IDataProtector? _protector;
 
     public ApplicationSettingsService(IDbContextFactory<LuminaPathDbContext> dbContextFactory)
-        : this(dbContextFactory, null)
+        : this(dbContextFactory, null, null)
     {
     }
 
     public ApplicationSettingsService(IDbContextFactory<LuminaPathDbContext> dbContextFactory, AuditLogService? auditLog)
+        : this(dbContextFactory, auditLog, null)
+    {
+    }
+
+    [ActivatorUtilitiesConstructor]
+    public ApplicationSettingsService(
+        IDbContextFactory<LuminaPathDbContext> dbContextFactory,
+        AuditLogService? auditLog,
+        IDataProtectionProvider? dataProtectionProvider)
     {
         _dbContextFactory = dbContextFactory;
         _auditLog = auditLog;
+        _protector = dataProtectionProvider?.CreateProtector(DataProtectionPurpose);
     }
 
     public async Task<string> GetSteamApiKeyAsync(CancellationToken cancellationToken = default)
@@ -104,8 +119,8 @@ public sealed class ApplicationSettingsService
         return new GameMetadataSettings(
             settings.GetValueOrDefault(MetadataProvider) ?? string.Empty,
             settings.GetValueOrDefault(MetadataIgdbClientId) ?? string.Empty,
-            settings.GetValueOrDefault(MetadataIgdbClientSecret) ?? string.Empty,
-            settings.GetValueOrDefault(MetadataRawgApiKey) ?? string.Empty);
+            UnprotectIfNeeded(MetadataIgdbClientSecret, settings.GetValueOrDefault(MetadataIgdbClientSecret)),
+            UnprotectIfNeeded(MetadataRawgApiKey, settings.GetValueOrDefault(MetadataRawgApiKey)));
     }
 
     public async Task<string> GetGameMetadataProviderAsync(CancellationToken cancellationToken = default)
@@ -128,12 +143,15 @@ public sealed class ApplicationSettingsService
         return await GetValueAsync(MetadataRawgApiKey, cancellationToken);
     }
 
-    public async Task SaveGameMetadataSettingsAsync(GameMetadataSettings settings, CancellationToken cancellationToken = default)
+    public Task SaveGameMetadataSettingsAsync(GameMetadataSettings settings, CancellationToken cancellationToken = default)
     {
-        await SaveValueAsync(MetadataProvider, settings.Provider.Trim(), cancellationToken);
-        await SaveValueAsync(MetadataIgdbClientId, settings.IgdbClientId.Trim(), cancellationToken);
-        await SaveValueAsync(MetadataIgdbClientSecret, settings.IgdbClientSecret.Trim(), cancellationToken);
-        await SaveValueAsync(MetadataRawgApiKey, settings.RawgApiKey.Trim(), cancellationToken);
+        return SaveValuesAsync(new Dictionary<string, string>
+        {
+            [MetadataProvider] = settings.Provider.Trim(),
+            [MetadataIgdbClientId] = settings.IgdbClientId.Trim(),
+            [MetadataIgdbClientSecret] = settings.IgdbClientSecret.Trim(),
+            [MetadataRawgApiKey] = settings.RawgApiKey.Trim(),
+        }, cancellationToken);
     }
 
     public async Task<GoogleCalendarSettings> GetGoogleCalendarSettingsAsync(CancellationToken cancellationToken = default)
@@ -148,15 +166,18 @@ public sealed class ApplicationSettingsService
 
         return new GoogleCalendarSettings(
             settings.GetValueOrDefault(GoogleCalendarClientId) ?? string.Empty,
-            settings.GetValueOrDefault(GoogleCalendarClientSecret) ?? string.Empty,
+            UnprotectIfNeeded(GoogleCalendarClientSecret, settings.GetValueOrDefault(GoogleCalendarClientSecret)),
             settings.GetValueOrDefault(GoogleCalendarName) ?? string.Empty);
     }
 
-    public async Task SaveGoogleCalendarSettingsAsync(GoogleCalendarSettings settings, CancellationToken cancellationToken = default)
+    public Task SaveGoogleCalendarSettingsAsync(GoogleCalendarSettings settings, CancellationToken cancellationToken = default)
     {
-        await SaveValueAsync(GoogleCalendarClientId, settings.ClientId.Trim(), cancellationToken);
-        await SaveValueAsync(GoogleCalendarClientSecret, settings.ClientSecret.Trim(), cancellationToken);
-        await SaveValueAsync(GoogleCalendarName, settings.CalendarName.Trim(), cancellationToken);
+        return SaveValuesAsync(new Dictionary<string, string>
+        {
+            [GoogleCalendarClientId] = settings.ClientId.Trim(),
+            [GoogleCalendarClientSecret] = settings.ClientSecret.Trim(),
+            [GoogleCalendarName] = settings.CalendarName.Trim(),
+        }, cancellationToken);
     }
 
     public async Task<bool> GetNewsEnabledAsync(CancellationToken cancellationToken = default)
@@ -187,14 +208,17 @@ public sealed class ApplicationSettingsService
             settings.GetValueOrDefault(BackgroundJobsOrphanedBlobCleanupIntervalHours) ?? string.Empty);
     }
 
-    public async Task SaveBackgroundJobSettingsAsync(BackgroundJobStoredSettings settings, CancellationToken cancellationToken = default)
+    public Task SaveBackgroundJobSettingsAsync(BackgroundJobStoredSettings settings, CancellationToken cancellationToken = default)
     {
-        await SaveValueAsync(BackgroundJobsScheduledJobsEnabled, settings.ScheduledJobsEnabled.Trim(), cancellationToken);
-        await SaveValueAsync(BackgroundJobsBackupIntervalHours, settings.BackupIntervalHours.Trim(), cancellationToken);
-        await SaveValueAsync(BackgroundJobsBackupRetentionCount, settings.BackupRetentionCount.Trim(), cancellationToken);
-        await SaveValueAsync(BackgroundJobsJobHistoryRetentionDays, settings.JobHistoryRetentionDays.Trim(), cancellationToken);
-        await SaveValueAsync(BackgroundJobsMaintenanceIntervalHours, settings.MaintenanceIntervalHours.Trim(), cancellationToken);
-        await SaveValueAsync(BackgroundJobsOrphanedBlobCleanupIntervalHours, settings.OrphanedBlobCleanupIntervalHours.Trim(), cancellationToken);
+        return SaveValuesAsync(new Dictionary<string, string>
+        {
+            [BackgroundJobsScheduledJobsEnabled] = settings.ScheduledJobsEnabled.Trim(),
+            [BackgroundJobsBackupIntervalHours] = settings.BackupIntervalHours.Trim(),
+            [BackgroundJobsBackupRetentionCount] = settings.BackupRetentionCount.Trim(),
+            [BackgroundJobsJobHistoryRetentionDays] = settings.JobHistoryRetentionDays.Trim(),
+            [BackgroundJobsMaintenanceIntervalHours] = settings.MaintenanceIntervalHours.Trim(),
+            [BackgroundJobsOrphanedBlobCleanupIntervalHours] = settings.OrphanedBlobCleanupIntervalHours.Trim(),
+        }, cancellationToken);
     }
 
     public async Task<AiChatStoredSettings> GetAiChatSettingsAsync(CancellationToken cancellationToken = default)
@@ -225,35 +249,38 @@ public sealed class ApplicationSettingsService
             settings.GetValueOrDefault(AiChatMaxToolIterations) ?? string.Empty,
             settings.GetValueOrDefault(AiChatEnableMcpTools) ?? string.Empty,
             settings.GetValueOrDefault(AiChatEnableWriteTools) ?? string.Empty,
-            settings.GetValueOrDefault(AnthropicApiKey) ?? string.Empty,
+            UnprotectIfNeeded(AnthropicApiKey, settings.GetValueOrDefault(AnthropicApiKey)),
             settings.GetValueOrDefault(AnthropicModel) ?? string.Empty,
             settings.GetValueOrDefault(AnthropicMaxTokens) ?? string.Empty,
             settings.GetValueOrDefault(AnthropicBaseUrl) ?? string.Empty,
             settings.GetValueOrDefault(AnthropicVersion) ?? string.Empty,
-            settings.GetValueOrDefault(OpenAiApiKey) ?? string.Empty,
+            UnprotectIfNeeded(OpenAiApiKey, settings.GetValueOrDefault(OpenAiApiKey)),
             settings.GetValueOrDefault(OpenAiBaseUrl) ?? string.Empty,
             settings.GetValueOrDefault(OpenAiModel) ?? string.Empty,
             settings.GetValueOrDefault(OpenAiToolChoice) ?? string.Empty,
             settings.GetValueOrDefault(OpenAiMaxTokens) ?? string.Empty);
     }
 
-    public async Task SaveAiChatSettingsAsync(AiChatStoredSettings settings, CancellationToken cancellationToken = default)
+    public Task SaveAiChatSettingsAsync(AiChatStoredSettings settings, CancellationToken cancellationToken = default)
     {
-        await SaveValueAsync(AiChatEnabled, settings.Enabled.Trim(), cancellationToken);
-        await SaveValueAsync(AiChatProvider, settings.Provider.Trim(), cancellationToken);
-        await SaveValueAsync(AiChatMaxToolIterations, settings.MaxToolIterations.Trim(), cancellationToken);
-        await SaveValueAsync(AiChatEnableMcpTools, settings.EnableMcpTools.Trim(), cancellationToken);
-        await SaveValueAsync(AiChatEnableWriteTools, settings.EnableWriteTools.Trim(), cancellationToken);
-        await SaveValueAsync(AnthropicApiKey, settings.AnthropicApiKey.Trim(), cancellationToken);
-        await SaveValueAsync(AnthropicModel, settings.AnthropicModel.Trim(), cancellationToken);
-        await SaveValueAsync(AnthropicMaxTokens, settings.AnthropicMaxTokens.Trim(), cancellationToken);
-        await SaveValueAsync(AnthropicBaseUrl, settings.AnthropicBaseUrl.Trim(), cancellationToken);
-        await SaveValueAsync(AnthropicVersion, settings.AnthropicVersion.Trim(), cancellationToken);
-        await SaveValueAsync(OpenAiApiKey, settings.OpenAiApiKey.Trim(), cancellationToken);
-        await SaveValueAsync(OpenAiBaseUrl, settings.OpenAiBaseUrl.Trim(), cancellationToken);
-        await SaveValueAsync(OpenAiModel, settings.OpenAiModel.Trim(), cancellationToken);
-        await SaveValueAsync(OpenAiToolChoice, settings.OpenAiToolChoice.Trim(), cancellationToken);
-        await SaveValueAsync(OpenAiMaxTokens, settings.OpenAiMaxTokens.Trim(), cancellationToken);
+        return SaveValuesAsync(new Dictionary<string, string>
+        {
+            [AiChatEnabled] = settings.Enabled.Trim(),
+            [AiChatProvider] = settings.Provider.Trim(),
+            [AiChatMaxToolIterations] = settings.MaxToolIterations.Trim(),
+            [AiChatEnableMcpTools] = settings.EnableMcpTools.Trim(),
+            [AiChatEnableWriteTools] = settings.EnableWriteTools.Trim(),
+            [AnthropicApiKey] = settings.AnthropicApiKey.Trim(),
+            [AnthropicModel] = settings.AnthropicModel.Trim(),
+            [AnthropicMaxTokens] = settings.AnthropicMaxTokens.Trim(),
+            [AnthropicBaseUrl] = settings.AnthropicBaseUrl.Trim(),
+            [AnthropicVersion] = settings.AnthropicVersion.Trim(),
+            [OpenAiApiKey] = settings.OpenAiApiKey.Trim(),
+            [OpenAiBaseUrl] = settings.OpenAiBaseUrl.Trim(),
+            [OpenAiModel] = settings.OpenAiModel.Trim(),
+            [OpenAiToolChoice] = settings.OpenAiToolChoice.Trim(),
+            [OpenAiMaxTokens] = settings.OpenAiMaxTokens.Trim(),
+        }, cancellationToken);
     }
 
     public Task SaveNewsEnabledAsync(bool enabled, CancellationToken cancellationToken = default)
@@ -274,43 +301,113 @@ public sealed class ApplicationSettingsService
     private async Task<string> GetValueAsync(string key, CancellationToken cancellationToken)
     {
         await using var context = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
-        return await context.ApplicationSettings
+        var raw = await context.ApplicationSettings
             .AsNoTracking()
             .Where(setting => setting.Key == key)
             .Select(setting => setting.Value)
-            .FirstOrDefaultAsync(cancellationToken)
-            ?? string.Empty;
+            .FirstOrDefaultAsync(cancellationToken);
+
+        return UnprotectIfNeeded(key, raw);
     }
 
-    private async Task SaveValueAsync(string key, string value, CancellationToken cancellationToken)
+    private Task SaveValueAsync(string key, string value, CancellationToken cancellationToken)
     {
-        await using var context = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
-        var setting = await context.ApplicationSettings
-            .FirstOrDefaultAsync(item => item.Key == key, cancellationToken);
+        return SaveValuesAsync(new Dictionary<string, string> { [key] = value }, cancellationToken);
+    }
 
-        var oldValue = setting?.Value;
-        if (string.Equals(oldValue, value, StringComparison.Ordinal))
+    private async Task SaveValuesAsync(IReadOnlyDictionary<string, string> values, CancellationToken cancellationToken)
+    {
+        if (values.Count == 0)
         {
             return;
         }
 
-        if (setting is null)
+        await using var context = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+        var keys = values.Keys.ToList();
+        var existingByKey = await context.ApplicationSettings
+            .Where(item => keys.Contains(item.Key))
+            .ToDictionaryAsync(item => item.Key, cancellationToken);
+
+        var now = DateTime.UtcNow;
+        var changes = new List<(string Key, string? OldValue, string NewValue)>();
+
+        foreach (var (key, newValue) in values)
         {
-            context.ApplicationSettings.Add(new ApplicationSetting
+            existingByKey.TryGetValue(key, out var setting);
+            var oldPlainValue = setting is null ? null : UnprotectIfNeeded(key, setting.Value);
+            var storedValue = ProtectIfNeeded(key, newValue);
+
+            var needsEncryptionUpgrade = setting is not null
+                && !string.IsNullOrEmpty(newValue)
+                && SensitiveKeys.Contains(key)
+                && _protector is not null
+                && !setting.Value.StartsWith(ProtectedValuePrefix, StringComparison.Ordinal);
+
+            if (!needsEncryptionUpgrade && string.Equals(oldPlainValue, newValue, StringComparison.Ordinal))
             {
-                Key = key,
-                Value = value,
-                UpdatedAt = DateTime.UtcNow,
-            });
-        }
-        else
-        {
-            setting.Value = value;
-            setting.UpdatedAt = DateTime.UtcNow;
+                continue;
+            }
+
+            if (setting is null)
+            {
+                context.ApplicationSettings.Add(new ApplicationSetting
+                {
+                    Key = key,
+                    Value = storedValue,
+                    UpdatedAt = now,
+                });
+            }
+            else
+            {
+                setting.Value = storedValue;
+                setting.UpdatedAt = now;
+            }
+
+            if (!string.Equals(oldPlainValue, newValue, StringComparison.Ordinal))
+            {
+                changes.Add((key, oldPlainValue, newValue));
+            }
         }
 
-        await context.SaveChangesAsync(cancellationToken);
-        await AuditSettingChangedAsync(key, oldValue, value, cancellationToken);
+        if (context.ChangeTracker.HasChanges())
+        {
+            await context.SaveChangesAsync(cancellationToken);
+        }
+
+        foreach (var (key, oldValue, newValue) in changes)
+        {
+            await AuditSettingChangedAsync(key, oldValue, newValue, cancellationToken);
+        }
+    }
+
+    private string ProtectIfNeeded(string key, string plaintext)
+    {
+        if (string.IsNullOrEmpty(plaintext) || _protector is null || !SensitiveKeys.Contains(key))
+        {
+            return plaintext;
+        }
+
+        return ProtectedValuePrefix + _protector.Protect(plaintext);
+    }
+
+    private string UnprotectIfNeeded(string key, string? stored)
+    {
+        if (string.IsNullOrEmpty(stored))
+        {
+            return string.Empty;
+        }
+
+        if (!SensitiveKeys.Contains(key) || !stored.StartsWith(ProtectedValuePrefix, StringComparison.Ordinal))
+        {
+            return stored;
+        }
+
+        if (_protector is null)
+        {
+            return string.Empty;
+        }
+
+        return _protector.Unprotect(stored[ProtectedValuePrefix.Length..]);
     }
 
     private async Task AuditSettingChangedAsync(string key, string? oldValue, string newValue, CancellationToken cancellationToken)

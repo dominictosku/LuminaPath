@@ -41,18 +41,19 @@ namespace LuminaPath.Infrastructure.Services.ModelServices
 
         public async Task<List<FriendUserDto>> SearchUsersAsync(string currentUserId, string query)
         {
-            if (string.IsNullOrWhiteSpace(query))
+            var normalized = (query ?? string.Empty).Trim().ToLowerInvariant();
+            if (normalized.Length < 2)
             {
                 return new List<FriendUserDto>();
             }
-            var normalized = query.Trim().ToLowerInvariant();
 
             await using var dbContext = await _dbContextFactory.CreateDbContextAsync();
             return await dbContext.Users
                 .AsNoTracking()
                 .Where(user => user.Id != currentUserId
+                    && user.IsActive
                     && ((user.UserName != null && user.UserName.ToLower().Contains(normalized))
-                        || (user.Email != null && user.Email.ToLower().Contains(normalized))
+                        || (user.Email != null && user.Email.ToLower() == normalized)
                         || user.FullName.ToLower().Contains(normalized)))
                 .OrderBy(user => user.UserName)
                 .Take(20)
@@ -61,7 +62,7 @@ namespace LuminaPath.Infrastructure.Services.ModelServices
                     Id = user.Id,
                     UserName = user.UserName ?? string.Empty,
                     FullName = user.FullName,
-                    Email = user.Email ?? string.Empty
+                    Email = string.Empty
                 })
                 .ToListAsync();
         }
@@ -74,7 +75,7 @@ namespace LuminaPath.Infrastructure.Services.ModelServices
             }
 
             await using var dbContext = await _dbContextFactory.CreateDbContextAsync();
-            var addresseeExists = await dbContext.Users.AsNoTracking().AnyAsync(user => user.Id == addresseeId);
+            var addresseeExists = await dbContext.Users.AsNoTracking().AnyAsync(user => user.Id == addresseeId && user.IsActive);
             if (!addresseeExists)
             {
                 return new FailedResult("User not found.");

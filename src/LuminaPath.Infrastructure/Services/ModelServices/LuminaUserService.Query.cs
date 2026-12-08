@@ -76,7 +76,10 @@ public partial class LuminaUserService
 
     public async Task<LuminaUser?> GetUser(string id)
     {
-        using var context = await GetDbContextAsync();
-        return await context.Users.Include(u => u.LuminaUserInfo).FirstOrDefaultAsync(x => x.Id == id);
+        await using var context = await GetDbContextAsync();
+        return await context.Users
+            .AsNoTracking()
+            .Include(u => u.LuminaUserInfo)
+            .FirstOrDefaultAsync(x => x.Id == id);
     }
 }

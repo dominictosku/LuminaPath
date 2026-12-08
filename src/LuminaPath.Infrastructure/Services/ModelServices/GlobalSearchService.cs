@@ -30,12 +30,13 @@ public sealed class GlobalSearchService
 
         await using var dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
         var hits = new List<SearchHit>();
+        var candidateCap = Math.Max(limit * 4, 50);
 
-        await AddGameHits(dbContext, userId, normalizedQuery, hits, cancellationToken);
-        await AddAnimeHits(dbContext, userId, normalizedQuery, hits, cancellationToken);
-        await AddMovieHits(dbContext, userId, normalizedQuery, hits, cancellationToken);
-        await AddSeriesHits(dbContext, userId, normalizedQuery, hits, cancellationToken);
-        await AddQuestHits(dbContext, userId, normalizedQuery, hits, cancellationToken);
+        await AddGameHits(dbContext, userId, normalizedQuery, candidateCap, hits, cancellationToken);
+        await AddAnimeHits(dbContext, userId, normalizedQuery, candidateCap, hits, cancellationToken);
+        await AddMovieHits(dbContext, userId, normalizedQuery, candidateCap, hits, cancellationToken);
+        await AddSeriesHits(dbContext, userId, normalizedQuery, candidateCap, hits, cancellationToken);
+        await AddQuestHits(dbContext, userId, normalizedQuery, candidateCap, hits, cancellationToken);
 
         return hits
             .OrderByDescending(hit => hit.Score)
@@ -49,10 +50,11 @@ public sealed class GlobalSearchService
         LuminaPathDbContext dbContext,
         string userId,
         string query,
+        int candidateCap,
         List<SearchHit> hits,
         CancellationToken cancellationToken)
     {
-        var pattern = $"%{query}%";
+        var pattern = BuildEscapedLikePattern(query);
 
         var queryable = dbContext.MyGames
             .AsNoTracking()
@@ -62,12 +64,13 @@ public sealed class GlobalSearchService
         if (dbContext.Database.IsNpgsql())
         {
             queryable = queryable.Where(myGame =>
-                (myGame.PersonalNotes != null && EF.Functions.ILike(myGame.PersonalNotes, pattern))
+                (myGame.PersonalNotes != null && EF.Functions.ILike(myGame.PersonalNotes, pattern, "\\"))
                 || (myGame.Game != null && (
-                    EF.Functions.ILike(myGame.Game.Name, pattern)
-                    || (myGame.Game.Description != null && EF.Functions.ILike(myGame.Game.Description, pattern))
-                    || myGame.Game.Genres.Any(genre => EF.Functions.ILike(genre, pattern))
-                )));
+                    EF.Functions.ILike(myGame.Game.Name, pattern, "\\")
+                    || (myGame.Game.Description != null && EF.Functions.ILike(myGame.Game.Description, pattern, "\\"))
+                    || myGame.Game.Genres.Any(genre => EF.Functions.ILike(genre, pattern, "\\"))
+                )))
+                .Take(candidateCap);
         }
 
         var games = await queryable.ToListAsync(cancellationToken);
@@ -107,10 +110,11 @@ public sealed class GlobalSearchService
         LuminaPathDbContext dbContext,
         string userId,
         string query,
+        int candidateCap,
         List<SearchHit> hits,
         CancellationToken cancellationToken)
     {
-        var pattern = $"%{query}%";
+        var pattern = BuildEscapedLikePattern(query);
 
         var queryable = dbContext.MyAnimes
             .AsNoTracking()
@@ -121,40 +125,17 @@ public sealed class GlobalSearchService
         {
             queryable = queryable.Where(myAnime =>
                 myAnime.Anime != null && (
-                    EF.Functions.ILike(myAnime.Anime.Name, pattern)
-                    || (myAnime.Anime.Description != null && EF.Functions.ILike(myAnime.Anime.Description, pattern))
-                    || myAnime.Anime.Genres.Any(genre => EF.Functions.ILike(genre, pattern))
-                ));
+                    EF.Functions.ILike(myAnime.Anime.Name, pattern, "\\")
+                    || (myAnime.Anime.Description != null && EF.Functions.ILike(myAnime.Anime.Description, pattern, "\\"))
+                    || myAnime.Anime.Genres.Any(genre => EF.Functions.ILike(genre, pattern, "\\"))
+                ))
+                .Take(candidateCap);
         }
 
         var animes = await queryable.ToListAsync(cancellationToken);
-
         foreach (var myAnime in animes)
         {
-            var anime = myAnime.Anime;
-            var title = anime?.Name ?? "Untitled anime";
-            var score = Score(query, title, anime?.Description, GenresText(anime));
-            if (score == 0)
-            {
-                continue;
-            }
-
-            hits.Add(new SearchHit(
-                score,
-                new GlobalSearchResultDto
-                {
-                    Kind = "library",
-                    Title = title,
-                    Subtitle = $"{myAnime.Status} anime",
-                    MatchedText = FirstSnippet(query,
-                        ("Description", anime?.Description),
-                        ("Genres", GenresText(anime))),
-                    Route = $"/library/animes/{myAnime.AnimeId}",
-                    Icon = "sparkles-outline",
-                    MediaKind = "animes",
-                    MediaId = myAnime.AnimeId,
-                    LibraryEntryId = myAnime.Id
-                }));
+            TryAddMediaHit(query, hits, myAnime.Anime, myAnime.Status.ToString(), "anime", "animes", myAnime.AnimeId, myAnime.Id, "sparkles-outline");
         }
     }
 
@@ -162,10 +143,11 @@ public sealed class GlobalSearchService
         LuminaPathDbContext dbContext,
         string userId,
         string query,
+        int candidateCap,
         List<SearchHit> hits,
         CancellationToken cancellationToken)
     {
-        var pattern = $"%{query}%";
+        var pattern = BuildEscapedLikePattern(query);
 
         var queryable = dbContext.MyMovies
             .AsNoTracking()
@@ -176,40 +158,17 @@ public sealed class GlobalSearchService
         {
             queryable = queryable.Where(myMovie =>
                 myMovie.Movie != null && (
-                    EF.Functions.ILike(myMovie.Movie.Name, pattern)
-                    || (myMovie.Movie.Description != null && EF.Functions.ILike(myMovie.Movie.Description, pattern))
-                    || myMovie.Movie.Genres.Any(genre => EF.Functions.ILike(genre, pattern))
-                ));
+                    EF.Functions.ILike(myMovie.Movie.Name, pattern, "\\")
+                    || (myMovie.Movie.Description != null && EF.Functions.ILike(myMovie.Movie.Description, pattern, "\\"))
+                    || myMovie.Movie.Genres.Any(genre => EF.Functions.ILike(genre, pattern, "\\"))
+                ))
+                .Take(candidateCap);
         }
 
         var movies = await queryable.ToListAsync(cancellationToken);
-
         foreach (var myMovie in movies)
         {
-            var movie = myMovie.Movie;
-            var title = movie?.Name ?? "Untitled movie";
-            var score = Score(query, title, movie?.Description, GenresText(movie));
-            if (score == 0)
-            {
-                continue;
-            }
-
-            hits.Add(new SearchHit(
-                score,
-                new GlobalSearchResultDto
-                {
-                    Kind = "library",
-                    Title = title,
-                    Subtitle = $"{myMovie.Status} movie",
-                    MatchedText = FirstSnippet(query,
-                        ("Description", movie?.Description),
-                        ("Genres", GenresText(movie))),
-                    Route = $"/library/movies/{myMovie.MovieId}",
-                    Icon = "film-outline",
-                    MediaKind = "movies",
-                    MediaId = myMovie.MovieId,
-                    LibraryEntryId = myMovie.Id
-                }));
+            TryAddMediaHit(query, hits, myMovie.Movie, myMovie.Status.ToString(), "movie", "movies", myMovie.MovieId, myMovie.Id, "film-outline");
         }
     }
 
@@ -217,10 +176,11 @@ public sealed class GlobalSearchService
         LuminaPathDbContext dbContext,
         string userId,
         string query,
+        int candidateCap,
         List<SearchHit> hits,
         CancellationToken cancellationToken)
     {
-        var pattern = $"%{query}%";
+        var pattern = BuildEscapedLikePattern(query);
 
         var queryable = dbContext.MySeries
             .AsNoTracking()
@@ -231,51 +191,65 @@ public sealed class GlobalSearchService
         {
             queryable = queryable.Where(mySeries =>
                 mySeries.Series != null && (
-                    EF.Functions.ILike(mySeries.Series.Name, pattern)
-                    || (mySeries.Series.Description != null && EF.Functions.ILike(mySeries.Series.Description, pattern))
-                    || mySeries.Series.Genres.Any(genre => EF.Functions.ILike(genre, pattern))
-                ));
+                    EF.Functions.ILike(mySeries.Series.Name, pattern, "\\")
+                    || (mySeries.Series.Description != null && EF.Functions.ILike(mySeries.Series.Description, pattern, "\\"))
+                    || mySeries.Series.Genres.Any(genre => EF.Functions.ILike(genre, pattern, "\\"))
+                ))
+                .Take(candidateCap);
         }
 
         var seriesItems = await queryable.ToListAsync(cancellationToken);
-
         foreach (var mySeries in seriesItems)
         {
-            var series = mySeries.Series;
-            var title = series?.Name ?? "Untitled series";
-            var score = Score(query, title, series?.Description, GenresText(series));
-            if (score == 0)
-            {
-                continue;
-            }
-
-            hits.Add(new SearchHit(
-                score,
-                new GlobalSearchResultDto
-                {
-                    Kind = "library",
-                    Title = title,
-                    Subtitle = $"{mySeries.Status} series",
-                    MatchedText = FirstSnippet(query,
-                        ("Description", series?.Description),
-                        ("Genres", GenresText(series))),
-                    Route = $"/library/series/{mySeries.SeriesId}",
-                    Icon = "tv-outline",
-                    MediaKind = "series",
-                    MediaId = mySeries.SeriesId,
-                    LibraryEntryId = mySeries.Id
-                }));
+            TryAddMediaHit(query, hits, mySeries.Series, mySeries.Status.ToString(), "series", "series", mySeries.SeriesId, mySeries.Id, "tv-outline");
         }
+    }
+
+    private static void TryAddMediaHit(
+        string query,
+        List<SearchHit> hits,
+        Media? media,
+        string status,
+        string singularLabel,
+        string routeKind,
+        int mediaId,
+        int libraryEntryId,
+        string icon)
+    {
+        var title = media?.Name ?? $"Untitled {singularLabel}";
+        var score = Score(query, title, media?.Description, GenresText(media));
+        if (score == 0)
+        {
+            return;
+        }
+
+        hits.Add(new SearchHit(
+            score,
+            new GlobalSearchResultDto
+            {
+                Kind = "library",
+                Title = title,
+                Subtitle = $"{status} {singularLabel}",
+                MatchedText = FirstSnippet(query,
+                    ("Description", media?.Description),
+                    ("Genres", GenresText(media))),
+                Route = $"/library/{routeKind}/{mediaId}",
+                Icon = icon,
+                MediaKind = routeKind,
+                MediaId = mediaId,
+                LibraryEntryId = libraryEntryId
+            }));
     }
 
     private static async Task AddQuestHits(
         LuminaPathDbContext dbContext,
         string userId,
         string query,
+        int candidateCap,
         List<SearchHit> hits,
         CancellationToken cancellationToken)
     {
-        var pattern = $"%{query}%";
+        var pattern = BuildEscapedLikePattern(query);
 
         var queryable = dbContext.Quests
             .AsNoTracking()
@@ -289,13 +263,14 @@ public sealed class GlobalSearchService
         if (dbContext.Database.IsNpgsql())
         {
             queryable = queryable.Where(quest =>
-                EF.Functions.ILike(quest.Title, pattern)
-                || (quest.Notes != null && EF.Functions.ILike(quest.Notes, pattern))
-                || quest.Tags.Any(tag => EF.Functions.ILike(tag, pattern))
-                || (quest.MyGame != null && quest.MyGame.Game != null && EF.Functions.ILike(quest.MyGame.Game.Name, pattern))
-                || (quest.Skill != null && EF.Functions.ILike(quest.Skill.Name, pattern))
-                || (quest.QuestFolder != null && EF.Functions.ILike(quest.QuestFolder.Name, pattern))
-                || quest.Subtasks.Any(subtask => EF.Functions.ILike(subtask.Title, pattern)));
+                EF.Functions.ILike(quest.Title, pattern, "\\")
+                || (quest.Notes != null && EF.Functions.ILike(quest.Notes, pattern, "\\"))
+                || quest.Tags.Any(tag => EF.Functions.ILike(tag, pattern, "\\"))
+                || (quest.MyGame != null && quest.MyGame.Game != null && EF.Functions.ILike(quest.MyGame.Game.Name, pattern, "\\"))
+                || (quest.Skill != null && EF.Functions.ILike(quest.Skill.Name, pattern, "\\"))
+                || (quest.QuestFolder != null && EF.Functions.ILike(quest.QuestFolder.Name, pattern, "\\"))
+                || quest.Subtasks.Any(subtask => EF.Functions.ILike(subtask.Title, pattern, "\\")))
+                .Take(candidateCap);
         }
 
         var quests = await queryable.ToListAsync(cancellationToken);
@@ -395,6 +370,15 @@ public sealed class GlobalSearchService
         var prefix = start > 0 ? "..." : string.Empty;
         var suffix = end < value.Length ? "..." : string.Empty;
         return $"{prefix}{value[start..end].Trim()}{suffix}";
+    }
+
+    private static string BuildEscapedLikePattern(string query)
+    {
+        var escaped = query
+            .Replace("\\", "\\\\", StringComparison.Ordinal)
+            .Replace("%", "\\%", StringComparison.Ordinal)
+            .Replace("_", "\\_", StringComparison.Ordinal);
+        return $"%{escaped}%";
     }
 
     private static string GenresText(Media? media)
