@@ -21,6 +21,14 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Install ICU for .NET
+        run: |
+          if ! ldconfig -p | grep -q libicuuc; then
+            SUDO="$(command -v sudo || true)"
+            $SUDO apt-get update
+            $SUDO apt-get install -y --no-install-recommends libicu-dev
+          fi
+
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
@@ -60,6 +68,16 @@ jobs:
 
       - name: Lint
         run: npm run lint
+
+      - name: Ensure headless Chrome is available
+        run: |
+          if ! command -v google-chrome >/dev/null 2>&1 && ! command -v chromium >/dev/null 2>&1; then
+            SUDO="$(command -v sudo || true)"
+            curl -fsSL https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb -o /tmp/chrome.deb
+            $SUDO apt-get update
+            $SUDO apt-get install -y --no-install-recommends /tmp/chrome.deb
+            rm -f /tmp/chrome.deb
+          fi
 
       - name: Test
         run: npm run test:smoke
