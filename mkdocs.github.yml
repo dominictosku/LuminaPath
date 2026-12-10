@@ -1,0 +1,5 @@
+INHERIT: mkdocs.yml
+site_url: https://dominictosku.github.io/LuminaPath/
+repo_url: https://github.com/dominictosku/LuminaPath
+repo_name: dominictosku/LuminaPath
+edit_uri: edit/main/docs/
