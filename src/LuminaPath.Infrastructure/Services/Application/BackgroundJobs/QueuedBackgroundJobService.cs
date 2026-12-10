@@ -76,7 +76,7 @@ public sealed class QueuedBackgroundJobService : BackgroundService
         }
     }
 
-    internal async Task<int> RecoverAndRequeueJobsAsync(CancellationToken cancellationToken)
+    public async Task<int> RecoverAndRequeueJobsAsync(CancellationToken cancellationToken)
     {
         using var scope = _scopeFactory.CreateScope();
         var dbContextFactory = scope.ServiceProvider.GetRequiredService<IDbContextFactory<LuminaPathDbContext>>();
@@ -129,7 +129,7 @@ public sealed class QueuedBackgroundJobService : BackgroundService
         return expiredJobs.Count;
     }
 
-    internal async Task ProcessAsync(int jobId, CancellationToken cancellationToken)
+    public async Task ProcessAsync(int jobId, CancellationToken cancellationToken)
     {
         using var scope = _scopeFactory.CreateScope();
         var dbContextFactory = scope.ServiceProvider.GetRequiredService<IDbContextFactory<LuminaPathDbContext>>();
