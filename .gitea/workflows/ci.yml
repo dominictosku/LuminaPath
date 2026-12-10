@@ -40,6 +40,7 @@ jobs:
         uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
         with:
           dotnet-version: 10.0.x
+          cache: true
 
       - name: Restore
         run: dotnet restore LuminaPath.sln
@@ -100,8 +101,24 @@ jobs:
       - name: Build
         run: npm run build -- --configuration production
 
+  compose:
+    name: Validate Compose & Scripts
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Validate Compose
+        run: |
+          python3 scripts/check-compose.py
+          python3 -m unittest discover -s scripts -p 'test_*.py'
+
   images:
     name: Build & Push Docker Images
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     container:
@@ -111,6 +128,7 @@ jobs:
     needs:
       - backend
       - frontend
+      - compose
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4

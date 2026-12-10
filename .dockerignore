@@ -1,5 +1,7 @@
 .git
 .github
+.gitea
+design-reference
 .vs
 .vscode
 .idea

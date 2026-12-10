@@ -33,7 +33,7 @@ x-vllm-common: &vllm-common
     - luminapath-vllm-hf-cache:/root/.cache/huggingface
   command: *vllm-command
   healthcheck:
-    test: ["CMD-SHELL", "python3 -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/v1/models', timeout=5)\""]
+    test: ["CMD-SHELL", "python3 -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=5)\""]
     interval: 30s
     timeout: 10s
     retries: 20

@@ -39,8 +39,10 @@ EXPOSE 8080
 RUN apt-get update \
     && apt-get install -y --no-install-recommends curl postgresql-client \
     && rm -rf /var/lib/apt/lists/*
-RUN mkdir -p /app/App_Data/storage /app/App_Data/logs
+RUN mkdir -p /app/App_Data/storage /app/App_Data/logs /app/App_Data/keys /app/App_Data/backups \
+    && chown -R $APP_UID:$APP_UID /app/App_Data
 COPY --from=build /app/publish .
 COPY --from=legal /legal/ /app/wwwroot/legal/
 
+USER $APP_UID
 ENTRYPOINT ["dotnet", "LuminaPath.dll"]

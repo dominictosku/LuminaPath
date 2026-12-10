@@ -9,18 +9,26 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   backend:
     name: Backend
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - name: Setup .NET
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
         with:
           dotnet-version: 10.0.x
+          cache: true
 
       - name: Restore
         run: dotnet restore LuminaPath.sln
@@ -44,15 +52,18 @@ jobs:
   frontend:
     name: Angular Frontend
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: src/LuminaPath.MobileApp
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
@@ -73,20 +84,40 @@ jobs:
   docker:
     name: Docker
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     needs:
       - backend
       - frontend
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - name: Validate Compose
         run: |
           python3 scripts/check-compose.py
           python3 -m unittest discover -s scripts -p 'test_*.py'
 
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
       - name: Build API Image
-        run: docker build -t luminapath-api:ci -f src/LuminaPath/Dockerfile .
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: src/LuminaPath/Dockerfile
+          push: false
+          tags: luminapath-api:ci
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,mode=max,scope=api
 
       - name: Build Frontend Image
-        run: docker build -t luminapath-frontend:ci -f src/LuminaPath.MobileApp/Dockerfile .
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: src/LuminaPath.MobileApp/Dockerfile
+          push: false
+          tags: luminapath-frontend:ci
+          cache-from: type=gha,scope=frontend
+          cache-to: type=gha,mode=max,scope=frontend

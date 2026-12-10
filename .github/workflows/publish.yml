@@ -13,6 +13,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: release-${{ github.event_name == 'workflow_dispatch' && github.event.inputs.release_tag || github.ref_name }}
+  cancel-in-progress: false
+
 env:
   RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.release_tag || github.ref_name }}
   DOCKERHUB_NAMESPACE: ${{ secrets.DOCKERHUB_USERNAME }}
@@ -23,6 +27,7 @@ jobs:
   prepare:
     name: Source and licenses
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     outputs:
       revision: ${{ steps.source.outputs.revision }}
     steps:
@@ -30,12 +35,13 @@ jobs:
         run: '[[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]'
 
       - name: Checkout release tag
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: refs/tags/${{ env.RELEASE_TAG }}
+          persist-credentials: false
 
       - name: Set up Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
 
@@ -60,15 +66,61 @@ jobs:
           path: artifacts/release/*
           if-no-files-found: error
 
-  dockerhub:
-    name: Docker Hub Images
+  verify:
+    name: Verify tests and lint
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     needs: prepare
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ needs.prepare.outputs.revision }}
+          persist-credentials: false
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        with:
+          dotnet-version: 10.0.x
+          cache: true
+
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: src/LuminaPath.MobileApp/package-lock.json
+
+      - name: Build and test backend
+        run: |
+          dotnet restore LuminaPath.sln
+          dotnet build LuminaPath.sln --configuration Release --no-restore
+          dotnet test LuminaPath.sln --configuration Release --no-build
+          node scripts/check-backend-licenses.mjs
+
+      - name: Lint and test frontend
+        working-directory: src/LuminaPath.MobileApp
+        run: |
+          npm ci
+          npm run lint
+          npm run test:smoke
+
+      - name: Validate Compose and scripts
+        run: |
+          python3 scripts/check-compose.py
+          python3 -m unittest discover -s scripts -p 'test_*.py'
+
+  dockerhub:
+    name: Docker Hub Images
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    needs: [prepare, verify]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ needs.prepare.outputs.revision }}
+          persist-credentials: false
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -118,6 +170,8 @@ jobs:
           push: true
           tags: ${{ steps.api_meta.outputs.tags }}
           labels: ${{ steps.api_meta.outputs.labels }}
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,mode=max,scope=api
 
       - name: Build and Push Frontend
         uses: docker/build-push-action@v6
@@ -130,11 +184,14 @@ jobs:
           push: true
           tags: ${{ steps.frontend_meta.outputs.tags }}
           labels: ${{ steps.frontend_meta.outputs.labels }}
+          cache-from: type=gha,scope=frontend
+          cache-to: type=gha,mode=max,scope=frontend
 
   android:
     name: Android APK
     runs-on: ubuntu-latest
-    needs: prepare
+    timeout-minutes: 30
+    needs: [prepare, verify]
     env:
       SOURCE_REVISION: ${{ needs.prepare.outputs.revision }}
       SOURCE_REPOSITORY: ${{ github.server_url }}/${{ github.repository }}
@@ -144,12 +201,13 @@ jobs:
       ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ needs.prepare.outputs.revision }}
+          persist-credentials: false
 
       - name: Set up Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
@@ -160,9 +218,20 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+          cache: gradle
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+
+      - name: Compute Android version properties
+        id: android_version
+        run: |
+          VERSION_NAME="${RELEASE_TAG#v}"
+          BASE_VERSION="${VERSION_NAME%%-*}"
+          IFS='.' read -r MAJOR MINOR PATCH <<< "$BASE_VERSION"
+          VERSION_CODE="$((10#$MAJOR * 10000 + 10#$MINOR * 100 + 10#$PATCH))"
+          echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
+          echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
 
       - name: Install dependencies
         working-directory: src/LuminaPath.MobileApp
@@ -187,13 +256,15 @@ jobs:
           cd src/LuminaPath.MobileApp/android
           ./gradlew :app:dependencies --configuration releaseRuntimeClasspath --console=plain > ../../../artifacts/android-dependencies.txt
           cd ../../..
-          python scripts/update-android-licenses.py artifacts/android-dependencies.txt --check
+          python3 scripts/update-android-licenses.py artifacts/android-dependencies.txt --check
 
       - name: Build debug APK
         if: env.ANDROID_KEYSTORE_BASE64 == '' || env.ANDROID_KEYSTORE_PASSWORD == '' || env.ANDROID_KEY_ALIAS == '' || env.ANDROID_KEY_PASSWORD == ''
         working-directory: src/LuminaPath.MobileApp/android
         run: |
-          ./gradlew assembleDebug
+          ./gradlew assembleDebug \
+            -PversionCode="${{ steps.android_version.outputs.version_code }}" \
+            -PversionName="${{ steps.android_version.outputs.version_name }}"
           mkdir -p ../artifacts
           cp app/build/outputs/apk/debug/app-debug.apk "../artifacts/LuminaPath-${RELEASE_TAG}-debug.apk"
 
@@ -201,16 +272,20 @@ jobs:
         if: env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' && env.ANDROID_KEY_ALIAS != '' && env.ANDROID_KEY_PASSWORD != ''
         working-directory: src/LuminaPath.MobileApp/android
         run: |
+          trap 'rm -f release.keystore' EXIT
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > release.keystore
-          ./gradlew assembleRelease
+          chmod 600 release.keystore
+          ./gradlew assembleRelease \
+            -PversionCode="${{ steps.android_version.outputs.version_code }}" \
+            -PversionName="${{ steps.android_version.outputs.version_name }}"
           mkdir -p ../artifacts
           SDK_BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
           "$SDK_BUILD_TOOLS/zipalign" -p -f 4 app/build/outputs/apk/release/app-release-unsigned.apk "../artifacts/LuminaPath-${RELEASE_TAG}-aligned.apk"
           "$SDK_BUILD_TOOLS/apksigner" sign \
             --ks release.keystore \
-            --ks-pass pass:"$ANDROID_KEYSTORE_PASSWORD" \
+            --ks-pass env:ANDROID_KEYSTORE_PASSWORD \
             --ks-key-alias "$ANDROID_KEY_ALIAS" \
-            --key-pass pass:"$ANDROID_KEY_PASSWORD" \
+            --key-pass env:ANDROID_KEY_PASSWORD \
             --out "../artifacts/LuminaPath-${RELEASE_TAG}.apk" \
             "../artifacts/LuminaPath-${RELEASE_TAG}-aligned.apk"
           "$SDK_BUILD_TOOLS/apksigner" verify "../artifacts/LuminaPath-${RELEASE_TAG}.apk"
@@ -219,7 +294,7 @@ jobs:
       - name: Verify APK legal assets
         run: |
           for apk in src/LuminaPath.MobileApp/artifacts/*.apk; do
-            python scripts/verify-apk.py "$apk"
+            python3 scripts/verify-apk.py "$apk"
           done
           cp src/LuminaPath.MobileApp/www/browser/assets/legal/web-licenses.txt src/LuminaPath.MobileApp/artifacts/web-licenses.txt
 
@@ -235,6 +310,7 @@ jobs:
   release:
     name: Publish GitHub release
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     needs: [prepare, dockerhub, android]
     steps:
       - name: Download release files
