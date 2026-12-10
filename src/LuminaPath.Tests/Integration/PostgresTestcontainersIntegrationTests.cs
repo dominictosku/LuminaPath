@@ -28,6 +28,7 @@ public sealed class PostgresTestcontainersIntegrationTests : IAsyncLifetime
     private PostgreSqlContainer? _container;
     private DbContextOptions<LuminaPathDbContext>? _options;
     private bool _dockerAvailable;
+    private string? _dockerError;
 
     public async Task InitializeAsync()
     {
@@ -49,10 +50,11 @@ public sealed class PostgresTestcontainersIntegrationTests : IAsyncLifetime
             await db.Database.MigrateAsync();
             _dockerAvailable = true;
         }
-        catch (Exception)
+        catch (Exception ex)
         {
             // Skip gracefully when running inside a sandbox or host without a Docker daemon.
             _dockerAvailable = false;
+            _dockerError = ex.Message;
         }
     }
 
@@ -64,10 +66,30 @@ public sealed class PostgresTestcontainersIntegrationTests : IAsyncLifetime
         }
     }
 
+    /// <summary>
+    /// Returns false (test becomes a no-op) when Docker is unavailable locally, but
+    /// fails loudly when <c>LUMINAPATH_REQUIRE_DOCKER_TESTS=true</c> (set in CI) so the
+    /// real-PostgreSQL coverage can never pass silently without actually running.
+    /// </summary>
+    private bool DockerAvailableOrRequired()
+    {
+        if (_dockerAvailable)
+        {
+            return true;
+        }
+
+        var required = string.Equals(
+            Environment.GetEnvironmentVariable("LUMINAPATH_REQUIRE_DOCKER_TESTS"),
+            "true",
+            StringComparison.OrdinalIgnoreCase);
+        Assert.False(required, $"Docker-backed PostgreSQL integration tests are required but Docker is unavailable: {_dockerError}");
+        return false;
+    }
+
     [Fact]
     public async Task Migrations_EpisodicMediaTph_AndCompositeMediaNameIndex_WorkOnRealPostgres()
     {
-        if (!_dockerAvailable)
+        if (!DockerAvailableOrRequired())
         {
             return;
         }
@@ -107,7 +129,7 @@ public sealed class PostgresTestcontainersIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task PostgresXmin_DetectsOptimisticConcurrencyConflict()
     {
-        if (!_dockerAvailable)
+        if (!DockerAvailableOrRequired())
         {
             return;
         }
@@ -137,7 +159,7 @@ public sealed class PostgresTestcontainersIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task GameService_UsesPostgresILike_ForCaseInsensitiveTitleAndGenreSearch()
     {
-        if (!_dockerAvailable)
+        if (!DockerAvailableOrRequired())
         {
             return;
         }
@@ -173,7 +195,7 @@ public sealed class PostgresTestcontainersIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task QueuedBackgroundJobService_ClaimsJobWithPostgresForUpdateSkipLocked()
     {
-        if (!_dockerAvailable)
+        if (!DockerAvailableOrRequired())
         {
             return;
         }

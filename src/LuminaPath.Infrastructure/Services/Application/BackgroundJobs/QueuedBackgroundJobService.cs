@@ -60,10 +60,11 @@ public sealed class QueuedBackgroundJobService : BackgroundService
 
         while (!stoppingToken.IsCancellationRequested)
         {
+            int? jobId = null;
             try
             {
-                var jobId = await _queue.DequeueAsync(stoppingToken);
-                await ProcessAsync(jobId, stoppingToken);
+                jobId = await _queue.DequeueAsync(stoppingToken);
+                await ProcessAsync(jobId.Value, stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
@@ -71,7 +72,11 @@ public sealed class QueuedBackgroundJobService : BackgroundService
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Background job worker failed while waiting for work.");
+                _logger.LogError(ex, "Background job worker failed while processing job {JobId}.", jobId);
+                if (jobId is not null)
+                {
+                    await TryMarkPendingJobFailedAsync(jobId.Value, ex);
+                }
             }
         }
     }
@@ -228,16 +233,21 @@ public sealed class QueuedBackgroundJobService : BackgroundService
                 await using var tx = await context.Database.BeginTransactionAsync(cancellationToken);
                 var now = UtcNow;
 
-                var job = await context.BackgroundJobs
+                // `SELECT *` does not return PostgreSQL system columns, so the mapped
+                // `xmin` concurrency token must be selected explicitly or EF Core fails
+                // to materialize the entity. The query is materialized without further
+                // LINQ composition so the row lock clause is sent exactly as written.
+                var lockedJobs = await context.BackgroundJobs
                     .FromSqlInterpolated($"""
-                        SELECT * FROM "BackgroundJobs"
+                        SELECT *, xmin FROM "BackgroundJobs"
                         WHERE "Id" = {jobId}
                           AND ("Status" = {(int)BackgroundJobStatus.Pending}
                                OR ("Status" = {(int)BackgroundJobStatus.Running}
                                    AND ("LeaseExpiresAt" IS NULL OR "LeaseExpiresAt" <= {now})))
                         FOR UPDATE SKIP LOCKED
                         """)
-                    .FirstOrDefaultAsync(cancellationToken);
+                    .ToListAsync(cancellationToken);
+                var job = lockedJobs.FirstOrDefault();
 
                 if (job is null)
                 {
@@ -376,6 +386,40 @@ public sealed class QueuedBackgroundJobService : BackgroundService
         jobToFinish.ResultMessage = resultMessage;
         jobToFinish.ErrorMessage = errorMessage;
         await finishContext.SaveChangesAsync(CancellationToken.None);
+    }
+
+    /// <summary>
+    /// Surfaces unexpected worker errors on the job itself so a job never sits in
+    /// Pending forever without any visible reason in the Maintenance UI.
+    /// </summary>
+    private async Task TryMarkPendingJobFailedAsync(int jobId, Exception exception)
+    {
+        try
+        {
+            using var scope = _scopeFactory.CreateScope();
+            var dbContextFactory = scope.ServiceProvider.GetRequiredService<IDbContextFactory<LuminaPathDbContext>>();
+            await using var context = await dbContextFactory.CreateDbContextAsync(CancellationToken.None);
+            var job = await context.BackgroundJobs.FirstOrDefaultAsync(
+                item => item.Id == jobId && item.Status == BackgroundJobStatus.Pending,
+                CancellationToken.None);
+            if (job is null)
+            {
+                return;
+            }
+
+            var now = UtcNow;
+            job.Status = BackgroundJobStatus.Failed;
+            job.StartedAt ??= now;
+            job.CompletedAt = now;
+            job.WorkerId = null;
+            job.LeaseExpiresAt = null;
+            job.ErrorMessage = Truncate($"Background worker could not start the job: {exception.Message}", 4000);
+            await context.SaveChangesAsync(CancellationToken.None);
+        }
+        catch (Exception markEx)
+        {
+            _logger.LogError(markEx, "Failed to mark background job {JobId} as failed after a worker error.", jobId);
+        }
     }
 
     private static string? Truncate(string? value, int maxLength)

@@ -236,6 +236,54 @@ public sealed class BehavioralCoverageTests(LuminaPathWebApplicationFactory fact
     }
 
     [Fact]
+    public async Task QueuedBackgroundJobService_MarksJobFailed_WhenWorkerCannotStartIt()
+    {
+        var options = Test.Utilities.DbContext.TestDbContextOptions();
+        int jobId;
+        await using (var seed = new LuminaPathDbContext(options))
+        {
+            var job = new BackgroundJobRecord { JobType = "backup", DisplayName = "Broken job" };
+            seed.BackgroundJobs.Add(job);
+            await seed.SaveChangesAsync();
+            jobId = job.Id;
+        }
+
+        // Deliberately omit IBackgroundJobCancellationRegistry so ProcessAsync throws
+        // before claiming the job; the worker must surface that instead of leaving it Pending.
+        var services = new ServiceCollection();
+        services.AddSingleton<IDbContextFactory<LuminaPathDbContext>>(new TestDbContextFactory(options));
+        await using var provider = services.BuildServiceProvider();
+
+        using var worker = new QueuedBackgroundJobService(
+            new BackgroundJobQueue(),
+            provider.GetRequiredService<IServiceScopeFactory>(),
+            NullLogger<QueuedBackgroundJobService>.Instance);
+
+        await worker.StartAsync(CancellationToken.None);
+        try
+        {
+            var deadline = DateTime.UtcNow.AddSeconds(10);
+            BackgroundJobStatus status;
+            do
+            {
+                await Task.Delay(50);
+                await using var pollDb = new LuminaPathDbContext(options);
+                status = (await pollDb.BackgroundJobs.AsNoTracking().SingleAsync(job => job.Id == jobId)).Status;
+            }
+            while (status == BackgroundJobStatus.Pending && DateTime.UtcNow < deadline);
+
+            await using var assertDb = new LuminaPathDbContext(options);
+            var failed = await assertDb.BackgroundJobs.AsNoTracking().SingleAsync(job => job.Id == jobId);
+            Assert.Equal(BackgroundJobStatus.Failed, failed.Status);
+            Assert.StartsWith("Background worker could not start the job", failed.ErrorMessage);
+        }
+        finally
+        {
+            await worker.StopAsync(CancellationToken.None);
+        }
+    }
+
+    [Fact]
     public async Task FeatureControllers_DelegateCleanlyToServiceInterfaces()
     {
         var userManager = CreateMockUserManager();
