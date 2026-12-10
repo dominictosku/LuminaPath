@@ -164,24 +164,39 @@ export class FriendsPage implements OnInit, OnDestroy, AfterViewChecked {
   }
 
   async accept(friendship: Friendship): Promise<void> {
-    await firstValueFrom(this.friendsService.accept(friendship.id));
-    await this.refresh();
+    try {
+      this.errorMessage = '';
+      await firstValueFrom(this.friendsService.accept(friendship.id));
+      await this.refresh();
+    } catch {
+      this.errorMessage = 'Could not accept friend request.';
+    }
   }
 
   async decline(friendship: Friendship): Promise<void> {
-    await firstValueFrom(this.friendsService.decline(friendship.id));
-    await this.refresh();
+    try {
+      this.errorMessage = '';
+      await firstValueFrom(this.friendsService.decline(friendship.id));
+      await this.refresh();
+    } catch {
+      this.errorMessage = 'Could not decline friend request.';
+    }
   }
 
   async removeFriend(friendship: Friendship): Promise<void> {
-    await firstValueFrom(this.friendsService.remove(friendship.id));
-    if (this.activeChat?.id === friendship.id) {
-      this.closeChat();
+    try {
+      this.errorMessage = '';
+      await firstValueFrom(this.friendsService.remove(friendship.id));
+      if (this.activeChat?.id === friendship.id) {
+        this.closeChat();
+      }
+      if (this.activeProfileFriend?.id === friendship.id) {
+        this.closeProfile();
+      }
+      await this.refresh();
+    } catch {
+      this.errorMessage = 'Could not remove friend.';
     }
-    if (this.activeProfileFriend?.id === friendship.id) {
-      this.closeProfile();
-    }
-    await this.refresh();
   }
 
   async openProfile(friendship: Friendship): Promise<void> {

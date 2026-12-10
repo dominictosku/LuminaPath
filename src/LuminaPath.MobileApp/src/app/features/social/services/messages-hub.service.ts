@@ -1,4 +1,4 @@
-import { Injectable, OnDestroy, effect, inject, untracked } from '@angular/core';
+import { Injectable, OnDestroy, effect, inject, signal, untracked } from '@angular/core';
 import { HubConnection, HubConnectionBuilder, HubConnectionState, LogLevel } from '@microsoft/signalr';
 import { Observable, Subject } from 'rxjs';
 import { AuthService } from 'src/app/core/auth/services/auth.service';
@@ -12,15 +12,20 @@ export class MessagesHubService implements OnDestroy {
 
   private connection: HubConnection | null = null;
   private startPromise: Promise<void> | null = null;
+  private activeHubUrl: string | null = null;
   private wasAuthenticated = false;
 
+  private readonly connectionStateSignal = signal<HubConnectionState>(HubConnectionState.Disconnected);
   private readonly received$ = new Subject<DirectMessage>();
   private readonly sent$ = new Subject<DirectMessage>();
   private readonly read$ = new Subject<{ byUserId: string }>();
+  private readonly reconnected$ = new Subject<void>();
 
+  readonly connectionState = this.connectionStateSignal.asReadonly();
   readonly messageReceived: Observable<DirectMessage> = this.received$.asObservable();
   readonly messageSent: Observable<DirectMessage> = this.sent$.asObservable();
   readonly messagesRead: Observable<{ byUserId: string }> = this.read$.asObservable();
+  readonly reconnected: Observable<void> = this.reconnected$.asObservable();
 
   constructor() {
     if (this.auth) {
@@ -34,30 +39,88 @@ export class MessagesHubService implements OnDestroy {
         });
       });
     }
+
+    effect(() => {
+      const nextUrl = this.hubUrl();
+      untracked(() => {
+        if (this.connection && this.activeHubUrl && this.activeHubUrl !== nextUrl) {
+          void this.stop();
+        }
+      });
+    });
   }
 
   async ensureStarted(): Promise<void> {
-    if (this.connection && this.connection.state === HubConnectionState.Connected) {
+    const targetUrl = this.hubUrl();
+    if (
+      this.connection &&
+      this.activeHubUrl === targetUrl &&
+      this.connection.state === HubConnectionState.Connected
+    ) {
       return;
     }
     if (this.startPromise) {
       return this.startPromise;
     }
-    this.connection = new HubConnectionBuilder()
-      .withUrl(this.hubUrl(), { withCredentials: true })
-      .withAutomaticReconnect()
-      .configureLogging(LogLevel.Warning)
-      .build();
 
-    this.connection.on('MessageReceived', (message: DirectMessage) => this.received$.next(message));
-    this.connection.on('MessageSent', (message: DirectMessage) => this.sent$.next(message));
-    this.connection.on('MessagesRead', (payload: { byUserId: string }) => this.read$.next(payload));
+    if (this.connection) {
+      const stale = this.connection;
+      this.connection = null;
+      this.activeHubUrl = null;
+      await stale.stop().catch(() => undefined);
+    }
 
-    this.startPromise = this.connection.start().catch((error) => {
-      this.startPromise = null;
-      throw error;
+    const connection = this.createConnection(targetUrl);
+    this.connection = connection;
+    this.activeHubUrl = targetUrl;
+
+    connection.on('MessageReceived', (message: DirectMessage) => this.received$.next(message));
+    connection.on('MessageSent', (message: DirectMessage) => this.sent$.next(message));
+    connection.on('MessagesRead', (payload: { byUserId: string }) => this.read$.next(payload));
+
+    connection.onreconnecting(() => {
+      if (this.connection === connection) {
+        this.connectionStateSignal.set(HubConnectionState.Reconnecting);
+      }
     });
-    return this.startPromise;
+    connection.onreconnected(() => {
+      if (this.connection === connection) {
+        this.connectionStateSignal.set(HubConnectionState.Connected);
+        this.reconnected$.next();
+      }
+    });
+    connection.onclose(() => {
+      if (this.connection === connection) {
+        this.connection = null;
+        this.activeHubUrl = null;
+        this.connectionStateSignal.set(HubConnectionState.Disconnected);
+      }
+    });
+
+    this.connectionStateSignal.set(HubConnectionState.Connecting);
+    const pending = connection
+      .start()
+      .then(() => {
+        if (this.connection === connection) {
+          this.connectionStateSignal.set(HubConnectionState.Connected);
+        }
+      })
+      .catch((error) => {
+        if (this.connection === connection) {
+          this.connection = null;
+          this.activeHubUrl = null;
+          this.connectionStateSignal.set(HubConnectionState.Disconnected);
+        }
+        throw error;
+      })
+      .finally(() => {
+        if (this.startPromise === pending) {
+          this.startPromise = null;
+        }
+      });
+
+    this.startPromise = pending;
+    return pending;
   }
 
   async send(recipientId: string, content: string): Promise<DirectMessage | null> {
@@ -71,15 +134,27 @@ export class MessagesHubService implements OnDestroy {
   }
 
   async stop(): Promise<void> {
-    if (this.connection) {
-      await this.connection.stop();
-      this.connection = null;
-      this.startPromise = null;
+    const existing = this.connection;
+    this.connection = null;
+    this.activeHubUrl = null;
+    this.startPromise = null;
+    this.connectionStateSignal.set(HubConnectionState.Disconnected);
+
+    if (existing) {
+      await existing.stop().catch(() => undefined);
     }
   }
 
   ngOnDestroy(): void {
     void this.stop();
+  }
+
+  protected createConnection(url: string): HubConnection {
+    return new HubConnectionBuilder()
+      .withUrl(url, { withCredentials: true })
+      .withAutomaticReconnect()
+      .configureLogging(LogLevel.Warning)
+      .build();
   }
 
   private hubUrl(): string {

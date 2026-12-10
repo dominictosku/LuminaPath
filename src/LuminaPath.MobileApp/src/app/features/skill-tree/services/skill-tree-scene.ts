@@ -185,6 +185,19 @@ export class SkillTreeScene {
       this.canvas.removeEventListener('click', this.clickHandler);
     }
     this.listeners = { hover: [], click: [], whoosh: [], hoverSound: [] };
+    this.disposeSceneResources();
+    if (this.glowTexture) {
+      this.glowTexture.dispose();
+      this.glowTexture = null;
+    }
+    if (this.bloomPass) {
+      this.bloomPass.dispose?.();
+      this.bloomPass = null;
+    }
+    if (this.caPass) {
+      this.caPass.dispose?.();
+      this.caPass = null;
+    }
     if (this.composer) {
       this.composer.dispose?.();
       this.composer = null;
@@ -192,7 +205,46 @@ export class SkillTreeScene {
     if (this.renderer) {
       this.renderer.dispose?.();
     }
+    this.animations = [];
     this.constellations = [];
+    this.starField = null;
+    this.nebula = null;
+  }
+
+  private disposeSceneResources(): void {
+    if (!this.scene) {
+      return;
+    }
+
+    const disposedGeometries = new Set<BufferGeometry>();
+    const disposedMaterials = new Set<{ dispose: () => void }>();
+
+    this.scene.traverse((obj: Object3D) => {
+      const renderable = obj as Object3D & {
+        geometry?: BufferGeometry;
+        material?: ({ dispose: () => void; map?: { dispose?: () => void } } | { dispose: () => void; map?: { dispose?: () => void } }[]);
+      };
+
+      if (renderable.geometry && !disposedGeometries.has(renderable.geometry)) {
+        disposedGeometries.add(renderable.geometry);
+        renderable.geometry.dispose();
+      }
+
+      if (renderable.material) {
+        const materials = Array.isArray(renderable.material) ? renderable.material : [renderable.material];
+        for (const material of materials) {
+          if (material && !disposedMaterials.has(material)) {
+            disposedMaterials.add(material);
+            if (material.map && material.map !== this.glowTexture) {
+              material.map.dispose?.();
+            }
+            material.dispose();
+          }
+        }
+      }
+    });
+
+    this.scene.clear();
   }
 
   on<K extends keyof SceneListeners>(evt: K, fn: SceneListeners[K][number]): void {

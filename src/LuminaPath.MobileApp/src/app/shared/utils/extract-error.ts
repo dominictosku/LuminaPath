@@ -28,7 +28,23 @@ export function extractErrorMessage(error: unknown, fallback: string): string {
   if (payload && typeof payload === 'object' && 'errors' in payload) {
     const errors = (payload as { errors: Record<string, string[]> }).errors;
     const messages = Object.values(errors).flat();
-    return messages.length ? messages.join(' ') : fallback;
+    if (messages.length) {
+      return messages.join(' ');
+    }
+  }
+
+  if (payload && typeof payload === 'object' && 'detail' in payload) {
+    const detail = (payload as { detail: unknown }).detail;
+    if (typeof detail === 'string' && detail.trim()) {
+      return detail;
+    }
+  }
+
+  if (payload && typeof payload === 'object' && 'title' in payload) {
+    const title = (payload as { title: unknown }).title;
+    if (typeof title === 'string' && title.trim()) {
+      return title;
+    }
   }
 
   return fallback;

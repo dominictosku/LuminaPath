@@ -4,21 +4,12 @@ import { firstValueFrom } from 'rxjs';
 
 import { MyGameService } from 'src/app/features/my-games/services/my-game.service';
 import type { MyGame } from 'src/app/features/games/models/games.model';
-import type { SkillTreeBranch } from 'src/app/features/skill-tree/models/skill-tree.model';
-import {
-  parseNodeId,
-  questSkillsToBranches,
-  unlockedNodeIdsFor,
-} from 'src/app/features/skill-tree/util/skill-adapter';
 import { addDays, startOfDay, toISODate } from 'src/app/shared/utils/date-helpers';
 
 import {
   Quest,
   QuestBoardService,
   QuestBoardState,
-  QuestFolder,
-  QuestFolderCreate,
-  QuestFolderUpdate,
   QuestMutationResult,
   QuestSkill,
   QuestSubtask,
@@ -27,7 +18,6 @@ import { QuestBoardFeedbackService } from '../services/quest-board-feedback.serv
 import { QuestBoardPreferencesService } from '../services/quest-board-preferences.service';
 import { QuestViewMode } from '../components/quest-board-toolbar/quest-board-toolbar.component';
 import { QuestEditDraft } from '../components/quest-detail-sheet/quest-detail-sheet.component';
-import { SkillForm } from '../components/skill-modal/skill-modal.component';
 import { QuestQuickAddSubmit } from '../components/quest-quick-add/quest-quick-add.component';
 import { PageMode } from '../models/quest-board-view.model';
 import {
@@ -49,19 +39,15 @@ import {
   buildOptimisticQuest,
   buildOptimisticSubtask,
   buildQuestCreateInput,
-  buildQuestDropListIds,
   buildQuestEditDraft,
   buildQuestUpdateFromDraft,
-  collectKnownSectionsFromFolders,
   gameNameFor,
-  getSkillNodeState,
-  groupFoldersBySection,
   parseQuestTags,
   replaceQuest,
-  replaceSkill,
   skillNameFor,
-  QuestFolderGroup,
 } from './quest-board.store-helpers';
+import { withQuestBoardFolders } from './quest-board-folders.feature';
+import { withQuestBoardSkills } from './quest-board-skills.feature';
 
 /**
  * Single source of truth for the quest board: persisted board data (quests,
@@ -78,6 +64,8 @@ import {
 
 export const QuestBoardStore = signalStore(
   withState(initialState),
+  withQuestBoardSkills(),
+  withQuestBoardFolders(),
   withComputed((store) => ({
     stats: computed(() => buildQuestBoardStats(store.xp(), store.quests(), store.skills())),
     visibleQuests: computed(() =>
@@ -103,16 +91,6 @@ export const QuestBoardStore = signalStore(
       const id = store.expandedQuestId();
       return id === null ? null : store.quests().find((quest) => quest.id === id) ?? null;
     }),
-    unfiledQuestCount: computed(
-      () => store.quests().filter((quest) => (quest.folderId ?? null) === null).length,
-    ),
-    skillTreeBranches: computed<SkillTreeBranch[]>(() => questSkillsToBranches(store.skills())),
-    skillTreeUnlockedNodeIds: computed<string[]>(() => unlockedNodeIdsFor(store.skills())),
-    folderGroups: computed<QuestFolderGroup[]>(() => groupFoldersBySection(store.folders())),
-    knownSections: computed<string[]>(() => collectKnownSectionsFromFolders(store.folders())),
-  })),
-  withComputed((store) => ({
-    questDropListIds: computed<string[]>(() => buildQuestDropListIds(store.folders())),
   })),
   withMethods((store) => {
     const service = inject(QuestBoardService);
@@ -132,10 +110,6 @@ export const QuestBoardStore = signalStore(
 
     const replaceQuestInStore = (id: number, updated: Quest): void => {
       patchState(store, { quests: replaceQuest(store.quests(), id, updated) });
-    };
-
-    const replaceSkillInStore = (id: number, updated: QuestSkill): void => {
-      patchState(store, { skills: replaceSkill(store.skills(), id, updated) });
     };
 
     const savePrefs = (): void => {
@@ -173,26 +147,6 @@ export const QuestBoardStore = signalStore(
       });
       if (fresh.length) {
         feedback.showAchievementToast(fresh[fresh.length - 1]);
-      }
-    };
-
-    const persistSkills = async (): Promise<boolean> => {
-      try {
-        applyBoard(
-          await service.saveSkills({
-            xp: store.xp(),
-            currentStreakDays: store.currentStreakDays(),
-            longestStreakDays: store.longestStreakDays(),
-            lastCompletionDate: null,
-            quests: store.quests(),
-            skills: store.skills(),
-            achievements: store.achievements(),
-          }),
-        );
-        return true;
-      } catch {
-        feedback.showToast('Progress could not be saved');
-        return false;
       }
     };
 
@@ -290,20 +244,6 @@ export const QuestBoardStore = signalStore(
         patchState(store, { quests: [quest, ...store.quests()] });
         feedback.showToast('Could not delete quest');
       }
-    };
-
-    // ---- skills -----------------------------------------------------------
-
-    const unlockNode = async (skill: QuestSkill, nodeIndex: number): Promise<void> => {
-      if (skill.unlockedNodes.includes(nodeIndex)) return;
-      if (getSkillNodeState(skill, nodeIndex) === 'locked') {
-        feedback.showToast('Unlock the previous node first');
-        return;
-      }
-      replaceSkillInStore(skill.id, { ...skill, unlockedNodes: [...skill.unlockedNodes, nodeIndex], xp: skill.xp + 25 });
-      patchState(store, { xp: store.xp() + 25 });
-      feedback.showToast(`${skill.nodes[nodeIndex]} unlocked`);
-      await persistSkills();
     };
 
     return {
@@ -600,178 +540,6 @@ export const QuestBoardStore = signalStore(
         } catch {
           replaceQuestInStore(quest.id, quest);
           feedback.showToast('Could not delete subtask');
-        }
-      },
-
-      // ===== skills ========================================================
-      async trainSkill(skill: QuestSkill): Promise<void> {
-        replaceSkillInStore(skill.id, { ...skill, xp: skill.xp + 40 });
-        patchState(store, { xp: store.xp() + 15 });
-        feedback.showToast(`${skill.name} training complete`);
-        await persistSkills();
-      },
-      unlockNode({ skill, nodeIndex }: { skill: QuestSkill; nodeIndex: number }): Promise<void> {
-        return unlockNode(skill, nodeIndex);
-      },
-      async saveSkill(form: SkillForm, editingSkillId: number | null): Promise<void> {
-        const name = form.name.trim();
-        if (!name) return;
-
-        if (editingSkillId !== null) {
-          const skill = store.skills().find((item) => item.id === editingSkillId);
-          if (!skill) return;
-          replaceSkillInStore(editingSkillId, { ...skill, name, icon: form.icon, color: form.color });
-          feedback.showToast(`${name} updated`);
-          await persistSkills();
-          return;
-        }
-
-        patchState(store, {
-          skills: [
-            ...store.skills(),
-            { id: nextTemporaryId(), name, icon: form.icon, color: form.color, xp: 0, nodes: [], unlockedNodes: [] },
-          ],
-        });
-        feedback.showToast(`${name} added to your skill tree`);
-        await persistSkills();
-      },
-      async deleteSkill(skillId: number): Promise<void> {
-        const skill = store.skills().find((item) => item.id === skillId);
-        if (!skill) return;
-        const previousSkills = store.skills();
-        patchState(store, { skills: previousSkills.filter((item) => item.id !== skillId) });
-        feedback.showToast(`${skill.name} deleted`);
-        if (!(await persistSkills())) {
-          patchState(store, { skills: previousSkills });
-        }
-      },
-      async addNode(skillId: number, nodeName: string): Promise<void> {
-        const skill = store.skills().find((item) => item.id === skillId);
-        const name = nodeName.trim();
-        if (!skill || !name) return;
-        replaceSkillInStore(skillId, { ...skill, nodes: [...skill.nodes, name] });
-        feedback.showToast(`${name} added`);
-        await persistSkills();
-      },
-      startNodeQuest({ skill, node }: { skill: QuestSkill; node: string }): void {
-        patchState(store, {
-          mode: 'quests',
-          filter: 'today',
-          quickAddType: 'sub',
-          quickAddPriority: 'medium',
-          quickAddPreset: {
-            title: `Practice: ${node}`,
-            dueDate: toISODate(startOfDay(new Date())),
-            skillId: skill.id,
-            advancedOpen: true,
-          },
-        });
-        savePrefs();
-        feedback.showToast(`${skill.name} quest draft ready`);
-      },
-      async handleSkillTreeNodeUnlocked(event: { nodeId: string }): Promise<void> {
-        const parsed = parseNodeId(event.nodeId);
-        if (!parsed) return;
-        const skill = store.skills().find((item) => item.id === parsed.skillId);
-        if (!skill) return;
-        await unlockNode(skill, parsed.nodeIndex);
-      },
-
-      // ===== folders =======================================================
-      toggleFolderCollapsed(folderId: number): void {
-        const next = new Set(store.collapsedFolderIds());
-        if (next.has(folderId)) next.delete(folderId);
-        else next.add(folderId);
-        patchState(store, { collapsedFolderIds: next });
-      },
-      toggleUnfiledCollapsed(): void {
-        patchState(store, { unfiledCollapsed: !store.unfiledCollapsed() });
-      },
-      toggleFolderReorder(): void {
-        patchState(store, { folderReorderActive: !store.folderReorderActive() });
-      },
-      async createFolder(input: QuestFolderCreate): Promise<boolean> {
-        try {
-          const folder = await service.createFolder(input);
-          patchState(store, { folders: [...store.folders(), folder] });
-          return true;
-        } catch {
-          feedback.showToast('Could not create folder');
-          return false;
-        }
-      },
-      async updateFolder(id: number, patch: QuestFolderUpdate): Promise<boolean> {
-        try {
-          const updated = await service.updateFolder(id, patch);
-          patchState(store, {
-            folders: store.folders().map((f) => (f.id === id ? updated : f)),
-            quests: store
-              .quests()
-              .map((quest) =>
-                quest.folderId === id ? { ...quest, folderName: updated.name, folderEmoji: updated.emoji } : quest,
-              ),
-          });
-          return true;
-        } catch {
-          feedback.showToast('Could not save folder');
-          return false;
-        }
-      },
-      async deleteFolder(folder: QuestFolder): Promise<boolean> {
-        try {
-          await service.deleteFolder(folder.id);
-          patchState(store, {
-            folders: store.folders().filter((f) => f.id !== folder.id),
-            quests: store
-              .quests()
-              .map((quest) =>
-                quest.folderId === folder.id
-                  ? { ...quest, folderId: null, folderName: null, folderEmoji: null }
-                  : quest,
-              ),
-          });
-          return true;
-        } catch {
-          feedback.showToast('Could not delete folder');
-          return false;
-        }
-      },
-      async assignFolderToQuest(quest: Quest, folderId: number | null): Promise<void> {
-        const previousFolderId = quest.folderId ?? null;
-        if (previousFolderId === folderId) return;
-        const folder = folderId == null ? null : store.folders().find((f) => f.id === folderId) ?? null;
-        replaceQuestInStore(quest.id, {
-          ...quest,
-          folderId,
-          folderName: folder?.name ?? null,
-          folderEmoji: folder?.emoji ?? null,
-        });
-        try {
-          const mutation = await service.updateQuest(quest.id, {
-            folderId: folderId ?? undefined,
-            clearFolder: folderId == null,
-          });
-          replaceQuestInStore(quest.id, mutation.quest);
-          applyMutationMeta(mutation);
-        } catch {
-          replaceQuestInStore(quest.id, quest);
-          feedback.showToast('Could not move quest');
-        }
-      },
-      /** `from`/`to` index into the flat `folders` array (reorder mode). */
-      async reorderFolders(from: number, to: number): Promise<void> {
-        const folders = store.folders();
-        if (from === to || from < 0 || from >= folders.length) return;
-        const next = [...folders];
-        const [moved] = next.splice(from, 1);
-        next.splice(to, 0, moved);
-        const payload = next.map((folder, index) => ({ id: folder.id, sortOrder: index }));
-        patchState(store, { folders: next.map((folder, index) => ({ ...folder, sortOrder: index })) });
-        try {
-          await service.reorderFolders(payload);
-        } catch {
-          patchState(store, { folders });
-          feedback.showToast('Could not save folder order');
         }
       },
 

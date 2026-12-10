@@ -1,5 +1,6 @@
 
-import { Component, OnInit, effect, inject } from '@angular/core';
+import { Component, DestroyRef, OnInit, effect, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { MediaPosterComponent } from 'src/app/shared/components/media-poster/media-poster.component';
 import { MediaFilterTabsComponent } from 'src/app/shared/components/media-filter-tabs/media-filter-tabs.component';
@@ -53,6 +54,7 @@ const SEASONS = [
 })
 export class BrowsePage implements OnInit {
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly browseService = inject(BrowseService);
   private readonly mediaModeService = inject(MediaModeService);
   private readonly mediaLibrary = inject(MediaLibraryFacade);
@@ -198,10 +200,12 @@ export class BrowsePage implements OnInit {
     this.errorMessage = '';
     this.successMessage = '';
 
-  forkJoin({
+    forkJoin({
       games: this.browseService.getGameReleases(),
       animes: this.browseService.getAnimeReleases(),
-    }).subscribe({
+    })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
       next: ({ games, animes }) => {
         this.games = games ?? [];
         this.animes = animes ?? [];

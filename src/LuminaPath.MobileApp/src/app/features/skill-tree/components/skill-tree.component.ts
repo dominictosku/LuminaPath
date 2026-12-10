@@ -56,11 +56,13 @@ export class SkillTreeComponent implements AfterViewInit, OnChanges, OnDestroy {
       this.startScene();
     }
 
-    window.addEventListener('keydown', this.keyHandler);
-    const canvas = this.canvasRef.nativeElement;
-    canvas.addEventListener('mousedown', this.dragHandlerDown);
-    window.addEventListener('mousemove', this.dragHandlerMove);
-    window.addEventListener('mouseup', this.dragHandlerUp);
+    this.zone.runOutsideAngular(() => {
+      window.addEventListener('keydown', this.keyHandler);
+      const canvas = this.canvasRef.nativeElement;
+      canvas.addEventListener('mousedown', this.dragHandlerDown);
+      window.addEventListener('mousemove', this.dragHandlerMove);
+      window.addEventListener('mouseup', this.dragHandlerUp);
+    });
 
     this.loadingTimerId = window.setTimeout(() => {
       this.loadingTimerId = null;
