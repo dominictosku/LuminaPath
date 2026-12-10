@@ -48,6 +48,11 @@ namespace LuminaPath.Infrastructure
 
             try
             {
+                if (!context.Database.IsRelational())
+                {
+                    return;
+                }
+
                 context.Database.Migrate();
                 await context.SeedDatabase(
                     userManager,

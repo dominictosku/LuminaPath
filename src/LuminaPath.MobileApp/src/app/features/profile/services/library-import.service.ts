@@ -1,6 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
+import { ApiSchemas } from 'src/app/shared/api/api-schema.types';
 import { ApiEndpointService } from 'src/app/shared/services/api-endpoint.service';
 
 export interface SteamStatusResponse {
@@ -24,31 +25,15 @@ export interface SteamImportResponse {
   message?: string;
 }
 
-export interface PsnStatusResponse {
-  configured: boolean;
-  psnOnlineId: string | null;
-  psnAccountId: string | null;
-}
-
-export interface PsnProfileSyncResponse {
-  onlineId: string;
-  accountId: string;
-  trophyLevel: number;
-  platinum: number;
-  gold: number;
-  silver: number;
-  bronze: number;
-}
+export type PsnStatusResponse = ApiSchemas['PsnStatusResponse'];
+export type PsnProfileSyncResponse = ApiSchemas['PsnProfileSyncResponse'];
+export type PsnImportSummaryResponse = ApiSchemas['PsnImportSummaryResponse'];
 
 export interface GameImportPreviewResult {
   rows?: { name: string; action?: string }[];
   totalCount?: number;
   createCount?: number;
   updateCount?: number;
-}
-
-export interface PsnImportSummaryResponse {
-  importedCount: number;
 }
 
 export interface LibraryExcelSheetResult {

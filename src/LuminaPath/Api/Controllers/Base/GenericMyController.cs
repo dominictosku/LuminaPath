@@ -65,6 +65,9 @@ namespace LuminaPath.Api.Controllers.Base
         }
 
         [HttpPost]
+        [ProducesResponseType(StatusCodes.Status201Created)]
+        [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
         public virtual async Task<ActionResult> PostAsync(TEntityDto viewModel)
         {
             if (!ModelState.IsValid)
@@ -86,6 +89,10 @@ namespace LuminaPath.Api.Controllers.Base
         }
 
         [HttpPut("{id}")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
         public virtual async Task<IActionResult> PutAsync(int id, TEntityDto viewModel)
         {
             if (id != viewModel.Id)
@@ -107,6 +114,9 @@ namespace LuminaPath.Api.Controllers.Base
         }
 
         [HttpDelete("{id}")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
         public virtual async Task<IActionResult> DeleteAsync(int? id)
         {
             var user = CurrentLuminaUser;

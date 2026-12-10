@@ -34,7 +34,16 @@ public static class ApiServiceCollectionExtensions
                 options.MaximumReceiveMessageSize = 16 * 1024;
             });
         services.AddSingleton<IUserIdProvider, UserIdProvider>();
-        services.AddOpenApi();
+        services.AddOpenApi("v1", options =>
+        {
+            options.AddDocumentTransformer((document, _, _) =>
+            {
+                document.Info.Title = "LuminaPath API";
+                document.Info.Version = "v1";
+                document.Info.Description = "LuminaPath personal media library, quests, scheduling, and social API.";
+                return Task.CompletedTask;
+            });
+        });
         services.AddProblemDetails();
         services.AddExceptionHandler<ApiExceptionHandler>();
         services.AddValidatorsFromAssembly(Assembly.GetExecutingAssembly());
