@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace LuminaPath.Infrastructure.Services.ModelServices;
 
-public sealed class GlobalSearchService
+public sealed class GlobalSearchService : IGlobalSearchService
 {
     private readonly IDbContextFactory<LuminaPathDbContext> _dbContextFactory;
 

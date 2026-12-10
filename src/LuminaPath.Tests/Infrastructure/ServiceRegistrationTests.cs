@@ -1,3 +1,6 @@
+using LuminaPath.Api;
+using LuminaPath.Core.Interfaces;
+using LuminaPath.Core.Models;
 using LuminaPath.Infrastructure;
 using LuminaPath.Infrastructure.Services;
 using LuminaPath.Infrastructure.Services.Application;
@@ -6,6 +9,7 @@ using LuminaPath.Infrastructure.Services.AiChat;
 using LuminaPath.Infrastructure.Services.Auditing;
 using LuminaPath.Infrastructure.Services.Imports;
 using LuminaPath.Infrastructure.Services.ModelServices;
+using LuminaPath.Infrastructure.Services.ModelServices.Base;
 using LuminaPath.Core.Mapping;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.RateLimiting;
@@ -31,18 +35,32 @@ public class ServiceRegistrationTests
 
         services
             .AddInfrastructure(configuration)
-            .AddServer();
+            .AddServer(configuration);
 
         using var provider = services.BuildServiceProvider(validateScopes: true);
         using var scope = provider.CreateScope();
         var scopedServices = scope.ServiceProvider;
 
         Assert.NotNull(scopedServices.GetRequiredService<GameService>());
+        Assert.NotNull(scopedServices.GetRequiredService<IGenericModelService<Game>>());
         Assert.NotNull(scopedServices.GetRequiredService<MyGameService>());
+        Assert.NotNull(scopedServices.GetRequiredService<IGenericMyModelService<MyGame>>());
         Assert.NotNull(scopedServices.GetRequiredService<QuestService>());
+        Assert.NotNull(scopedServices.GetRequiredService<IQuestService>());
+        Assert.NotNull(scopedServices.GetRequiredService<IQuestFolderService>());
+        Assert.NotNull(scopedServices.GetRequiredService<IQuestSubtaskService>());
+        Assert.NotNull(scopedServices.GetRequiredService<IGamingSessionService>());
+        Assert.NotNull(scopedServices.GetRequiredService<IFriendsService>());
+        Assert.NotNull(scopedServices.GetRequiredService<IDirectMessageService>());
+        Assert.NotNull(scopedServices.GetRequiredService<IGlobalSearchService>());
+        Assert.NotNull(scopedServices.GetRequiredService<IUserDataExportService>());
+        Assert.NotNull(scopedServices.GetRequiredService<IStatisticsService>());
         Assert.NotNull(scopedServices.GetRequiredService<DocumentService>());
         Assert.NotNull(scopedServices.GetRequiredService<AuditLogService>());
         Assert.NotNull(scopedServices.GetRequiredService<ExcelService>());
+        Assert.NotNull(scopedServices.GetRequiredService<IExcelImportService>());
+        Assert.NotNull(scopedServices.GetRequiredService<IExcelExportService>());
+        Assert.NotNull(scopedServices.GetRequiredService<ISettingsStore>());
         Assert.NotNull(scopedServices.GetRequiredService<GameImportPipeline>());
         Assert.NotNull(scopedServices.GetRequiredService<BrowseLibraryService>());
         Assert.NotNull(scopedServices.GetRequiredService<LibraryIntegrityDiagnosticsService>());

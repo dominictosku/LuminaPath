@@ -10,7 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace LuminaPath.Infrastructure.Services.ModelServices
 {
-    public class FriendsService
+    public class FriendsService : IFriendsService
     {
         private readonly IDbContextFactory<LuminaPathDbContext> _dbContextFactory;
         private readonly TimeProvider _timeProvider;

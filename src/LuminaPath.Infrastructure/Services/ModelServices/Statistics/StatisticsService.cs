@@ -10,7 +10,7 @@ namespace LuminaPath.Infrastructure.Services.ModelServices.Statistics;
 /// the per-media services and so future "stat panel" endpoints have a clear
 /// home (cumulative playtime by year, achievement rate, etc.).
 /// </summary>
-public sealed class StatisticsService
+public sealed class StatisticsService : IStatisticsService
 {
     private readonly IDbContextFactory<LuminaPathDbContext> _dbContextFactory;
 

@@ -3,7 +3,7 @@ using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
-using LuminaPath.Infrastructure.Controllers;
+using LuminaPath.Api.Controllers;
 using LuminaPath.Infrastructure.Services.Storage;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authorization;

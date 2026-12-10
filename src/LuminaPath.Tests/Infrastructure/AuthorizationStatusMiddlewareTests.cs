@@ -1,5 +1,5 @@
 using System.Text.Json;
-using LuminaPath.Infrastructure.Middleware;
+using LuminaPath.Api.Middleware;
 using Microsoft.AspNetCore.Http;
 
 namespace LuminaPath.Tests.Infrastructure;

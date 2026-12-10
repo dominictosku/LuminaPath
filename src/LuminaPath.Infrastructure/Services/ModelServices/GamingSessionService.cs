@@ -7,7 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace LuminaPath.Infrastructure.Services.ModelServices
 {
-    public class GamingSessionService
+    public class GamingSessionService : IGamingSessionService
     {
         private readonly IDbContextFactory<LuminaPathDbContext> _dbContextFactory;
         private readonly TimeProvider _timeProvider;

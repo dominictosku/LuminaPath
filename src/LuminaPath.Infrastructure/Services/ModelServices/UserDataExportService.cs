@@ -9,7 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace LuminaPath.Infrastructure.Services.ModelServices;
 
-public sealed class UserDataExportService
+public sealed class UserDataExportService : IUserDataExportService
 {
     private const int CurrentSchemaVersion = 2;
 

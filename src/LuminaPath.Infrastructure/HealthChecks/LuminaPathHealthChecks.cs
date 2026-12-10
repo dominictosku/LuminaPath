@@ -105,7 +105,7 @@ internal sealed class StorageHealthCheck(
     }
 }
 
-internal static class HealthCheckResponseWriter
+public static class HealthCheckResponseWriter
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 

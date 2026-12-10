@@ -8,7 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace LuminaPath.Infrastructure.Services.ModelServices
 {
-    public partial class QuestService
+    public partial class QuestService : IQuestService, IQuestFolderService, IQuestSubtaskService
     {
         private readonly IDbContextFactory<LuminaPathDbContext> _dbContextFactory;
         private readonly TimeProvider _timeProvider;

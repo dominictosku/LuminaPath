@@ -2,7 +2,7 @@ using System.Net;
 using System.Text.Json;
 using LuminaPath.Core.Interfaces;
 using LuminaPath.Infrastructure;
-using LuminaPath.Infrastructure.Middleware;
+using LuminaPath.Api.Middleware;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;

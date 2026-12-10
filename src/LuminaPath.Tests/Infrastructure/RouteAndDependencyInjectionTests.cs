@@ -1,7 +1,9 @@
+using LuminaPath.Api;
+using LuminaPath.Api.RateLimiting;
 using LuminaPath;
 using LuminaPath.Core.Mapping;
 using LuminaPath.Infrastructure;
-using LuminaPath.Infrastructure.Controllers;
+using LuminaPath.Api.Controllers;
 using LuminaPath.Infrastructure.Identity;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -332,7 +334,7 @@ public class RouteAndDependencyInjectionTests
         builder.Services.AddScoped<IObjectMapper, ObjectMapper>();
         builder.Services
             .AddInfrastructure(builder.Configuration)
-            .AddServer();
+            .AddServer(builder.Configuration);
 
         var app = builder.Build();
         app.ConfigureServer();
@@ -352,7 +354,7 @@ public class RouteAndDependencyInjectionTests
         builder.Services.AddScoped<IObjectMapper, ObjectMapper>();
         builder.Services
             .AddInfrastructure(builder.Configuration)
-            .AddServer()
+            .AddServer(builder.Configuration)
             .AddBlazor(builder.Configuration);
 
         var app = builder.Build();
@@ -376,7 +378,7 @@ public class RouteAndDependencyInjectionTests
         services.AddScoped<IObjectMapper, ObjectMapper>();
         services
             .AddInfrastructure(configuration)
-            .AddServer();
+            .AddServer(configuration);
 
         return services;
     }

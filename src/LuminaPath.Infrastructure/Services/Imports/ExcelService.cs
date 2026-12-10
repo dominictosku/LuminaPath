@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace LuminaPath.Infrastructure.Services;
 
-public partial class ExcelService
+public partial class ExcelService : IExcelImportService, IExcelExportService
 {
     public const long MaxWorkbookBytes = 10 * 1024 * 1024;
     public const int MaxImportRows = 5_000;

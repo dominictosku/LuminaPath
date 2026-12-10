@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.DataProtection;
 using LuminaPath;
+using LuminaPath.Api;
 using LuminaPath.Infrastructure;
 using LuminaPath.Infrastructure.Services.Storage;
 using MudBlazor.Services;
@@ -25,7 +26,7 @@ try
     // Add services to the container.
     builder.Services
         .AddInfrastructure(builder.Configuration)
-        .AddServer()
+        .AddServer(builder.Configuration)
         .AddBlazor(builder.Configuration, builder.Environment.IsDevelopment());
 
     builder.Services.AddMudServices();
@@ -84,7 +85,7 @@ try
         };
     });
 
-    await app.ConfigureInfrastructure();
+    await app.ConfigureApiPipeline();
     app.ConfigureServer();
 
     app.UseBlazor();

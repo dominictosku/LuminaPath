@@ -4,7 +4,7 @@ namespace LuminaPath.Infrastructure.Configuration;
 
 /// <summary>
 /// Configures the response headers emitted by
-/// <see cref="Middleware.SecurityHeadersMiddleware"/>.
+/// Configures the HTTP security headers emitted by SecurityHeadersMiddleware.
 ///
 /// <para>
 /// The Content-Security-Policy is the only knob with real breakage

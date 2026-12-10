@@ -1,7 +1,7 @@
 using LuminaPath.Core.Dtos;
 using LuminaPath.Core.Interfaces;
 using LuminaPath.Infrastructure;
-using LuminaPath.Infrastructure.Controllers;
+using LuminaPath.Api.Controllers;
 using LuminaPath.Infrastructure.Services.Auditing;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;

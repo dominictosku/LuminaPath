@@ -1,3 +1,4 @@
+using LuminaPath.Core.Interfaces;
 using LuminaPath.Infrastructure.Services.Imports;
 using LuminaPath.Infrastructure.Services.Application;
 using LuminaPath.Infrastructure.Services.Application.BackgroundJobs;
@@ -18,7 +19,8 @@ internal static class ApplicationServiceCollectionExtensions
         services.AddApplicationFeatureServices(config);
         services.AddScoped<LibraryIntegrityDiagnosticsService>();
         services.AddBackgroundJobServices(config);
-        services.AddScoped<ApplicationSettingsService>();
+        services.AddScoped<ISettingsStore, SettingsStore>();
+        services.AddScoped(sp => new ApplicationSettingsService(sp.GetRequiredService<ISettingsStore>()));
         return services;
     }
 }

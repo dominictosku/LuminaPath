@@ -1,7 +1,7 @@
 using LuminaPath.Core.Dtos;
-using LuminaPath.Infrastructure.Controllers;
+using LuminaPath.Api.Controllers;
 using LuminaPath.Infrastructure.Services.AiChat;
-using LuminaPath.Infrastructure.Validators;
+using LuminaPath.Api.Validators;
 
 namespace LuminaPath.Tests.Infrastructure;
 

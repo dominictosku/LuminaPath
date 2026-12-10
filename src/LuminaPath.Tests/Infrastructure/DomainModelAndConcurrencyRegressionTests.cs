@@ -9,7 +9,7 @@ using LuminaPath.Core.Models;
 using LuminaPath.Core.Models.Base;
 using LuminaPath.Core.Models.ThirdParty;
 using LuminaPath.Infrastructure;
-using LuminaPath.Infrastructure.Controllers;
+using LuminaPath.Api.Controllers;
 using LuminaPath.Infrastructure.Identity;
 using LuminaPath.Infrastructure.Services.ModelServices;
 using Microsoft.AspNetCore.Http;

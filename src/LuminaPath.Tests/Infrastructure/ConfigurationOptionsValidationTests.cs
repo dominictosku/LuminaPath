@@ -3,7 +3,8 @@ using LuminaPath.Core.Interfaces;
 using LuminaPath.Infrastructure.Services.Application;
 using LuminaPath.Infrastructure;
 using LuminaPath.Infrastructure.Configuration;
-using LuminaPath.Infrastructure.Controllers;
+using LuminaPath.Api;
+using LuminaPath.Api.Controllers;
 using LuminaPath.Infrastructure.Identity;
 using LuminaPath.Infrastructure.Services.Storage;
 using Microsoft.AspNetCore.Cors.Infrastructure;
@@ -248,7 +249,7 @@ public class ConfigurationOptionsValidationTests
 
         var policy = provider.GetRequiredService<IOptions<CorsOptions>>()
             .Value
-            .GetPolicy(global::LuminaPath.Infrastructure.DependencyInjection.MyAllowSpecificOrigins);
+            .GetPolicy(ApiServiceCollectionExtensions.MyAllowSpecificOrigins);
 
         Assert.NotNull(policy);
         Assert.Empty(policy!.Origins);
@@ -266,7 +267,7 @@ public class ConfigurationOptionsValidationTests
 
         var policy = provider.GetRequiredService<IOptions<CorsOptions>>()
             .Value
-            .GetPolicy(global::LuminaPath.Infrastructure.DependencyInjection.MyAllowSpecificOrigins);
+            .GetPolicy(ApiServiceCollectionExtensions.MyAllowSpecificOrigins);
 
         Assert.NotNull(policy);
         Assert.Empty(policy!.Origins);
@@ -285,7 +286,7 @@ public class ConfigurationOptionsValidationTests
 
         var policy = provider.GetRequiredService<IOptions<CorsOptions>>()
             .Value
-            .GetPolicy(global::LuminaPath.Infrastructure.DependencyInjection.MyAllowSpecificOrigins);
+            .GetPolicy(ApiServiceCollectionExtensions.MyAllowSpecificOrigins);
 
         Assert.NotNull(policy);
         Assert.Equal(["http://localhost:4200"], policy!.Origins);
@@ -428,7 +429,7 @@ public class ConfigurationOptionsValidationTests
         services.AddScoped<IObjectMapper, ObjectMapper>();
         services
             .AddInfrastructure(configuration)
-            .AddServer();
+            .AddServer(configuration);
 
         return services.BuildServiceProvider(validateScopes: true);
     }

@@ -27,7 +27,7 @@ namespace LuminaPath.Infrastructure.Configuration;
 /// Operators can override the trust set explicitly through configuration.
 /// </para>
 /// </summary>
-internal static class ForwardedHeadersConfiguration
+public static class ForwardedHeadersConfiguration
 {
     private static readonly string[] DefaultTrustedNetworks =
     [

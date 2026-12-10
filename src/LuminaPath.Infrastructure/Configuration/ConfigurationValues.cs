@@ -2,7 +2,7 @@ using Microsoft.Extensions.Configuration;
 
 namespace LuminaPath.Infrastructure.Configuration;
 
-internal static class ConfigurationValues
+public static class ConfigurationValues
 {
     public static string? FirstNonEmpty(params string?[] values)
     {
