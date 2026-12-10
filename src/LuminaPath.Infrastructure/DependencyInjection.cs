@@ -2,6 +2,7 @@ using System.Reflection;
 using FluentValidation;
 using LuminaPath.Infrastructure.Configuration;
 using LuminaPath.Infrastructure.Controllers;
+using LuminaPath.Infrastructure.Diagnostics;
 using LuminaPath.Infrastructure.Hubs;
 using LuminaPath.Infrastructure.Identity;
 using LuminaPath.Infrastructure.Middleware;
@@ -30,12 +31,14 @@ namespace LuminaPath.Infrastructure
         public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration config)
         {
             services.AddHttpContextAccessor();
+            services.AddSingleton(TimeProvider.System);
             services.AddAuditingServices();
             services.AddPersistence(config);
             services.AddLuminaIdentity(config);
             services.AddApplicationServices(config);
             services.AddThirdPartyIntegrations(config);
             services.AddAiChatServices(config);
+            services.AddLuminaObservability(config);
             AddCache(services, config);
             AddCors(services, config);
             services.AddHostedService<DeploymentConfigurationWarningService>();
@@ -55,7 +58,8 @@ namespace LuminaPath.Infrastructure
             services.AddValidatorsFromAssembly(Assembly.GetExecutingAssembly());
             services.AddHealthChecks()
                 .AddCheck<HealthChecks.DatabaseHealthCheck>("database", tags: ["ready"])
-                .AddCheck<HealthChecks.DistributedCacheHealthCheck>("cache", tags: ["ready"]);
+                .AddCheck<HealthChecks.DistributedCacheHealthCheck>("cache", tags: ["ready"])
+                .AddCheck<HealthChecks.StorageHealthCheck>("storage", tags: ["ready"]);
             return services;
         }
 
@@ -116,17 +120,22 @@ namespace LuminaPath.Infrastructure
             services.AddOptions<RedisOptions>()
                 .Bind(config.GetSection(RedisOptions.SectionName))
                 .PostConfigure(options => RedisOptions.ApplyFallbacks(options, config))
-                .Validate(options => !string.IsNullOrWhiteSpace(options.ConnectionString), "Redis connection string is required.")
-                .Validate(options => !string.IsNullOrWhiteSpace(options.InstanceName), "Redis instance name is required.")
+                .Validate(options => !options.Enabled || !string.IsNullOrWhiteSpace(options.InstanceName), "Redis instance name is required when Redis is enabled.")
                 .ValidateOnStart();
 
             var redisOptions = RedisOptions.FromConfiguration(config);
-
-            services.AddStackExchangeRedisCache(options =>
+            if (redisOptions.Enabled)
             {
-                options.Configuration = redisOptions.ConnectionString;
-                options.InstanceName = redisOptions.InstanceName;
-            });
+                services.AddStackExchangeRedisCache(options =>
+                {
+                    options.Configuration = redisOptions.ConnectionString;
+                    options.InstanceName = redisOptions.InstanceName;
+                });
+            }
+            else
+            {
+                services.AddDistributedMemoryCache();
+            }
         }
 
         private static async Task ConfigureEnvironment(WebApplication app)

@@ -3,7 +3,9 @@ using System.Text.Json;
 using LuminaPath.Core.Models;
 using LuminaPath.Core.Models.Base;
 using LuminaPath.Core.Models.ThirdParty;
+using LuminaPath.Infrastructure.Helper;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace LuminaPath.Infrastructure.Services.ModelServices;
 
@@ -17,22 +19,28 @@ public sealed class UserDataExportService
     };
 
     private readonly IDbContextFactory<LuminaPathDbContext> _dbContextFactory;
-    private readonly Func<DateTime> _utcNow;
+    private readonly TimeProvider _timeProvider;
 
     public UserDataExportService(IDbContextFactory<LuminaPathDbContext> dbContextFactory)
-        : this(dbContextFactory, () => DateTime.UtcNow)
+        : this(dbContextFactory, TimeProvider.System)
     {
     }
 
-    public UserDataExportService(IDbContextFactory<LuminaPathDbContext> dbContextFactory, Func<DateTime> utcNow)
+    [ActivatorUtilitiesConstructor]
+    public UserDataExportService(IDbContextFactory<LuminaPathDbContext> dbContextFactory, TimeProvider timeProvider)
     {
         _dbContextFactory = dbContextFactory;
-        _utcNow = utcNow;
+        _timeProvider = timeProvider;
+    }
+
+    public UserDataExportService(IDbContextFactory<LuminaPathDbContext> dbContextFactory, Func<DateTime> utcNow)
+        : this(dbContextFactory, new DelegateTimeProvider(utcNow))
+    {
     }
 
     public async Task<UserDataExportFile> ExportAsync(string userId, CancellationToken cancellationToken = default)
     {
-        var generatedAt = _utcNow().ToUniversalTime();
+        var generatedAt = _timeProvider.GetUtcNow().UtcDateTime;
         await using var dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
 
         var user = await dbContext.Users

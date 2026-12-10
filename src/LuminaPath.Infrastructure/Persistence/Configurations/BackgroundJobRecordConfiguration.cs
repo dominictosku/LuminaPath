@@ -16,6 +16,9 @@ public class BackgroundJobRecordConfiguration : IEntityTypeConfiguration<Backgro
             .HasMaxLength(256)
             .IsRequired();
 
+        builder.Property(job => job.WorkerId)
+            .HasMaxLength(128);
+
         builder.Property(job => job.ResultMessage)
             .HasMaxLength(1024);
 
@@ -23,6 +26,7 @@ public class BackgroundJobRecordConfiguration : IEntityTypeConfiguration<Backgro
             .HasMaxLength(4000);
 
         builder.HasIndex(job => job.Status);
+        builder.HasIndex(job => new { job.Status, job.LeaseExpiresAt });
         builder.HasIndex(job => job.CreatedAt);
         builder.HasIndex(job => new { job.JobType, job.CreatedAt });
 

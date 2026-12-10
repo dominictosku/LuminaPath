@@ -1,6 +1,7 @@
 using LuminaPath.Core.Entities.Results;
 using LuminaPath.Core.Enums;
 using LuminaPath.Core.Models;
+using LuminaPath.Infrastructure.Helper;
 using LuminaPath.Infrastructure.Services.Auditing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -12,11 +13,13 @@ public sealed partial class BackgroundJobService
     private readonly IDbContextFactory<LuminaPathDbContext> _dbContextFactory;
     private readonly IBackgroundJobQueue _queue;
     private readonly IBackgroundJobCancellationRegistry _cancellationRegistry;
-    private readonly Func<DateTime> _now;
+    private readonly TimeProvider _timeProvider;
     private readonly AuditLogService? _auditLog;
 
+    private DateTime UtcNow => _timeProvider.GetUtcNow().UtcDateTime;
+
     public BackgroundJobService(IDbContextFactory<LuminaPathDbContext> dbContextFactory, IBackgroundJobQueue queue)
-        : this(dbContextFactory, queue, new BackgroundJobCancellationRegistry(), () => DateTime.UtcNow)
+        : this(dbContextFactory, queue, new BackgroundJobCancellationRegistry(), TimeProvider.System, null)
     {
     }
 
@@ -24,7 +27,7 @@ public sealed partial class BackgroundJobService
         IDbContextFactory<LuminaPathDbContext> dbContextFactory,
         IBackgroundJobQueue queue,
         IBackgroundJobCancellationRegistry cancellationRegistry)
-        : this(dbContextFactory, queue, cancellationRegistry, () => DateTime.UtcNow)
+        : this(dbContextFactory, queue, cancellationRegistry, TimeProvider.System, null)
     {
     }
 
@@ -33,39 +36,39 @@ public sealed partial class BackgroundJobService
         IDbContextFactory<LuminaPathDbContext> dbContextFactory,
         IBackgroundJobQueue queue,
         IBackgroundJobCancellationRegistry cancellationRegistry,
-        AuditLogService auditLog)
-        : this(dbContextFactory, queue, cancellationRegistry, () => DateTime.UtcNow, auditLog)
-    {
-    }
-
-    public BackgroundJobService(
-        IDbContextFactory<LuminaPathDbContext> dbContextFactory,
-        IBackgroundJobQueue queue,
-        IBackgroundJobCancellationRegistry cancellationRegistry,
-        Func<DateTime> now)
-        : this(dbContextFactory, queue, cancellationRegistry, now, null)
-    {
-    }
-
-    private BackgroundJobService(
-        IDbContextFactory<LuminaPathDbContext> dbContextFactory,
-        IBackgroundJobQueue queue,
-        IBackgroundJobCancellationRegistry cancellationRegistry,
-        Func<DateTime> now,
-        AuditLogService? auditLog)
+        TimeProvider timeProvider,
+        AuditLogService? auditLog = null)
     {
         _dbContextFactory = dbContextFactory;
         _queue = queue;
         _cancellationRegistry = cancellationRegistry;
-        _now = now;
+        _timeProvider = timeProvider;
         _auditLog = auditLog;
     }
 
     public BackgroundJobService(
         IDbContextFactory<LuminaPathDbContext> dbContextFactory,
         IBackgroundJobQueue queue,
+        IBackgroundJobCancellationRegistry cancellationRegistry,
+        AuditLogService auditLog)
+        : this(dbContextFactory, queue, cancellationRegistry, TimeProvider.System, auditLog)
+    {
+    }
+
+    public BackgroundJobService(
+        IDbContextFactory<LuminaPathDbContext> dbContextFactory,
+        IBackgroundJobQueue queue,
+        IBackgroundJobCancellationRegistry cancellationRegistry,
         Func<DateTime> now)
-        : this(dbContextFactory, queue, new BackgroundJobCancellationRegistry(), now)
+        : this(dbContextFactory, queue, cancellationRegistry, new DelegateTimeProvider(now), null)
+    {
+    }
+
+    public BackgroundJobService(
+        IDbContextFactory<LuminaPathDbContext> dbContextFactory,
+        IBackgroundJobQueue queue,
+        Func<DateTime> now)
+        : this(dbContextFactory, queue, new BackgroundJobCancellationRegistry(), new DelegateTimeProvider(now), null)
     {
     }
 
@@ -82,7 +85,7 @@ public sealed partial class BackgroundJobService
             DisplayName = displayName.Trim(),
             Payload = payload,
             Status = BackgroundJobStatus.Pending,
-            CreatedAt = _now()
+            CreatedAt = UtcNow
         };
 
         context.BackgroundJobs.Add(job);
@@ -147,7 +150,7 @@ public sealed partial class BackgroundJobService
 
     public async Task<int> CleanupHistoryAsync(int retentionDays, CancellationToken cancellationToken = default)
     {
-        var cutoff = _now().AddDays(-Math.Max(retentionDays, 1));
+        var cutoff = UtcNow.AddDays(-Math.Max(retentionDays, 1));
         await using var context = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
         var query = context.BackgroundJobs
             .Where(job => job.Status != BackgroundJobStatus.Pending
@@ -167,7 +170,7 @@ public sealed partial class BackgroundJobService
 
     public async Task<int> CountHistoryCleanupCandidatesAsync(int retentionDays, CancellationToken cancellationToken = default)
     {
-        var cutoff = _now().AddDays(-Math.Max(retentionDays, 1));
+        var cutoff = UtcNow.AddDays(-Math.Max(retentionDays, 1));
         await using var context = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
         return await context.BackgroundJobs
             .CountAsync(job => job.Status != BackgroundJobStatus.Pending
@@ -221,7 +224,7 @@ public sealed partial class BackgroundJobService
             DisplayName = existing.DisplayName,
             Payload = existing.Payload,
             Status = BackgroundJobStatus.Pending,
-            CreatedAt = _now(),
+            CreatedAt = UtcNow,
             ResultMessage = $"Retry of job #{existing.Id}"
         };
 
@@ -258,7 +261,7 @@ public sealed partial class BackgroundJobService
         if (job.Status == BackgroundJobStatus.Pending)
         {
             job.Status = BackgroundJobStatus.Canceled;
-            job.CompletedAt = _now();
+            job.CompletedAt = UtcNow;
             job.ErrorMessage = "Canceled by administrator.";
             await context.SaveChangesAsync(cancellationToken);
             await AuditJobAsync(AuditActions.BackgroundJobCanceled, AuditOutcomes.Success, job, cancellationToken: cancellationToken);

@@ -1,7 +1,9 @@
 using LuminaPath.Core.Dtos;
 using LuminaPath.Core.Entities.Results;
 using LuminaPath.Core.Models;
+using LuminaPath.Infrastructure.Helper;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace LuminaPath.Infrastructure.Services.ModelServices
 {
@@ -9,26 +11,35 @@ namespace LuminaPath.Infrastructure.Services.ModelServices
     {
         private readonly IDbContextFactory<LuminaPathDbContext> _dbContextFactory;
         private readonly FriendsService _friendsService;
-        private readonly Func<DateTime> _utcNow;
+        private readonly TimeProvider _timeProvider;
 
         public DirectMessageService(
             IDbContextFactory<LuminaPathDbContext> dbContextFactory,
             FriendsService friendsService)
-            : this(dbContextFactory, friendsService, () => DateTime.UtcNow)
+            : this(dbContextFactory, friendsService, TimeProvider.System)
         {
+        }
+
+        [ActivatorUtilitiesConstructor]
+        public DirectMessageService(
+            IDbContextFactory<LuminaPathDbContext> dbContextFactory,
+            FriendsService friendsService,
+            TimeProvider timeProvider)
+        {
+            _dbContextFactory = dbContextFactory;
+            _friendsService = friendsService;
+            _timeProvider = timeProvider;
         }
 
         public DirectMessageService(
             IDbContextFactory<LuminaPathDbContext> dbContextFactory,
             FriendsService friendsService,
             Func<DateTime> utcNow)
+            : this(dbContextFactory, friendsService, new DelegateTimeProvider(utcNow))
         {
-            _dbContextFactory = dbContextFactory;
-            _friendsService = friendsService;
-            _utcNow = utcNow;
         }
 
-        private DateTime UtcNow => _utcNow();
+        private DateTime UtcNow => _timeProvider.GetUtcNow().UtcDateTime;
 
         public async Task<Result<List<DirectMessageDto>, FailedResult>> GetConversationAsync(
             string userId,

@@ -1,6 +1,8 @@
 using LuminaPath.Core.Models.ThirdParty;
+using LuminaPath.Infrastructure.Helper;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace LuminaPath.Infrastructure.Services.ThirdParty.GoogleCalendar;
 
@@ -19,15 +21,34 @@ public sealed class GoogleCalendarConnectionService
     private readonly IGoogleOAuthClient _oauth;
     private readonly ICalendarTokenProtector _tokenProtector;
     private readonly ITimeLimitedDataProtector _stateProtector;
-    private readonly Func<DateTime> _utcNow;
+    private readonly TimeProvider _timeProvider;
+
+    private DateTime UtcNow => _timeProvider.GetUtcNow().UtcDateTime;
 
     public GoogleCalendarConnectionService(
         IDbContextFactory<LuminaPathDbContext> dbContextFactory,
         IGoogleOAuthClient oauth,
         ICalendarTokenProtector tokenProtector,
         IDataProtectionProvider dataProtectionProvider)
-        : this(dbContextFactory, oauth, tokenProtector, dataProtectionProvider, () => DateTime.UtcNow)
+        : this(dbContextFactory, oauth, tokenProtector, dataProtectionProvider, TimeProvider.System)
     {
+    }
+
+    [ActivatorUtilitiesConstructor]
+    public GoogleCalendarConnectionService(
+        IDbContextFactory<LuminaPathDbContext> dbContextFactory,
+        IGoogleOAuthClient oauth,
+        ICalendarTokenProtector tokenProtector,
+        IDataProtectionProvider dataProtectionProvider,
+        TimeProvider timeProvider)
+    {
+        _dbContextFactory = dbContextFactory;
+        _oauth = oauth;
+        _tokenProtector = tokenProtector;
+        _stateProtector = dataProtectionProvider
+            .CreateProtector("GoogleCalendar.OAuthState")
+            .ToTimeLimitedDataProtector();
+        _timeProvider = timeProvider;
     }
 
     public GoogleCalendarConnectionService(
@@ -36,14 +57,8 @@ public sealed class GoogleCalendarConnectionService
         ICalendarTokenProtector tokenProtector,
         IDataProtectionProvider dataProtectionProvider,
         Func<DateTime> utcNow)
+        : this(dbContextFactory, oauth, tokenProtector, dataProtectionProvider, new DelegateTimeProvider(utcNow))
     {
-        _dbContextFactory = dbContextFactory;
-        _oauth = oauth;
-        _tokenProtector = tokenProtector;
-        _stateProtector = dataProtectionProvider
-            .CreateProtector("GoogleCalendar.OAuthState")
-            .ToTimeLimitedDataProtector();
-        _utcNow = utcNow;
     }
 
     /// <summary>
@@ -94,7 +109,7 @@ public sealed class GoogleCalendarConnectionService
 
         link.EncryptedRefreshToken = _tokenProtector.Protect(token.RefreshToken!);
         link.AccountEmail = token.Email;
-        link.ConnectedAt = _utcNow();
+        link.ConnectedAt = UtcNow;
         await db.SaveChangesAsync(cancellationToken);
     }
 

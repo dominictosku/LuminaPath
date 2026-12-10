@@ -1,9 +1,11 @@
 using LuminaPath.Core.Enums;
 using LuminaPath.Core.Extensions;
 using LuminaPath.Core.Models;
+using LuminaPath.Infrastructure.Helper;
 using LuminaPath.Infrastructure.Identity;
 using LuminaPath.Infrastructure.Services;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace LuminaPath.Infrastructure.Services.ThirdParty;
@@ -15,7 +17,7 @@ public sealed partial class AchievementSyncService
     private readonly IPsnTrophyClient _psnTrophies;
     private readonly ApplicationSettingsService _settings;
     private readonly ILogger<AchievementSyncService> _logger;
-    private readonly Func<DateTime> _utcNow;
+    private readonly TimeProvider _timeProvider;
 
     public AchievementSyncService(
         IDbContextFactory<LuminaPathDbContext> dbContextFactory,
@@ -23,8 +25,25 @@ public sealed partial class AchievementSyncService
         IPsnTrophyClient psnTrophies,
         ApplicationSettingsService settings,
         ILogger<AchievementSyncService> logger)
-        : this(dbContextFactory, steamAchievements, psnTrophies, settings, logger, () => DateTime.UtcNow)
+        : this(dbContextFactory, steamAchievements, psnTrophies, settings, logger, TimeProvider.System)
     {
+    }
+
+    [ActivatorUtilitiesConstructor]
+    public AchievementSyncService(
+        IDbContextFactory<LuminaPathDbContext> dbContextFactory,
+        ISteamAchievementClient steamAchievements,
+        IPsnTrophyClient psnTrophies,
+        ApplicationSettingsService settings,
+        ILogger<AchievementSyncService> logger,
+        TimeProvider timeProvider)
+    {
+        _dbContextFactory = dbContextFactory;
+        _steamAchievements = steamAchievements;
+        _psnTrophies = psnTrophies;
+        _settings = settings;
+        _logger = logger;
+        _timeProvider = timeProvider;
     }
 
     public AchievementSyncService(
@@ -34,16 +53,11 @@ public sealed partial class AchievementSyncService
         ApplicationSettingsService settings,
         ILogger<AchievementSyncService> logger,
         Func<DateTime> utcNow)
+        : this(dbContextFactory, steamAchievements, psnTrophies, settings, logger, new DelegateTimeProvider(utcNow))
     {
-        _dbContextFactory = dbContextFactory;
-        _steamAchievements = steamAchievements;
-        _psnTrophies = psnTrophies;
-        _settings = settings;
-        _logger = logger;
-        _utcNow = utcNow;
     }
 
-    private DateTime UtcNow => _utcNow();
+    private DateTime UtcNow => _timeProvider.GetUtcNow().UtcDateTime;
 
     public async Task<AchievementSyncResult> SyncSteamAsync(LuminaUser user, CancellationToken cancellationToken = default)
     {

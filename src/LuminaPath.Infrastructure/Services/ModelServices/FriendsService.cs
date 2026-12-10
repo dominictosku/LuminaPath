@@ -3,28 +3,36 @@ using LuminaPath.Core.Enums;
 using LuminaPath.Core.Entities.Results;
 using LuminaPath.Core.Models;
 using LuminaPath.Core.Models.Base;
+using LuminaPath.Infrastructure.Helper;
 using LuminaPath.Infrastructure.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace LuminaPath.Infrastructure.Services.ModelServices
 {
     public class FriendsService
     {
         private readonly IDbContextFactory<LuminaPathDbContext> _dbContextFactory;
-        private readonly Func<DateTime> _utcNow;
+        private readonly TimeProvider _timeProvider;
 
         public FriendsService(IDbContextFactory<LuminaPathDbContext> dbContextFactory)
-            : this(dbContextFactory, () => DateTime.UtcNow)
+            : this(dbContextFactory, TimeProvider.System)
         {
+        }
+
+        [ActivatorUtilitiesConstructor]
+        public FriendsService(IDbContextFactory<LuminaPathDbContext> dbContextFactory, TimeProvider timeProvider)
+        {
+            _dbContextFactory = dbContextFactory;
+            _timeProvider = timeProvider;
         }
 
         public FriendsService(IDbContextFactory<LuminaPathDbContext> dbContextFactory, Func<DateTime> utcNow)
+            : this(dbContextFactory, new DelegateTimeProvider(utcNow))
         {
-            _dbContextFactory = dbContextFactory;
-            _utcNow = utcNow;
         }
 
-        private DateTime UtcNow => _utcNow();
+        private DateTime UtcNow => _timeProvider.GetUtcNow().UtcDateTime;
 
         public async Task<List<FriendshipDto>> GetForUserAsync(string userId)
         {

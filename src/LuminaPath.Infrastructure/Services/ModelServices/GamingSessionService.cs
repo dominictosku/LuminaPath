@@ -1,25 +1,34 @@
 using LuminaPath.Core.Dtos;
 using LuminaPath.Core.Entities.Results;
 using LuminaPath.Core.Models;
+using LuminaPath.Infrastructure.Helper;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace LuminaPath.Infrastructure.Services.ModelServices
 {
     public class GamingSessionService
     {
         private readonly IDbContextFactory<LuminaPathDbContext> _dbContextFactory;
-        private readonly Func<DateTime> _utcNow;
+        private readonly TimeProvider _timeProvider;
+
+        private DateTime UtcNow => _timeProvider.GetUtcNow().UtcDateTime;
 
         public GamingSessionService(IDbContextFactory<LuminaPathDbContext> dbContextFactory)
-            : this(dbContextFactory, () => DateTime.UtcNow)
+            : this(dbContextFactory, TimeProvider.System)
         {
         }
 
-        // Test-only seam for deterministic forecasts.
-        public GamingSessionService(IDbContextFactory<LuminaPathDbContext> dbContextFactory, Func<DateTime> utcNow)
+        [ActivatorUtilitiesConstructor]
+        public GamingSessionService(IDbContextFactory<LuminaPathDbContext> dbContextFactory, TimeProvider timeProvider)
         {
             _dbContextFactory = dbContextFactory;
-            _utcNow = utcNow;
+            _timeProvider = timeProvider;
+        }
+
+        public GamingSessionService(IDbContextFactory<LuminaPathDbContext> dbContextFactory, Func<DateTime> utcNow)
+            : this(dbContextFactory, new DelegateTimeProvider(utcNow))
+        {
         }
 
         public async Task<List<GamingSessionDto>> GetForUserAsync(
@@ -75,9 +84,9 @@ namespace LuminaPath.Infrastructure.Services.ModelServices
                 ScheduledAt = dto.ScheduledAt,
                 DurationMinutes = dto.DurationMinutes,
                 Completed = dto.Completed,
-                CompletedAt = dto.Completed ? dto.CompletedAt ?? _utcNow() : null,
+                CompletedAt = dto.Completed ? dto.CompletedAt ?? UtcNow : null,
                 Notes = string.IsNullOrWhiteSpace(dto.Notes) ? null : dto.Notes.Trim(),
-                CreatedAt = _utcNow()
+                CreatedAt = UtcNow
             };
 
             await dbContext.GamingSessions.AddAsync(session);
@@ -115,7 +124,7 @@ namespace LuminaPath.Infrastructure.Services.ModelServices
             if (dto.Completed && !session.Completed)
             {
                 session.Completed = true;
-                session.CompletedAt = dto.CompletedAt ?? _utcNow();
+                session.CompletedAt = dto.CompletedAt ?? UtcNow;
             }
             else if (!dto.Completed && session.Completed)
             {
@@ -162,7 +171,7 @@ namespace LuminaPath.Infrastructure.Services.ModelServices
                 return null;
             }
 
-            var now = _utcNow();
+            var now = UtcNow;
             var sessions = await dbContext.GamingSessions
                 .AsNoTracking()
                 .Where(session => session.LuminaUserId == userId

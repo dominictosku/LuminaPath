@@ -6,8 +6,9 @@ public sealed class RedisOptions
 {
     public const string SectionName = "Redis";
 
-    public string ConnectionString { get; set; } = "localhost:6379";
+    public string ConnectionString { get; set; } = string.Empty;
     public string InstanceName { get; set; } = "LuminaPath:";
+    public bool Enabled => !string.IsNullOrWhiteSpace(ConnectionString);
 
     internal static RedisOptions FromConfiguration(IConfiguration config)
     {
@@ -22,8 +23,7 @@ public sealed class RedisOptions
         options.ConnectionString = ConfigurationValues.FirstNonEmpty(
                 config[$"{SectionName}:ConnectionString"],
                 config.GetConnectionString("Redis"),
-                options.ConnectionString,
-                "localhost:6379")
+                options.ConnectionString)
             ?? string.Empty;
 
         options.InstanceName = ConfigurationValues.FirstNonEmpty(

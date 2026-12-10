@@ -1,9 +1,14 @@
 using System.Text.Json;
+using LuminaPath.Core.Interfaces;
+using LuminaPath.Infrastructure.Configuration;
+using LuminaPath.Infrastructure.Services.Storage;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 
 namespace LuminaPath.Infrastructure.HealthChecks;
 
@@ -28,22 +33,74 @@ internal sealed class DatabaseHealthCheck(IDbContextFactory<LuminaPathDbContext>
     }
 }
 
-internal sealed class DistributedCacheHealthCheck(IDistributedCache cache) : IHealthCheck
+internal sealed class DistributedCacheHealthCheck(
+    IDistributedCache cache,
+    IOptions<RedisOptions> redisOptions) : IHealthCheck
 {
     public async Task<HealthCheckResult> CheckHealthAsync(
         HealthCheckContext context,
         CancellationToken cancellationToken = default)
     {
+        if (!redisOptions.Value.Enabled)
+        {
+            return HealthCheckResult.Healthy("In-memory distributed cache active (Redis not configured).");
+        }
+
         try
         {
             using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             timeoutCts.CancelAfter(TimeSpan.FromSeconds(3));
             _ = await cache.GetAsync("luminapath:health:ping", timeoutCts.Token);
-            return HealthCheckResult.Healthy("Distributed cache responded.");
+            return HealthCheckResult.Healthy("Redis distributed cache responded.");
         }
         catch (Exception ex)
         {
-            return HealthCheckResult.Degraded("Distributed cache is unreachable.", ex);
+            return HealthCheckResult.Degraded("Redis distributed cache is unreachable.", ex);
+        }
+    }
+}
+
+internal sealed class StorageHealthCheck(
+    IStorageService storage,
+    IOptions<StorageOptions> storageOptions,
+    IHostEnvironment environment) : IHealthCheck
+{
+    public async Task<HealthCheckResult> CheckHealthAsync(
+        HealthCheckContext context,
+        CancellationToken cancellationToken = default)
+    {
+        var options = storageOptions.Value;
+        try
+        {
+            if (options.UsesFileSystem)
+            {
+                var fullPath = Path.GetFullPath(options.Path, environment.ContentRootPath);
+                Directory.CreateDirectory(fullPath);
+                return Directory.Exists(fullPath)
+                    ? HealthCheckResult.Healthy($"FileSystem storage directory is accessible ({options.Provider}).")
+                    : HealthCheckResult.Unhealthy($"FileSystem storage directory could not be verified ({fullPath}).");
+            }
+
+            using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeoutCts.CancelAfter(TimeSpan.FromSeconds(3));
+            var probeTask = storage.DownloadAsync("__luminapath_health_probe__");
+            var completed = await Task.WhenAny(probeTask, Task.Delay(Timeout.Infinite, timeoutCts.Token));
+            if (completed != probeTask)
+            {
+                return HealthCheckResult.Degraded($"Storage provider '{options.Provider}' probe timed out.");
+            }
+
+            var blob = await probeTask;
+            if (blob?.Content is not null)
+            {
+                await blob.Content.DisposeAsync();
+            }
+
+            return HealthCheckResult.Healthy($"Storage provider '{options.Provider}' responded.");
+        }
+        catch (Exception ex)
+        {
+            return HealthCheckResult.Degraded($"Storage provider '{options.Provider}' check failed.", ex);
         }
     }
 }

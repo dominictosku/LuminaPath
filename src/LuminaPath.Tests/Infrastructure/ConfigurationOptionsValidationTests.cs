@@ -356,7 +356,7 @@ public class ConfigurationOptionsValidationTests
     }
 
     [Theory]
-    [InlineData(false, null, null, "localhost:6379")]
+    [InlineData(false, null, null, "")]
     [InlineData(true, null, null, "localhost:6379")]
     [InlineData(false, "redis:6379", null, "redis:6379")]
     [InlineData(true, "redis:6379", null, "redis:6379")]
@@ -379,7 +379,21 @@ public class ConfigurationOptionsValidationTests
         var configuration = builder.AddInMemoryCollection(values).Build();
 
         await using var provider = BuildProviderFromConfiguration(configuration);
-        Assert.Equal(expected, provider.GetRequiredService<IOptions<RedisOptions>>().Value.ConnectionString);
+        var redisOptions = provider.GetRequiredService<IOptions<RedisOptions>>().Value;
+        Assert.Equal(expected, redisOptions.ConnectionString);
+        Assert.Equal(!string.IsNullOrWhiteSpace(expected), redisOptions.Enabled);
+    }
+
+    [Fact]
+    public async Task RedisConfiguration_FallsBackToInMemoryDistributedCache_WhenUnset()
+    {
+        var values = CreateValidConfiguration();
+        values.Remove("ConnectionStrings:Redis");
+        values.Remove("Redis:ConnectionString");
+
+        await using var provider = BuildProviderFromValues(values);
+        var cache = provider.GetRequiredService<Microsoft.Extensions.Caching.Distributed.IDistributedCache>();
+        Assert.IsType<Microsoft.Extensions.Caching.Distributed.MemoryDistributedCache>(cache);
     }
 
     private static ServiceProvider BuildProvider(Dictionary<string, string?>? overrides = null)

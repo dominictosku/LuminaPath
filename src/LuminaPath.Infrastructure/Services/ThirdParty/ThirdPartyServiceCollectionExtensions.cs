@@ -14,7 +14,8 @@ internal static class ThirdPartyServiceCollectionExtensions
             .Validate(PsnOptions.HasValidUrls, "PSN base URLs must be absolute HTTP or HTTPS URLs.")
             .Validate(PsnOptions.HasRequiredOAuthSettings, "PSN OAuth settings are incomplete.")
             .ValidateOnStart();
-        services.AddHttpClient<PSNService>(client => client.Timeout = TimeSpan.FromSeconds(20));
+        services.AddHttpClient<PSNService>(client => client.Timeout = TimeSpan.FromSeconds(20))
+            .AddStandardResilienceHandler();
         services.AddTransient<IPsnTrophyClient>(sp => sp.GetRequiredService<PSNService>());
 
         services.AddOptions<GameNewsOptions>()
@@ -22,7 +23,8 @@ internal static class ThirdPartyServiceCollectionExtensions
             .Validate(GameNewsOptions.HasValidRanges, "GameNews numeric options are outside the supported ranges.")
             .Validate(GameNewsOptions.HasValidGoogleNewsSettings, "GameNews Google News settings are incomplete or invalid.")
             .ValidateOnStart();
-        services.AddHttpClient<GameNewsService>(client => client.Timeout = TimeSpan.FromSeconds(15));
+        services.AddHttpClient<GameNewsService>(client => client.Timeout = TimeSpan.FromSeconds(15))
+            .AddStandardResilienceHandler();
 
         services.AddOptions<GameMetadataOptions>()
             .Bind(config.GetSection(GameMetadataOptions.SectionName))
@@ -36,8 +38,10 @@ internal static class ThirdPartyServiceCollectionExtensions
             .Validate(GameMetadataOptions.HasValidUrls, "GameMetadata URLs must be absolute HTTP or HTTPS URLs.")
             .Validate(GameMetadataOptions.HasCompleteOptionalCredentials, "GameMetadata IGDB credentials must include both client id and client secret when configured.")
             .ValidateOnStart();
-        services.AddHttpClient<IgdbMetadataProvider>(client => client.Timeout = TimeSpan.FromSeconds(15));
-        services.AddHttpClient<RawgMetadataProvider>(client => client.Timeout = TimeSpan.FromSeconds(15));
+        services.AddHttpClient<IgdbMetadataProvider>(client => client.Timeout = TimeSpan.FromSeconds(15))
+            .AddStandardResilienceHandler();
+        services.AddHttpClient<RawgMetadataProvider>(client => client.Timeout = TimeSpan.FromSeconds(15))
+            .AddStandardResilienceHandler();
         services.AddScoped<IGameMetadataProvider>(sp => sp.GetRequiredService<IgdbMetadataProvider>());
         services.AddScoped<IGameMetadataProvider>(sp => sp.GetRequiredService<RawgMetadataProvider>());
 
@@ -45,7 +49,8 @@ internal static class ThirdPartyServiceCollectionExtensions
             .Bind(config.GetSection(SteamOptions.SectionName))
             .Validate(SteamOptions.HasValidUrls, "Steam base URLs must be absolute HTTP or HTTPS URLs.")
             .ValidateOnStart();
-        services.AddHttpClient<SteamService>(client => client.Timeout = TimeSpan.FromSeconds(20));
+        services.AddHttpClient<SteamService>(client => client.Timeout = TimeSpan.FromSeconds(20))
+            .AddStandardResilienceHandler();
         services.AddScoped<ISteamAchievementClient>(sp => sp.GetRequiredService<SteamService>());
         services.AddScoped<AchievementSyncService>();
 
@@ -85,9 +90,11 @@ internal static class ThirdPartyServiceCollectionExtensions
         // Effective credentials = admin-saved ApplicationSettings over env/config.
         services.AddScoped<GoogleCalendarSettingsResolver>();
 
-        services.AddHttpClient<GoogleOAuthClient>(client => client.Timeout = TimeSpan.FromSeconds(15));
+        services.AddHttpClient<GoogleOAuthClient>(client => client.Timeout = TimeSpan.FromSeconds(15))
+            .AddStandardResilienceHandler();
         services.AddScoped<IGoogleOAuthClient>(sp => sp.GetRequiredService<GoogleOAuthClient>());
-        services.AddHttpClient<GoogleCalendarApiClient>(client => client.Timeout = TimeSpan.FromSeconds(20));
+        services.AddHttpClient<GoogleCalendarApiClient>(client => client.Timeout = TimeSpan.FromSeconds(20))
+            .AddStandardResilienceHandler();
         services.AddScoped<IGoogleCalendarApi>(sp => sp.GetRequiredService<GoogleCalendarApiClient>());
 
         services.AddScoped<GoogleCalendarConnectionService>();

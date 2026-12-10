@@ -2,27 +2,35 @@ using LuminaPath.Core.Dtos;
 using LuminaPath.Core.Entities.Results;
 using LuminaPath.Core.Enums;
 using LuminaPath.Core.Models;
+using LuminaPath.Infrastructure.Helper;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace LuminaPath.Infrastructure.Services.ModelServices
 {
     public partial class QuestService
     {
         private readonly IDbContextFactory<LuminaPathDbContext> _dbContextFactory;
-        private readonly Func<DateTime> _utcNow;
+        private readonly TimeProvider _timeProvider;
 
         public QuestService(IDbContextFactory<LuminaPathDbContext> dbContextFactory)
-            : this(dbContextFactory, () => DateTime.UtcNow)
+            : this(dbContextFactory, TimeProvider.System)
         {
+        }
+
+        [ActivatorUtilitiesConstructor]
+        public QuestService(IDbContextFactory<LuminaPathDbContext> dbContextFactory, TimeProvider timeProvider)
+        {
+            _dbContextFactory = dbContextFactory;
+            _timeProvider = timeProvider;
         }
 
         public QuestService(IDbContextFactory<LuminaPathDbContext> dbContextFactory, Func<DateTime> utcNow)
+            : this(dbContextFactory, new DelegateTimeProvider(utcNow))
         {
-            _dbContextFactory = dbContextFactory;
-            _utcNow = utcNow;
         }
 
-        private DateTime UtcNow => _utcNow();
+        private DateTime UtcNow => _timeProvider.GetUtcNow().UtcDateTime;
 
         public async Task<QuestBoardDto> GetBoardAsync(string userId)
         {

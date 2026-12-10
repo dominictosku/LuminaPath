@@ -1,5 +1,7 @@
 using LuminaPath.Core.Models.ThirdParty;
+using LuminaPath.Infrastructure.Helper;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace LuminaPath.Infrastructure.Services.ThirdParty.GoogleCalendar;
 
@@ -22,7 +24,9 @@ public sealed class GoogleCalendarSyncService
     private readonly IGoogleCalendarApi _calendar;
     private readonly ICalendarTokenProtector _protector;
     private readonly GoogleCalendarSettingsResolver _resolver;
-    private readonly Func<DateTime> _utcNow;
+    private readonly TimeProvider _timeProvider;
+
+    private DateTime UtcNow => _timeProvider.GetUtcNow().UtcDateTime;
 
     public GoogleCalendarSyncService(
         IDbContextFactory<LuminaPathDbContext> dbContextFactory,
@@ -30,8 +34,25 @@ public sealed class GoogleCalendarSyncService
         IGoogleCalendarApi calendar,
         ICalendarTokenProtector protector,
         GoogleCalendarSettingsResolver resolver)
-        : this(dbContextFactory, oauth, calendar, protector, resolver, () => DateTime.UtcNow)
+        : this(dbContextFactory, oauth, calendar, protector, resolver, TimeProvider.System)
     {
+    }
+
+    [ActivatorUtilitiesConstructor]
+    public GoogleCalendarSyncService(
+        IDbContextFactory<LuminaPathDbContext> dbContextFactory,
+        IGoogleOAuthClient oauth,
+        IGoogleCalendarApi calendar,
+        ICalendarTokenProtector protector,
+        GoogleCalendarSettingsResolver resolver,
+        TimeProvider timeProvider)
+    {
+        _dbContextFactory = dbContextFactory;
+        _oauth = oauth;
+        _calendar = calendar;
+        _protector = protector;
+        _resolver = resolver;
+        _timeProvider = timeProvider;
     }
 
     public GoogleCalendarSyncService(
@@ -41,13 +62,8 @@ public sealed class GoogleCalendarSyncService
         ICalendarTokenProtector protector,
         GoogleCalendarSettingsResolver resolver,
         Func<DateTime> utcNow)
+        : this(dbContextFactory, oauth, calendar, protector, resolver, new DelegateTimeProvider(utcNow))
     {
-        _dbContextFactory = dbContextFactory;
-        _oauth = oauth;
-        _calendar = calendar;
-        _protector = protector;
-        _resolver = resolver;
-        _utcNow = utcNow;
     }
 
     public async Task<CalendarSyncResult> SyncAsync(string userId, CancellationToken cancellationToken)
@@ -90,7 +106,7 @@ public sealed class GoogleCalendarSyncService
             await _calendar.DeleteEventAsync(token.AccessToken, calendarId, staleId, cancellationToken);
         }
 
-        link.LastSyncedAt = _utcNow();
+        link.LastSyncedAt = UtcNow;
         await db.SaveChangesAsync(cancellationToken);
 
         return new CalendarSyncResult(releases.Count, quests.Count, sessions.Count, stale.Count);
@@ -101,11 +117,11 @@ public sealed class GoogleCalendarSyncService
         string userId,
         CancellationToken cancellationToken)
     {
-        var today = DateOnly.FromDateTime(_utcNow().Date);
+        var today = DateOnly.FromDateTime(UtcNow.Date);
 
         var rows = await db.MyGames
             .AsNoTracking()
-            .Where(m => m.LuminaUserId == userId && m.Game!.ReleaseDate.HasValue && m.Game.ReleaseDate.Value >= _utcNow().Date)
+            .Where(m => m.LuminaUserId == userId && m.Game!.ReleaseDate.HasValue && m.Game.ReleaseDate.Value >= UtcNow.Date)
             .Select(m => new { m.Game!.Id, m.Game.Name, m.Game.ReleaseDate })
             .ToListAsync(cancellationToken);
 

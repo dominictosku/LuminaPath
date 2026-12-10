@@ -47,8 +47,10 @@ internal static class AiChatServiceCollectionExtensions
             }
         });
 
-        services.AddHttpClient<AnthropicClient>(client => client.Timeout = TimeSpan.FromSeconds(60));
-        services.AddHttpClient<OpenAiCompatibleProvider>(client => client.Timeout = TimeSpan.FromSeconds(60));
+        services.AddHttpClient<AnthropicClient>(client => client.Timeout = TimeSpan.FromSeconds(120))
+            .AddStandardResilienceHandler(ConfigureAiResilience);
+        services.AddHttpClient<OpenAiCompatibleProvider>(client => client.Timeout = TimeSpan.FromSeconds(120))
+            .AddStandardResilienceHandler(ConfigureAiResilience);
         services.AddScoped<AiChatRuntimeSettingsResolver>();
         services.AddScoped<IAiProvider, RuntimeAiProvider>();
 
@@ -65,5 +67,12 @@ internal static class AiChatServiceCollectionExtensions
         services.AddSingleton<ChatToolRegistry>();
         services.AddScoped<ChatService>();
         return services;
+    }
+
+    private static void ConfigureAiResilience(Microsoft.Extensions.Http.Resilience.HttpStandardResilienceOptions options)
+    {
+        options.AttemptTimeout.Timeout = TimeSpan.FromSeconds(60);
+        options.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(120);
+        options.CircuitBreaker.SamplingDuration = TimeSpan.FromSeconds(120);
     }
 }
