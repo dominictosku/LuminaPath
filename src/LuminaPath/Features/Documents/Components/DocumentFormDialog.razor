@@ -1,6 +1,7 @@
 @using LuminaPath.Core.Entities.Results
 @using LuminaPath.Core.Enums
 @using LuminaPath.Core.Models
+@using LuminaPath.Extensions
 @using LuminaPath.Infrastructure.Services.ModelServices
 @using Microsoft.AspNetCore.Components.Forms
 @using Microsoft.Extensions.Logging
@@ -135,9 +136,6 @@
     [EditorRequired]
     [Parameter]
     public MediaDocument Model { get; set; } = default!;
-
-    [Parameter]
-    public Action? Refresh { get; set; }
 
     [EditorRequired]
     [Parameter]

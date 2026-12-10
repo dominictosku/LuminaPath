@@ -12,6 +12,9 @@ namespace LuminaPath.Infrastructure.ModelConfiguration
                 .WithMany(series => series.MySeries)
                 .HasForeignKey(mySeries => mySeries.SeriesId)
                 .OnDelete(DeleteBehavior.Cascade);
+
+            builder.HasIndex(mySeries => new { mySeries.LuminaUserId, mySeries.SeriesId })
+                .IsUnique();
         }
     }
 }

@@ -142,6 +142,10 @@
 		{
 			backups = await DatabaseBackupService.GetBackupsAsync();
 		}
+		catch (Exception ex)
+		{
+			Snackbar.Add($"Failed to load database backups: {ex.Message}", Severity.Error);
+		}
 		finally
 		{
 			loading = false;
@@ -156,6 +160,10 @@
 			var job = await BackgroundJobService.EnqueueDatabaseBackupAsync();
 			Snackbar.Add($"Database backup job #{job.Id} is {job.Status.ToString().ToLowerInvariant()}", Severity.Success);
 			await LoadBackups();
+		}
+		catch (Exception ex)
+		{
+			Snackbar.Add($"Failed to start database backup: {ex.Message}", Severity.Error);
 		}
 		finally
 		{

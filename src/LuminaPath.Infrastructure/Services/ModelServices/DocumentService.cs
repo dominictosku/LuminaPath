@@ -6,7 +6,6 @@ using LuminaPath.Core.Models;
 using LuminaPath.Core.Models.Base;
 using LuminaPath.Infrastructure.Services.Auditing;
 using LuminaPath.Infrastructure.Services.ModelServices.Base;
-using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using System.Linq.Expressions;
@@ -19,7 +18,7 @@ namespace LuminaPath.Infrastructure.Services.ModelServices
         private readonly IStorageService _storage;
         private readonly ILogger<DocumentService> _logger;
         private readonly AuditLogService? _auditLog;
-        private const long MaxAllowedSize = 3145728;
+        public const long MaxAllowedUploadSizeBytes = 3145728;
 
         public DocumentService(
             IDbContextFactory<LuminaPathDbContext> dbContextFactory,
@@ -48,26 +47,6 @@ namespace LuminaPath.Infrastructure.Services.ModelServices
             IQueryable<MediaDocument> entities = context.MediaDocuments.AsNoTracking();
             entities = PrepareEntity(entities, filter, orderBy, includes);
             return await CreatePaginatedList(entities, paging);
-        }
-
-        public async Task<Result<MediaDocument, FailedResult>> CreateDocument(IBrowserFile file, IMedia<MediaDocument>? media = null)
-        {
-            var displayName = GetDisplayFileName(file.Name);
-            try
-            {
-                await using Stream fs = file.OpenReadStream(MaxAllowedSize);
-                return await UploadDocumentStreamAsync(fs, displayName, file.ContentType, media);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Could not upload file {FileName}", displayName);
-                await AuditDocumentFileUploadAsync(
-                    displayName,
-                    contentType: file.ContentType,
-                    outcome: AuditOutcomes.Failure,
-                    errorMessage: ex.Message);
-                return new FailedResult("Could not upload file");
-            }
         }
 
         public async Task<Result<MediaDocument, FailedResult>> CreateDocument(Stream stream, string fileName, string? contentType, IMedia<MediaDocument>? media = null)

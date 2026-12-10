@@ -1,3 +1,4 @@
+using System.Text.Json;
 using LuminaPath.Infrastructure.Middleware;
 using Microsoft.AspNetCore.Http;
 
@@ -38,7 +39,7 @@ public class AuthorizationStatusMiddlewareTests
     }
 
     [Fact]
-    public async Task InvokeAsync_KeepsApiUnauthorizedResponsesAsStatusCodeBodies()
+    public async Task InvokeAsync_KeepsApiUnauthorizedResponsesAsProblemDetails()
     {
         var middleware = new AuthorizationStatusMiddleware(context =>
         {
@@ -51,9 +52,32 @@ public class AuthorizationStatusMiddlewareTests
 
         Assert.Equal(StatusCodes.Status401Unauthorized, context.Response.StatusCode);
         Assert.False(context.Response.Headers.ContainsKey("Location"));
+        Assert.StartsWith("application/problem+json", context.Response.ContentType);
         context.Response.Body.Position = 0;
-        using var reader = new StreamReader(context.Response.Body);
-        Assert.Equal("Session expired, please login", await reader.ReadToEndAsync());
+        using var document = await JsonDocument.ParseAsync(context.Response.Body);
+        Assert.Equal(StatusCodes.Status401Unauthorized, document.RootElement.GetProperty("status").GetInt32());
+        Assert.Equal("Session expired, please login", document.RootElement.GetProperty("detail").GetString());
+    }
+
+    [Fact]
+    public async Task InvokeAsync_KeepsApiForbiddenResponsesAsProblemDetails()
+    {
+        var middleware = new AuthorizationStatusMiddleware(context =>
+        {
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            return Task.CompletedTask;
+        });
+        var context = CreateContext("GET", "/api/Games");
+
+        await middleware.InvokeAsync(context);
+
+        Assert.Equal(StatusCodes.Status403Forbidden, context.Response.StatusCode);
+        Assert.False(context.Response.Headers.ContainsKey("Location"));
+        Assert.StartsWith("application/problem+json", context.Response.ContentType);
+        context.Response.Body.Position = 0;
+        using var document = await JsonDocument.ParseAsync(context.Response.Body);
+        Assert.Equal(StatusCodes.Status403Forbidden, document.RootElement.GetProperty("status").GetInt32());
+        Assert.Equal("You do not have permission to access this resource.", document.RootElement.GetProperty("detail").GetString());
     }
 
     private static DefaultHttpContext CreateContext(string method, string path)

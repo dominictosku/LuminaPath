@@ -54,6 +54,7 @@
 				<div class="ai-provider-grid">
 					<MudTextField @bind-Value="anthropicApiKey"
 								  Label="API key"
+								  Placeholder="@(hasSavedAnthropicApiKey ? "Saved — leave blank to keep existing key" : "Enter Anthropic API key")"
 								  Variant="MudBlazor.Variant.Outlined"
 								  InputType="@anthropicApiKeyInputType"
 								  Adornment="Adornment.End"
@@ -84,6 +85,7 @@
 				<div class="ai-provider-grid">
 					<MudTextField @bind-Value="openAiApiKey"
 								  Label="API key"
+								  Placeholder="@(hasSavedOpenAiApiKey ? "Saved — leave blank to keep existing key" : "Enter API key")"
 								  Variant="MudBlazor.Variant.Outlined"
 								  InputType="@openAiApiKeyInputType"
 								  Adornment="Adornment.End"
@@ -182,11 +184,13 @@
 	private string provider = "anthropic";
 	private int maxToolIterations = 8;
 	private string anthropicApiKey = string.Empty;
+	private bool hasSavedAnthropicApiKey;
 	private string anthropicModel = string.Empty;
 	private int anthropicMaxTokens = 4096;
 	private string anthropicBaseUrl = string.Empty;
 	private string anthropicVersion = string.Empty;
 	private string openAiApiKey = string.Empty;
+	private bool hasSavedOpenAiApiKey;
 	private string openAiBaseUrl = string.Empty;
 	private string openAiModel = string.Empty;
 	private string openAiToolChoice = string.Empty;
@@ -209,23 +213,32 @@
 
 	private async Task Load()
 	{
-		RuntimeSettingsResolver.ClearCache();
-		var settings = await RuntimeSettingsResolver.GetAsync();
-		enabled = settings.Enabled;
-		enableMcpTools = settings.EnableMcpTools;
-		enableWriteTools = settings.EnableWriteTools;
-		provider = settings.Provider;
-		maxToolIterations = settings.MaxToolIterations;
-		anthropicApiKey = settings.Anthropic.ApiKey;
-		anthropicModel = settings.Anthropic.Model;
-		anthropicMaxTokens = settings.Anthropic.MaxTokens;
-		anthropicBaseUrl = settings.Anthropic.BaseUrl;
-		anthropicVersion = settings.Anthropic.AnthropicVersion;
-		openAiApiKey = settings.OpenAi.ApiKey;
-		openAiBaseUrl = settings.OpenAi.BaseUrl;
-		openAiModel = settings.OpenAi.Model;
-		openAiToolChoice = settings.OpenAi.ToolChoice;
-		openAiMaxTokens = settings.OpenAi.MaxTokens;
+		try
+		{
+			RuntimeSettingsResolver.ClearCache();
+			var settings = await RuntimeSettingsResolver.GetAsync();
+			enabled = settings.Enabled;
+			enableMcpTools = settings.EnableMcpTools;
+			enableWriteTools = settings.EnableWriteTools;
+			provider = settings.Provider;
+			maxToolIterations = settings.MaxToolIterations;
+			hasSavedAnthropicApiKey = !string.IsNullOrWhiteSpace(settings.Anthropic.ApiKey);
+			anthropicApiKey = string.Empty;
+			anthropicModel = settings.Anthropic.Model;
+			anthropicMaxTokens = settings.Anthropic.MaxTokens;
+			anthropicBaseUrl = settings.Anthropic.BaseUrl;
+			anthropicVersion = settings.Anthropic.AnthropicVersion;
+			hasSavedOpenAiApiKey = !string.IsNullOrWhiteSpace(settings.OpenAi.ApiKey);
+			openAiApiKey = string.Empty;
+			openAiBaseUrl = settings.OpenAi.BaseUrl;
+			openAiModel = settings.OpenAi.Model;
+			openAiToolChoice = settings.OpenAi.ToolChoice;
+			openAiMaxTokens = settings.OpenAi.MaxTokens;
+		}
+		catch (Exception ex)
+		{
+			Snackbar.Add($"Failed to load AI settings: {ex.Message}", Severity.Error);
+		}
 	}
 
 	private async Task Save()
@@ -233,8 +246,17 @@
 		saving = true;
 		try
 		{
-			await ApplicationSettingsService.SaveAiChatSettingsAsync(CreateStoredSettings());
+			var effective = await CreateEffectiveStoredSettingsAsync();
+			await ApplicationSettingsService.SaveAiChatSettingsAsync(effective);
+			hasSavedAnthropicApiKey = !string.IsNullOrWhiteSpace(effective.AnthropicApiKey);
+			hasSavedOpenAiApiKey = !string.IsNullOrWhiteSpace(effective.OpenAiApiKey);
+			anthropicApiKey = string.Empty;
+			openAiApiKey = string.Empty;
 			Snackbar.Add("Saved AI settings", Severity.Success);
+		}
+		catch (Exception ex)
+		{
+			Snackbar.Add($"Failed to save AI settings: {ex.Message}", Severity.Error);
 		}
 		finally
 		{
@@ -248,8 +270,13 @@
 		connectionResult = null;
 		try
 		{
-			connectionResult = await ConnectionTestService.TestAiAsync(CreateStoredSettings());
+			var effective = await CreateEffectiveStoredSettingsAsync();
+			connectionResult = await ConnectionTestService.TestAiAsync(effective);
 			Snackbar.Add(connectionResult.Message, connectionResult.Succeeded ? Severity.Success : Severity.Error);
+		}
+		catch (Exception ex)
+		{
+			Snackbar.Add($"Failed to test AI connection: {ex.Message}", Severity.Error);
 		}
 		finally
 		{
@@ -257,20 +284,38 @@
 		}
 	}
 
-	private AiChatStoredSettings CreateStoredSettings()
+	private async Task<AiChatStoredSettings> CreateEffectiveStoredSettingsAsync()
 	{
+		var effectiveAnthropicKey = anthropicApiKey;
+		var effectiveOpenAiKey = openAiApiKey;
+
+		if ((string.IsNullOrWhiteSpace(effectiveAnthropicKey) && hasSavedAnthropicApiKey)
+			|| (string.IsNullOrWhiteSpace(effectiveOpenAiKey) && hasSavedOpenAiApiKey))
+		{
+			var current = await RuntimeSettingsResolver.GetAsync();
+			if (string.IsNullOrWhiteSpace(effectiveAnthropicKey) && hasSavedAnthropicApiKey)
+			{
+				effectiveAnthropicKey = current.Anthropic.ApiKey;
+			}
+
+			if (string.IsNullOrWhiteSpace(effectiveOpenAiKey) && hasSavedOpenAiApiKey)
+			{
+				effectiveOpenAiKey = current.OpenAi.ApiKey;
+			}
+		}
+
 		return new AiChatStoredSettings(
 			enabled.ToString(),
 			provider,
 			Math.Clamp(maxToolIterations, 1, 32).ToString(),
 			enableMcpTools.ToString(),
 			enableWriteTools.ToString(),
-			anthropicApiKey,
+			effectiveAnthropicKey,
 			anthropicModel,
 			Math.Clamp(anthropicMaxTokens, 256, 200000).ToString(),
 			anthropicBaseUrl,
 			anthropicVersion,
-			openAiApiKey,
+			effectiveOpenAiKey,
 			openAiBaseUrl,
 			openAiModel,
 			openAiToolChoice,

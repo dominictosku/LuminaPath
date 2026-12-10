@@ -8,10 +8,9 @@
 @using Microsoft.AspNetCore.Identity
 @using System.Security.Claims
 @attribute [Authorize(Roles = "Administrator")]
-@inherits OwningComponentBase
+@inherits OwningComponentBase<LuminaUserService>
 @inject ISnackbar Snackbar
 @inject IDialogService DialogService
-@inject LuminaUserService UserService
 
 <PageTitle>Users</PageTitle>
 
@@ -218,6 +217,7 @@
 @code {
     [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
 
+    private LuminaUserService UserService => Service;
     private MudDataGrid<UserGridItemDto> _table = default!;
     private HashSet<UserGridItemDto> _selectedItems = [];
     private int _defaultPageSize = 15;

@@ -40,13 +40,22 @@ namespace LuminaPath.Infrastructure
             AddCors(services, config);
             services.AddHostedService<DeploymentConfigurationWarningService>();
             services.AddLuminaPathRateLimiting();
-            services.AddSignalR(options =>
-            {
-                options.MaximumReceiveMessageSize = 16 * 1024;
-            });
+            services.AddSignalR()
+                .AddHubOptions<Hubs.DirectMessageHub>(options =>
+                {
+                    // Cap direct-message hub frames at 16 KB without shrinking
+                    // Blazor Server's default 32 KB circuit message limit.
+                    options.MaximumReceiveMessageSize = 16 * 1024;
+                });
             services.AddSingleton<Microsoft.AspNetCore.SignalR.IUserIdProvider, UserIdProvider>();
             services.AddOpenApi();
+            services.AddProblemDetails();
+            services.AddExceptionHandler<ApiExceptionHandler>();
+            services.AddSingleton<LuminaPath.Core.Mapping.IObjectMapper, LuminaPath.Core.Mapping.ObjectMapper>();
             services.AddValidatorsFromAssembly(Assembly.GetExecutingAssembly());
+            services.AddHealthChecks()
+                .AddCheck<HealthChecks.DatabaseHealthCheck>("database", tags: ["ready"])
+                .AddCheck<HealthChecks.DistributedCacheHealthCheck>("cache", tags: ["ready"]);
             return services;
         }
 
@@ -124,6 +133,7 @@ namespace LuminaPath.Infrastructure
         {
             if (app.Environment.IsDevelopment())
             {
+                app.UseExceptionHandler(_ => { });
                 app.MapOpenApi();
                 app.UseSwaggerUI(options =>
                 {

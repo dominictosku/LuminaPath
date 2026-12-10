@@ -76,11 +76,12 @@ public sealed class LuminaUserManager : UserManager<LuminaUser>
             return;
         }
 
-        if (httpContext.User?.Identity?.IsAuthenticated == true)
+        if (httpContext.User?.IsInRole("Administrator") == true)
         {
-            // An authenticated caller (admin form, integration test that
-            // signed in first, etc.) is explicitly creating this user.
-            // Whatever they passed for IsActive stays.
+            // Only an authenticated administrator (e.g. Users admin page)
+            // may bypass the approval gate and create immediately active
+            // accounts. Regular signed-in users calling /api/register
+            // must still go through admin approval.
             return;
         }
 

@@ -92,7 +92,13 @@ namespace LuminaPath.Infrastructure.Controllers.Base
                 return ValidationProblem(modelState);
             }
 
-            return BadRequest(failure);
+            return failure.Kind switch
+            {
+                FailureKind.NotFound => NotFound(failure),
+                FailureKind.Conflict => Conflict(failure),
+                FailureKind.Forbidden => Forbid(),
+                _ => BadRequest(failure)
+            };
         }
     }
 }

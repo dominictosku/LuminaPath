@@ -1,8 +1,10 @@
 using System.Globalization;
 using System.Security.Claims;
+using System.Text.Json;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -10,6 +12,8 @@ namespace LuminaPath.Infrastructure.RateLimiting;
 
 internal static class RateLimitServiceCollectionExtensions
 {
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+
     public static IServiceCollection AddLuminaPathRateLimiting(this IServiceCollection services)
     {
         services.AddSingleton<UserActionRateLimiter>();
@@ -24,8 +28,16 @@ internal static class RateLimitServiceCollectionExtensions
                         Math.Ceiling(retryAfter.TotalSeconds).ToString(CultureInfo.InvariantCulture);
                 }
 
+                context.HttpContext.Response.ContentType = "application/problem+json; charset=utf-8";
+                var problem = new ProblemDetails
+                {
+                    Status = StatusCodes.Status429TooManyRequests,
+                    Title = "Too many requests.",
+                    Detail = "Too many requests. Please wait and try again.",
+                    Instance = context.HttpContext.Request.Path
+                };
                 await context.HttpContext.Response.WriteAsync(
-                    "Too many requests. Please wait and try again.",
+                    JsonSerializer.Serialize(problem, JsonOptions),
                     cancellationToken);
             };
 

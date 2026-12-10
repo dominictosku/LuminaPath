@@ -12,6 +12,9 @@ namespace LuminaPath.Infrastructure.ModelConfiguration
                 .WithMany(anime => anime.MyAnimes)
                 .HasForeignKey(myAnime => myAnime.AnimeId)
                 .OnDelete(DeleteBehavior.Cascade);
+
+            builder.HasIndex(myAnime => new { myAnime.LuminaUserId, myAnime.AnimeId })
+                .IsUnique();
         }
     }
 }

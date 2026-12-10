@@ -13,9 +13,22 @@ namespace LuminaPath.Features.Documents
             _documentService = documentService;
         }
 
-        public Task<PaginatedList<MediaDocument>> GetPage(int pageIndex, int count)
+        public Task<PaginatedList<MediaDocument>> GetPage(int pageIndex, int count, MediaFilter? filter = null)
         {
-            return _documentService.GetAllPaginated(new Paging(pageIndex, count));
+            var search = filter?.SearchString?.Trim();
+            if (string.IsNullOrWhiteSpace(search))
+            {
+                return _documentService.GetAllPaginated(new Paging(pageIndex, count));
+            }
+
+            var lowered = search.ToLowerInvariant();
+            return _documentService.GetAllPaginated(
+                new Paging(pageIndex, count),
+                document =>
+                    (document.Name != null && document.Name.ToLower().Contains(lowered))
+                    || (document.Description != null && document.Description.ToLower().Contains(lowered))
+                    || (document.ContentType != null && document.ContentType.ToLower().Contains(lowered))
+                    || (document.Path != null && document.Path.ToLower().Contains(lowered)));
         }
 
         public Task Delete(MediaDocument? document)

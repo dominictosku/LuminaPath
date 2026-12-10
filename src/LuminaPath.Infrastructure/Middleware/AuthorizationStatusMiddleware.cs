@@ -1,9 +1,13 @@
+using System.Text.Json;
+using LuminaPath.Infrastructure.Routing;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 
 namespace LuminaPath.Infrastructure.Middleware;
 
 public sealed class AuthorizationStatusMiddleware
 {
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private readonly RequestDelegate _next;
 
     public AuthorizationStatusMiddleware(RequestDelegate next)
@@ -24,7 +28,11 @@ public sealed class AuthorizationStatusMiddleware
         {
             if (ShouldReturnStatusBody(context.Request))
             {
-                await WriteTextResponseAsync(context, "Session expired, please login");
+                await WriteProblemResponseAsync(
+                    context,
+                    StatusCodes.Status401Unauthorized,
+                    "Unauthorized",
+                    "Session expired, please login");
                 return;
             }
 
@@ -36,7 +44,11 @@ public sealed class AuthorizationStatusMiddleware
         {
             if (ShouldReturnStatusBody(context.Request))
             {
-                await WriteTextResponseAsync(context, "You have not permission to access this");
+                await WriteProblemResponseAsync(
+                    context,
+                    StatusCodes.Status403Forbidden,
+                    "Forbidden",
+                    "You do not have permission to access this resource.");
                 return;
             }
 
@@ -46,17 +58,20 @@ public sealed class AuthorizationStatusMiddleware
 
     internal static bool ShouldReturnStatusBody(HttpRequest request)
     {
-        return request.Path.StartsWithSegments("/api")
-            || request.Path.StartsWithSegments("/hubs")
-            || request.Path.StartsWithSegments("/_blazor")
-            || request.Path.StartsWithSegments("/_framework")
-            || request.Path.StartsWithSegments("/_content");
+        return RequestPathClassifier.IsApiOrSystemPath(request.Path);
     }
 
-    private static Task WriteTextResponseAsync(HttpContext context, string message)
+    private static Task WriteProblemResponseAsync(HttpContext context, int statusCode, string title, string detail)
     {
-        context.Response.ContentType = "text/plain; charset=utf-8";
-        return context.Response.WriteAsync(message);
+        context.Response.ContentType = "application/problem+json; charset=utf-8";
+        var problem = new ProblemDetails
+        {
+            Status = statusCode,
+            Title = title,
+            Detail = detail,
+            Instance = context.Request.Path
+        };
+        return context.Response.WriteAsync(JsonSerializer.Serialize(problem, JsonOptions));
     }
 
     private static void RedirectToAccountPage(HttpContext context, string accountPath)

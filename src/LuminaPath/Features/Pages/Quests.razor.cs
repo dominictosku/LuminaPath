@@ -44,7 +44,7 @@ public partial class Quests : IDisposable
     private string _newSkillName = string.Empty;
     private string _newSkillIcon = Icons.Material.Filled.Code;
     private string _newSkillColor = "#1f6f50";
-    private string _newNodeName = string.Empty;
+    private readonly Dictionary<int, string> _newNodeNames = new();
     private int? _editingSkillId;
     private int _temporaryId = -1;
     private int? _celebratingQuestId;
@@ -454,9 +454,17 @@ public partial class Quests : IDisposable
         await Save($"{skill.Name} training complete");
     }
 
+    private string GetNewNodeName(int skillId) =>
+        _newNodeNames.TryGetValue(skillId, out var name) ? name : string.Empty;
+
+    private void SetNewNodeName(int skillId, string? value)
+    {
+        _newNodeNames[skillId] = value ?? string.Empty;
+    }
+
     private async Task AddNode(QuestSkillDto skill)
     {
-        var name = _newNodeName.Trim();
+        var name = GetNewNodeName(skill.Id).Trim();
         if (string.IsNullOrWhiteSpace(name))
         {
             return;
@@ -468,7 +476,7 @@ public partial class Quests : IDisposable
             Name = name,
             SortOrder = skill.Nodes.Count
         });
-        _newNodeName = string.Empty;
+        _newNodeNames[skill.Id] = string.Empty;
         await Save("Node added");
     }
 

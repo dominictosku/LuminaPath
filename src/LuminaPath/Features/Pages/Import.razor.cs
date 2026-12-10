@@ -21,6 +21,7 @@ public partial class Import
     AchievementSyncResult? steamAchievementSyncResult;
     AchievementSyncResult? psnAchievementSyncResult;
     GameImportPreviewResult? psnPreview;
+    Dictionary<string, GameImportPreviewItem> _psnPreviewByExternalId = new(StringComparer.OrdinalIgnoreCase);
     ExcelService.LibraryExcelImportResult? _excelResult;
     ExcelService.LibraryExcelPreviewResult? _excelPreview;
     byte[]? _excelImportBytes;
@@ -48,10 +49,7 @@ public partial class Import
         ? steamPreview.Profile.AvatarUrl!
         : model.SteamAvatarUrl;
     IEnumerable<SteamOwnedGame> SteamPreviewGames => steamPreview?.Games ?? Enumerable.Empty<SteamOwnedGame>();
-    Dictionary<string, GameImportPreviewItem> PsnPreviewByExternalId => psnPreview?.Rows
-        .Where(row => !string.IsNullOrWhiteSpace(row.ExternalId))
-        .GroupBy(row => row.ExternalId, StringComparer.OrdinalIgnoreCase)
-        .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase) ?? new();
+    Dictionary<string, GameImportPreviewItem> PsnPreviewByExternalId => _psnPreviewByExternalId;
     bool CanImportSteam => steamConfigured
         && !steamImporting
         && !steamPreviewing
@@ -142,6 +140,11 @@ public partial class Import
             var result = psnService.ConvertPSNTitles(gameData);
             games = result.AsQueryable();
             psnPreview = User is null ? null : await psnService.PreviewGames(User, result);
+            _psnPreviewByExternalId = psnPreview?.Rows
+                .Where(row => !string.IsNullOrWhiteSpace(row.ExternalId))
+                .GroupBy(row => row.ExternalId, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase)
+                ?? new(StringComparer.OrdinalIgnoreCase);
 
         }
         catch (Exception ex)
@@ -379,7 +382,7 @@ public partial class Import
             return;
         }
 
-        var fileStream = new MemoryStream(await excelService.ExportLibraryWorkbookAsync(User));
+        await using var fileStream = new MemoryStream(await excelService.ExportLibraryWorkbookAsync(User));
         using var streamRef = new DotNetStreamReference(stream: fileStream);
 
         await JS.InvokeVoidAsync("downloadFileFromStream", "LuminaLibrary.xlsx", streamRef);

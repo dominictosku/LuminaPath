@@ -305,6 +305,10 @@ namespace LuminaPath.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("Discriminator", "Name")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Media_Discriminator_Name");
+
                     b.ToTable("Media");
 
                     b.HasDiscriminator<string>("Discriminator").HasValue("Media");
@@ -628,7 +632,8 @@ namespace LuminaPath.Infrastructure.Migrations
 
                     b.HasIndex("AnimeId");
 
-                    b.HasIndex("LuminaUserId");
+                    b.HasIndex("LuminaUserId", "AnimeId")
+                        .IsUnique();
 
                     b.ToTable("MyAnimes");
                 });
@@ -673,7 +678,8 @@ namespace LuminaPath.Infrastructure.Migrations
 
                     b.HasIndex("GameId");
 
-                    b.HasIndex("LuminaUserId");
+                    b.HasIndex("LuminaUserId", "GameId")
+                        .IsUnique();
 
                     b.ToTable("MyGames");
                 });
@@ -716,9 +722,10 @@ namespace LuminaPath.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("LuminaUserId");
-
                     b.HasIndex("MovieId");
+
+                    b.HasIndex("LuminaUserId", "MovieId")
+                        .IsUnique();
 
                     b.ToTable("MyMovies");
                 });
@@ -764,9 +771,10 @@ namespace LuminaPath.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("LuminaUserId");
-
                     b.HasIndex("SeriesId");
+
+                    b.HasIndex("LuminaUserId", "SeriesId")
+                        .IsUnique();
 
                     b.ToTable("MySeries");
                 });
@@ -1555,9 +1563,6 @@ namespace LuminaPath.Infrastructure.Migrations
                     b.Property<int?>("ParentAnimeId")
                         .HasColumnType("integer");
 
-                    b.HasIndex("Name")
-                        .IsUnique();
-
                     b.HasIndex("ParentAnimeId");
 
                     b.HasDiscriminator().HasValue("Anime");
@@ -1576,9 +1581,6 @@ namespace LuminaPath.Infrastructure.Migrations
                     b.Property<int?>("Playtime")
                         .HasColumnType("integer");
 
-                    b.HasIndex("Name")
-                        .IsUnique();
-
                     b.HasIndex("ParentGameId");
 
                     b.HasDiscriminator().HasValue("Game");
@@ -1590,9 +1592,6 @@ namespace LuminaPath.Infrastructure.Migrations
 
                     b.Property<int?>("ExpectedWatchTimeMinutes")
                         .HasColumnType("integer");
-
-                    b.HasIndex("Name")
-                        .IsUnique();
 
                     b.HasDiscriminator().HasValue("Movie");
                 });
@@ -1609,9 +1608,6 @@ namespace LuminaPath.Infrastructure.Migrations
 
                     b.Property<int?>("ParentSeriesId")
                         .HasColumnType("integer");
-
-                    b.HasIndex("Name")
-                        .IsUnique();
 
                     b.HasIndex("ParentSeriesId");
 

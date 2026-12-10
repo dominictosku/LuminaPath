@@ -44,6 +44,10 @@ public static class ServerEndpointRouteBuilderExtensions
 
         app.MapGet("/health", () => Results.Ok(new { Status = "Healthy", Service = "LuminaPath" }))
             .AllowAnonymous();
+        app.MapHealthChecks("/health/live", HealthChecks.HealthCheckResponseWriter.CreateOptions(_ => false))
+            .AllowAnonymous();
+        app.MapHealthChecks("/health/ready", HealthChecks.HealthCheckResponseWriter.CreateOptions(check => check.Tags.Contains("ready")))
+            .AllowAnonymous();
     }
 
     private static async Task<IResult> GetUserRolesAsync(

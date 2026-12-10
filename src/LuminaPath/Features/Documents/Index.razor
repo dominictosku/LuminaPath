@@ -265,7 +265,7 @@
         {
             var result = await GetData(state.Page + 1);
 
-            return new GridData<MediaDocument> { TotalItems = result.Count(), Items = result };
+            return new GridData<MediaDocument> { TotalItems = result.TotalCount, Items = result };
         }
         catch (Exception ex)
         {
@@ -306,7 +306,7 @@
 
     private async Task<PaginatedList<MediaDocument>> GetData(int pageIndex)
     {
-        return await DocumentPageService.GetPage(pageIndex, 15);
+        return await DocumentPageService.GetPage(pageIndex, 15, _filter);
     }
 
     private async Task LoadCards()
@@ -314,7 +314,7 @@
         loading = true;
         try
         {
-            var result = await DocumentPageService.GetPage(1, 60);
+            var result = await DocumentPageService.GetPage(1, 60, _filter);
             cardDocuments = result.ToList();
         }
         catch (Exception ex)
@@ -439,7 +439,6 @@
         };
         var parameters = new DialogParameters<DocumentFormDialog>
         {
-            { x=>x.Refresh , new Action(async () => await ReloadData()) },
             { x=>x.Model, command },
             { x=>x.loading, loading },
             { x=>x.EventCallBack, Create }
@@ -458,7 +457,6 @@
         var command = CloneDocument(entity);
         var parameters = new DialogParameters<DocumentFormDialog>
         {
-            { x=>x.Refresh , new Action(async () => await ReloadData()) },
             { x=>x.Model, command },
             { x=>x.loading, loading },
             { x=>x.EventCallBack, Update }

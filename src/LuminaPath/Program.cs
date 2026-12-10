@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.DataProtection;
 using LuminaPath;
-using LuminaPath.Core.Mapping;
 using LuminaPath.Infrastructure;
 using LuminaPath.Infrastructure.Services.Storage;
 using MudBlazor.Services;
@@ -30,8 +29,6 @@ try
         .AddBlazor(builder.Configuration, builder.Environment.IsDevelopment());
 
     builder.Services.AddMudServices();
-
-    builder.Services.AddScoped<IObjectMapper, ObjectMapper>();
 
     builder.Services.AddDataProtection()
         .SetApplicationName("LuminaPath")
@@ -108,3 +105,5 @@ finally
 {
     Log.CloseAndFlush();
 }
+
+public partial class Program;

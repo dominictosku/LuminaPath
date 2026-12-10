@@ -32,6 +32,30 @@
     padding: 0.6rem 1.25rem;
 }
 
+#components-reconnect-modal .reconnect-show-text,
+#components-reconnect-modal .reconnect-failed-text,
+#components-reconnect-modal .reconnect-rejected-text {
+    display: none;
+}
+
+#components-reconnect-modal.components-reconnect-show .reconnect-show-text {
+    display: inline;
+}
+
+#components-reconnect-modal.components-reconnect-failed .reconnect-failed-text {
+    display: inline;
+}
+
+#components-reconnect-modal.components-reconnect-rejected .reconnect-rejected-text {
+    display: inline;
+}
+
+#components-reconnect-modal .reconnect-action {
+    color: #fff;
+    text-decoration: underline;
+    margin: 0 0.25rem;
+}
+
 #blazor-error-ui {
     background: #3a1818;
     color: #ffd6d6;

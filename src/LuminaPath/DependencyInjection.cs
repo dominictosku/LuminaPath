@@ -42,6 +42,7 @@ namespace LuminaPath
 
         public static void UseBlazor(this WebApplication app)
         {
+            app.MapStaticAssets();
             app.UseStaticFiles();
             app.UseAntiforgery();
             app.MapRazorComponents<App>()
@@ -72,11 +73,7 @@ namespace LuminaPath
 
         private static bool ShouldPreserveNotFoundStatus(PathString path)
         {
-            return path.StartsWithSegments("/api")
-                || path.StartsWithSegments("/hubs")
-                || path.StartsWithSegments("/_blazor")
-                || path.StartsWithSegments("/_framework")
-                || path.StartsWithSegments("/_content");
+            return LuminaPath.Infrastructure.Routing.RequestPathClassifier.IsApiOrSystemPath(path);
         }
     }
 }

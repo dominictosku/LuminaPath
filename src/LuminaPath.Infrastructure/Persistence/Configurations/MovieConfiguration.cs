@@ -8,7 +8,7 @@ namespace LuminaPath.Infrastructure.ModelConfiguration
     {
         public void Configure(EntityTypeBuilder<Movie> builder)
         {
-            builder.HasIndex(movie => movie.Name).IsUnique();
+            // Name uniqueness is scoped per discriminator in MediaConfiguration.
         }
     }
 }

@@ -122,10 +122,6 @@ internal static class IdentityServiceCollectionExtensions
 
     private static bool ShouldReturnStatusCode(HttpRequest request)
     {
-        return request.Path.StartsWithSegments("/api")
-            || request.Path.StartsWithSegments("/hubs")
-            || request.Path.StartsWithSegments("/_blazor")
-            || request.Path.StartsWithSegments("/_framework")
-            || request.Path.StartsWithSegments("/_content");
+        return Routing.RequestPathClassifier.IsApiOrSystemPath(request.Path);
     }
 }

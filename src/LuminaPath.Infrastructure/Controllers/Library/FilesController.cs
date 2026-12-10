@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using System.Security.Cryptography;
 using LuminaPath.Core.Interfaces;
 using LuminaPath.Infrastructure.Identity;
@@ -7,6 +8,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.EntityFrameworkCore;
 
 namespace LuminaPath.Infrastructure.Controllers
 {
@@ -25,11 +27,16 @@ namespace LuminaPath.Infrastructure.Controllers
 
         private readonly IStorageService Storage;
         private readonly AuditLogService? _auditLog;
+        private readonly IDbContextFactory<LuminaPathDbContext>? _dbContextFactory;
 
-        public FilesController(IStorageService azureStorage, AuditLogService? auditLog = null)
+        public FilesController(
+            IStorageService azureStorage,
+            AuditLogService? auditLog = null,
+            IDbContextFactory<LuminaPathDbContext>? dbContextFactory = null)
         {
             Storage = azureStorage;
             _auditLog = auditLog;
+            _dbContextFactory = dbContextFactory;
         }
 
         /// <summary>
@@ -145,6 +152,31 @@ namespace LuminaPath.Infrastructure.Controllers
             if (!FileUploadSecurity.IsValidStorageFileName(url))
             {
                 return BadRequest("Invalid file name.");
+            }
+
+            if (_dbContextFactory is not null)
+            {
+                await using var dbContext = await _dbContextFactory.CreateDbContextAsync();
+                var userDocumentOwnerId = await dbContext.UserDocuments
+                    .AsNoTracking()
+                    .Where(document => document.StorageName == url || (document.StorageName == null && document.Name == url))
+                    .Select(document => document.UserId)
+                    .FirstOrDefaultAsync();
+
+                if (!string.IsNullOrEmpty(userDocumentOwnerId))
+                {
+                    var callerUserId = User?.FindFirstValue(ClaimTypes.NameIdentifier);
+                    var isAdmin = User?.IsInRole("Administrator") == true;
+                    if (!isAdmin && !string.Equals(callerUserId, userDocumentOwnerId, StringComparison.Ordinal))
+                    {
+                        await AuditFileAsync(
+                            AuditActions.DocumentDownloaded,
+                            AuditOutcomes.Failure,
+                            url,
+                            errorMessage: "Access denied to private user document.");
+                        return Forbid();
+                    }
+                }
             }
 
             var eTag = $"\"{url}\"";

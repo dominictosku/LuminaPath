@@ -1,3 +1,4 @@
+using LuminaPath.Infrastructure.Routing;
 using Microsoft.AspNetCore.Http;
 
 namespace LuminaPath.Infrastructure.Middleware;
@@ -30,7 +31,7 @@ public sealed class ApiClientHeaderMiddleware
 
     internal static bool RequiresClientHeader(HttpRequest request)
     {
-        return IsApiPath(request.Path) && IsUnsafeMethod(request.Method);
+        return RequestPathClassifier.IsApiPath(request.Path) && IsUnsafeMethod(request.Method);
     }
 
     private static bool HasExpectedClientHeader(HttpRequest request)
@@ -44,12 +45,5 @@ public sealed class ApiClientHeaderMiddleware
         return !HttpMethods.IsGet(method)
             && !HttpMethods.IsHead(method)
             && !HttpMethods.IsOptions(method);
-    }
-
-    private static bool IsApiPath(PathString path)
-    {
-        var value = path.Value;
-        return string.Equals(value, "/api", StringComparison.OrdinalIgnoreCase)
-            || value?.StartsWith("/api/", StringComparison.OrdinalIgnoreCase) == true;
     }
 }

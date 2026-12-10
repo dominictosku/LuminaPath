@@ -12,6 +12,9 @@ namespace LuminaPath.Infrastructure.ModelConfiguration
                 .WithMany(movie => movie.MyMovies)
                 .HasForeignKey(myMovie => myMovie.MovieId)
                 .OnDelete(DeleteBehavior.Cascade);
+
+            builder.HasIndex(myMovie => new { myMovie.LuminaUserId, myMovie.MovieId })
+                .IsUnique();
         }
     }
 }

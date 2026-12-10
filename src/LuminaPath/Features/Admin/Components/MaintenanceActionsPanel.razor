@@ -446,13 +446,30 @@
 
 	private async Task LoadStatus()
 	{
-		lastMaintenanceCleanup = await BackgroundJobService.GetLastSuccessfulJobAsync(BackgroundJobTypes.MaintenanceCleanup);
-		lastOrphanedBlobCleanup = await BackgroundJobService.GetLastSuccessfulJobAsync(BackgroundJobTypes.OrphanedBlobCleanup);
-		lastDatabaseBackup = await BackgroundJobService.GetLastSuccessfulJobAsync(BackgroundJobTypes.DatabaseBackup);
-		lastGameMetadataRefresh = await BackgroundJobService.GetLastSuccessfulJobAsync(BackgroundJobTypes.MetadataRefreshGames);
-		lastAnimeMetadataRefresh = await BackgroundJobService.GetLastSuccessfulJobAsync(BackgroundJobTypes.MetadataRefreshAnimes);
-		lastMovieMetadataRefresh = await BackgroundJobService.GetLastSuccessfulJobAsync(BackgroundJobTypes.MetadataRefreshMovies);
-		lastSeriesMetadataRefresh = await BackgroundJobService.GetLastSuccessfulJobAsync(BackgroundJobTypes.MetadataRefreshSeries);
+		try
+		{
+			var maintenanceTask = BackgroundJobService.GetLastSuccessfulJobAsync(BackgroundJobTypes.MaintenanceCleanup);
+			var blobTask = BackgroundJobService.GetLastSuccessfulJobAsync(BackgroundJobTypes.OrphanedBlobCleanup);
+			var backupTask = BackgroundJobService.GetLastSuccessfulJobAsync(BackgroundJobTypes.DatabaseBackup);
+			var gamesTask = BackgroundJobService.GetLastSuccessfulJobAsync(BackgroundJobTypes.MetadataRefreshGames);
+			var animesTask = BackgroundJobService.GetLastSuccessfulJobAsync(BackgroundJobTypes.MetadataRefreshAnimes);
+			var moviesTask = BackgroundJobService.GetLastSuccessfulJobAsync(BackgroundJobTypes.MetadataRefreshMovies);
+			var seriesTask = BackgroundJobService.GetLastSuccessfulJobAsync(BackgroundJobTypes.MetadataRefreshSeries);
+
+			await Task.WhenAll(maintenanceTask, blobTask, backupTask, gamesTask, animesTask, moviesTask, seriesTask);
+
+			lastMaintenanceCleanup = await maintenanceTask;
+			lastOrphanedBlobCleanup = await blobTask;
+			lastDatabaseBackup = await backupTask;
+			lastGameMetadataRefresh = await gamesTask;
+			lastAnimeMetadataRefresh = await animesTask;
+			lastMovieMetadataRefresh = await moviesTask;
+			lastSeriesMetadataRefresh = await seriesTask;
+		}
+		catch (Exception ex)
+		{
+			Snackbar.Add($"Failed to load maintenance status: {ex.Message}", Severity.Error);
+		}
 	}
 
 	private async Task PreviewMaintenanceCleanup()
@@ -462,6 +479,10 @@
 		{
 			maintenancePreview = await MaintenanceService.PreviewCleanupAsync();
 			Snackbar.Add("Retention cleanup preview updated", Severity.Info);
+		}
+		catch (Exception ex)
+		{
+			Snackbar.Add($"Retention cleanup preview failed: {ex.Message}", Severity.Error);
 		}
 		finally
 		{
@@ -476,6 +497,10 @@
 		{
 			blobPreview = await OrphanedBlobCleanupService.PreviewAsync();
 			Snackbar.Add("Orphaned blob preview updated", Severity.Info);
+		}
+		catch (Exception ex)
+		{
+			Snackbar.Add($"Orphaned blob preview failed: {ex.Message}", Severity.Error);
 		}
 		finally
 		{
@@ -494,6 +519,10 @@
 				: $"Integrity diagnostics found {diagnostics.TotalIssues} issue(s)",
 				diagnostics.TotalIssues == 0 ? Severity.Success : Severity.Warning);
 		}
+		catch (Exception ex)
+		{
+			Snackbar.Add($"Integrity diagnostics failed: {ex.Message}", Severity.Error);
+		}
 		finally
 		{
 			runningDiagnostics = false;
@@ -508,6 +537,10 @@
 			var job = await BackgroundJobService.EnqueueMaintenanceCleanupAsync();
 			Snackbar.Add($"Queued maintenance cleanup job #{job.Id}", Severity.Success);
 			await LoadStatus();
+		}
+		catch (Exception ex)
+		{
+			Snackbar.Add($"Failed to queue maintenance cleanup: {ex.Message}", Severity.Error);
 		}
 		finally
 		{
@@ -524,6 +557,10 @@
 			Snackbar.Add($"Queued orphaned blob cleanup job #{job.Id}", Severity.Success);
 			await LoadStatus();
 		}
+		catch (Exception ex)
+		{
+			Snackbar.Add($"Failed to queue orphaned blob cleanup: {ex.Message}", Severity.Error);
+		}
 		finally
 		{
 			queueingOrphanedBlobCleanup = false;
@@ -538,6 +575,10 @@
 			var job = await BackgroundJobService.EnqueueMetadataRefreshAsync(mediaType);
 			Snackbar.Add($"Queued {mediaType} metadata refresh job #{job.Id}", Severity.Success);
 			await LoadStatus();
+		}
+		catch (Exception ex)
+		{
+			Snackbar.Add($"Failed to queue {mediaType} metadata refresh: {ex.Message}", Severity.Error);
 		}
 		finally
 		{

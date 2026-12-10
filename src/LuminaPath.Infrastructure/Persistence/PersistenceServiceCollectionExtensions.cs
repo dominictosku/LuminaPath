@@ -15,7 +15,7 @@ internal static class PersistenceServiceCollectionExtensions
 
         services.AddDbContextFactory<LuminaPathDbContext>((serviceProvider, options) =>
             options
-                .UseNpgsql(connectionString)
+                .UseNpgsql(connectionString, npgsqlOptions => npgsqlOptions.EnableRetryOnFailure())
                 .AddInterceptors(serviceProvider.GetRequiredService<AuditSaveChangesInterceptor>()));
 
         return services;

@@ -48,38 +48,60 @@
     <ErrorBoundary @ref="errorBoundary">
         <ChildContent>
             <main id="main">
-                <div id="components-reconnect-modal">
-                    <p class="alert alert-danger">
-                        Connection to the server lost
-                    </p>
-                </div>
                 @Body
             </main>
         </ChildContent>
         <ErrorContent Context="Exception">
             <main id="main">
-                @if (HostEnvironment.IsProduction())
-                {
-                    <p class="alert alert-danger">
-                        An error occurred.
-                    </p>
-                }
-                else
-                {
-                    <div class="alert alert-danger container">
-                        @Exception.Message
-                        @Exception.StackTrace
-                        @Exception.InnerException
+                <div class="alert alert-danger container" role="alert">
+                    @if (HostEnvironment.IsProduction())
+                    {
+                        <p class="mb-2">An unexpected error occurred while rendering this view.</p>
+                    }
+                    else
+                    {
+                        <p class="mb-2"><strong>@Exception.Message</strong></p>
+                        <pre class="mb-2" style="white-space: pre-wrap; font-size: 0.8rem;">@Exception.StackTrace</pre>
+                        @if (Exception.InnerException is not null)
+                        {
+                            <p class="mb-2">@Exception.InnerException.Message</p>
+                        }
+                    }
+                    <div class="d-flex gap-2">
+                        <button type="button" class="btn btn-sm btn-outline-light" @onclick="RecoverErrorBoundary">Try again</button>
+                        <button type="button" class="btn btn-sm btn-light" @onclick="ReloadPage">Reload page</button>
                     </div>
-                }
+                </div>
             </main>
         </ErrorContent>
     </ErrorBoundary>
+
+    <div id="components-reconnect-modal" role="status" aria-live="polite">
+        <div class="alert alert-danger">
+            <span class="reconnect-show-text">Connection to the server lost — attempting to reconnect…</span>
+            <span class="reconnect-failed-text">
+                Could not reconnect to the server.
+                <a href="javascript:window.Blazor.reconnect()" class="reconnect-action">Retry</a>
+                or
+                <a href="javascript:location.reload()" class="reconnect-action">Reload</a>
+            </span>
+            <span class="reconnect-rejected-text">
+                The session expired or was rejected by the server.
+                <a href="javascript:location.reload()" class="reconnect-action">Reload page</a>
+            </span>
+        </div>
+    </div>
 
     <footer>
         <span>Made for the worlds you love. · <a href="/legal/index.html">License &amp; source</a></span>
         <span>LUMINAPATH ✧</span>
     </footer>
+</div>
+
+<div id="blazor-error-ui" role="alert">
+    An unhandled error has occurred.
+    <a href="" class="reload">Reload</a>
+    <a class="dismiss" aria-label="Dismiss error">🗙</a>
 </div>
 
 <GlobalSearchDialog @bind-IsOpen="_searchOpen" UserId="@_userId" />
@@ -171,6 +193,8 @@
     private void OpenSearch() => _searchOpen = true;
     private void ToggleMobileNav() => _mobileNavOpen = !_mobileNavOpen;
     private void CloseMobileNav() => _mobileNavOpen = false;
+    private void RecoverErrorBoundary() => errorBoundary?.Recover();
+    private void ReloadPage() => NavigationManager.Refresh(forceReload: true);
 
     private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
     {

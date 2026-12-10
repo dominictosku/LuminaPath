@@ -624,7 +624,10 @@
                                     <span>Train (+40 XP)</span>
                                 </button>
                                 <div class="node-add-row">
-                                    <input placeholder="Add node..." @bind="_newNodeName" @bind:event="oninput" class="node-input-field" />
+                                    <input placeholder="Add node..."
+                                           value="@GetNewNodeName(skill.Id)"
+                                           @oninput="@(e => SetNewNodeName(skill.Id, e.Value?.ToString()))"
+                                           class="node-input-field" />
                                     <button type="button" class="node-add-btn" @onclick="@(() => AddNode(skill))">
                                         <MudIcon Icon="@Icons.Material.Filled.Add" Size="Size.Small" />
                                     </button>

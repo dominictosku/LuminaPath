@@ -216,6 +216,7 @@
 				<MudTextField @bind-Value="bearerToken"
 							  Label="PSN bearer token"
 							  Variant="MudBlazor.Variant.Outlined"
+							  Placeholder="@(_hasSavedBearerToken ? "Saved in encrypted storage — enter a new token to replace" : "Paste PSN bearer token")"
 							  InputType="@bearerInputType"
 							  Adornment="Adornment.End"
 							  AdornmentIcon="@BearerVisibilityIcon"
@@ -242,7 +243,7 @@
 							   Variant="MudBlazor.Variant.Outlined"
 							   Color="Color.Primary"
 							   StartIcon="@Icons.Material.Filled.Link"
-							   Disabled="@(testingPsnConnection || string.IsNullOrWhiteSpace(bearerToken))">
+							   Disabled="@(testingPsnConnection || (!_hasSavedBearerToken && string.IsNullOrWhiteSpace(bearerToken)))">
 						@(testingPsnConnection ? "Testing Connection" : "Test Connection")
 					</MudButton>
 				</div>
@@ -306,6 +307,7 @@
 @code {
 	private string npsso = string.Empty;
 	private string bearerToken = string.Empty;
+	private bool _hasSavedBearerToken;
 	private string result = string.Empty;
 	private string customNewsRssUrl = string.Empty;
 	private bool newsEnabled = true;
@@ -318,11 +320,11 @@
 	private IntegrationConnectionTestResult? psnConnectionResult;
 	private string _currentTheme = "default";
 
-	private string BearerStatus => string.IsNullOrWhiteSpace(bearerToken) ? "Missing" : "Saved";
+	private string BearerStatus => _hasSavedBearerToken || !string.IsNullOrWhiteSpace(bearerToken) ? "Saved" : "Missing";
 	private string NewsStatus => newsEnabled ? "Enabled" : "Off";
-	private string BearerHelperText => string.IsNullOrWhiteSpace(bearerToken)
-		? "No token is currently loaded from storage."
-		: "A token is loaded. Keep it private.";
+	private string BearerHelperText => _hasSavedBearerToken
+		? "A token is stored securely on the server. Enter a new token only if you want to replace it."
+		: "No token is currently saved in storage.";
 	private InputType npssoInputType => showNpsso ? InputType.Text : InputType.Password;
 	private InputType bearerInputType => showBearer ? InputType.Text : InputType.Password;
 	private string NpssoVisibilityIcon => showNpsso ? Icons.Material.Filled.VisibilityOff : Icons.Material.Filled.Visibility;
@@ -336,9 +338,18 @@
 			_currentTheme = cookie;
 		}
 
-		bearerToken = await applicationSettingsService.GetPsnBearerTokenAsync();
-		newsEnabled = await applicationSettingsService.GetNewsEnabledAsync();
-		customNewsRssUrl = await applicationSettingsService.GetNewsCustomRssUrlAsync();
+		try
+		{
+			var existingToken = await applicationSettingsService.GetPsnBearerTokenAsync();
+			_hasSavedBearerToken = !string.IsNullOrWhiteSpace(existingToken);
+			bearerToken = string.Empty;
+			newsEnabled = await applicationSettingsService.GetNewsEnabledAsync();
+			customNewsRssUrl = await applicationSettingsService.GetNewsCustomRssUrlAsync();
+		}
+		catch (Exception ex)
+		{
+			Snackbar.Add($"Failed to load settings: {ex.Message}", Severity.Error);
+		}
 	}
 
 	protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -383,8 +394,15 @@
 			return;
 		}
 
-		await Js.InvokeVoidAsync("navigator.clipboard.writeText", result);
-		Snackbar.Add("Copied token response", Severity.Info);
+		try
+		{
+			await Js.InvokeVoidAsync("navigator.clipboard.writeText", result);
+			Snackbar.Add("Copied token response", Severity.Info);
+		}
+		catch (Exception ex)
+		{
+			Snackbar.Add($"Could not copy to clipboard: {ex.Message}", Severity.Error);
+		}
 	}
 
 	async Task GetBearer()
@@ -395,8 +413,15 @@
 			return;
 		}
 
-		result = await psnService.GetAuthenticationToken(npsso);
-		Snackbar.Add("Generated PSN bearer response", Severity.Success);
+		try
+		{
+			result = await psnService.GetAuthenticationToken(npsso);
+			Snackbar.Add("Generated PSN bearer response", Severity.Success);
+		}
+		catch (Exception ex)
+		{
+			Snackbar.Add($"Failed to generate PSN token: {ex.Message}", Severity.Error);
+		}
 	}
 
 	async Task SaveBearer()
@@ -407,8 +432,17 @@
 			return;
 		}
 
-		await applicationSettingsService.SavePsnBearerTokenAsync(bearerToken);
-		Snackbar.Add("Saved bearer token", Severity.Success);
+		try
+		{
+			await applicationSettingsService.SavePsnBearerTokenAsync(bearerToken);
+			_hasSavedBearerToken = true;
+			bearerToken = string.Empty;
+			Snackbar.Add("Saved bearer token", Severity.Success);
+		}
+		catch (Exception ex)
+		{
+			Snackbar.Add($"Failed to save bearer token: {ex.Message}", Severity.Error);
+		}
 	}
 
 	void UseGeneratedToken()
@@ -429,8 +463,15 @@
 		psnConnectionResult = null;
 		try
 		{
-			psnConnectionResult = await ConnectionTestService.TestPsnAsync(bearerToken);
+			var effectiveToken = string.IsNullOrWhiteSpace(bearerToken)
+				? await applicationSettingsService.GetPsnBearerTokenAsync()
+				: bearerToken;
+			psnConnectionResult = await ConnectionTestService.TestPsnAsync(effectiveToken);
 			Snackbar.Add(psnConnectionResult.Message, psnConnectionResult.Succeeded ? Severity.Success : Severity.Error);
+		}
+		catch (Exception ex)
+		{
+			Snackbar.Add($"Failed to test PSN connection: {ex.Message}", Severity.Error);
 		}
 		finally
 		{
@@ -450,16 +491,30 @@
 
 	async Task SaveSystemSettings()
 	{
-		await applicationSettingsService.SaveNewsEnabledAsync(newsEnabled);
-		await applicationSettingsService.SaveNewsCustomRssUrlAsync(customNewsRssUrl);
-		Snackbar.Add("Saved system settings", Severity.Success);
+		try
+		{
+			await applicationSettingsService.SaveNewsEnabledAsync(newsEnabled);
+			await applicationSettingsService.SaveNewsCustomRssUrlAsync(customNewsRssUrl);
+			Snackbar.Add("Saved system settings", Severity.Success);
+		}
+		catch (Exception ex)
+		{
+			Snackbar.Add($"Failed to save system settings: {ex.Message}", Severity.Error);
+		}
 	}
 
 	async Task ClearCustomNewsRss()
 	{
-		customNewsRssUrl = string.Empty;
-		await applicationSettingsService.SaveNewsCustomRssUrlAsync(customNewsRssUrl);
-		Snackbar.Add("Cleared custom RSS URL", Severity.Info);
+		try
+		{
+			customNewsRssUrl = string.Empty;
+			await applicationSettingsService.SaveNewsCustomRssUrlAsync(customNewsRssUrl);
+			Snackbar.Add("Cleared custom RSS URL", Severity.Info);
+		}
+		catch (Exception ex)
+		{
+			Snackbar.Add($"Failed to clear RSS URL: {ex.Message}", Severity.Error);
+		}
 	}
 
 }
