@@ -1,0 +1,33 @@
+.import-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.import-tab {
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--collection-line, rgba(255, 255, 255, 0.14));
+  background: transparent;
+  color: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+
+  &--active {
+    background: var(--app-theme-accent-soft, rgba(96, 165, 250, 0.16));
+    border-color: var(--app-theme-accent-border, rgba(96, 165, 250, 0.45));
+  }
+}
+
+.import-panel {
+  display: grid;
+  gap: 12px;
+}
+
+.import-hint {
+  margin: 0;
+  opacity: 0.8;
+  font-size: 0.9rem;
+}

@@ -1,0 +1,158 @@
+<section class="settings-card import-card">
+  <header class="settings-card__header">
+    <ion-icon name="cloud-upload-outline"></ion-icon>
+    <div>
+      <h2>Import library</h2>
+      <p>Sync games from Steam or PlayStation Network, or import/export an Excel workbook.</p>
+    </div>
+  </header>
+
+  <div class="import-tabs" role="tablist" aria-label="Import sources">
+    <button
+      type="button"
+      role="tab"
+      [attr.aria-selected]="activeTab() === 'steam'"
+      [class.import-tab--active]="activeTab() === 'steam'"
+      class="import-tab"
+      (click)="setTab('steam')">
+      Steam
+    </button>
+    <button
+      type="button"
+      role="tab"
+      [attr.aria-selected]="activeTab() === 'excel'"
+      [class.import-tab--active]="activeTab() === 'excel'"
+      class="import-tab"
+      (click)="setTab('excel')">
+      Excel (.xlsx)
+    </button>
+    <button
+      type="button"
+      role="tab"
+      [attr.aria-selected]="activeTab() === 'psn'"
+      [class.import-tab--active]="activeTab() === 'psn'"
+      class="import-tab"
+      (click)="setTab('psn')">
+      PlayStation
+    </button>
+  </div>
+
+  @if (activeTab() === 'steam') {
+    <div class="import-panel">
+      @if (!steamConfigured()) {
+        <p class="import-hint">Steam Web API key is not configured on the server yet.</p>
+      } @else {
+        <label>
+          <span>Steam ID or vanity URL name</span>
+          <input
+            type="text"
+            name="steamIdentifier"
+            placeholder="76561198000000000 or your custom ID"
+            [ngModel]="steamIdentifier()"
+            (ngModelChange)="steamIdentifier.set($event)" />
+        </label>
+        <div class="settings-card__actions">
+          <ion-button
+            shape="round"
+            fill="outline"
+            [disabled]="busy() || !steamIdentifier().trim()"
+            (click)="previewSteam()">
+            Preview
+          </ion-button>
+          <ion-button
+            shape="round"
+            fill="solid"
+            [disabled]="busy() || !steamIdentifier().trim()"
+            (click)="importSteam()">
+            Import Steam library
+          </ion-button>
+        </div>
+      }
+    </div>
+  }
+
+  @if (activeTab() === 'excel') {
+    <div class="import-panel">
+      <label>
+        <span>Excel workbook (.xlsx)</span>
+        <input
+          type="file"
+          accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+          (change)="onExcelFileSelected($event)" />
+      </label>
+      <div class="settings-card__actions">
+        <ion-button
+          shape="round"
+          fill="outline"
+          [disabled]="busy() || !selectedExcelFile()"
+          (click)="previewExcel()">
+          Preview workbook
+        </ion-button>
+        <ion-button
+          shape="round"
+          fill="solid"
+          [disabled]="busy() || !selectedExcelFile()"
+          (click)="importExcel()">
+          Import workbook
+        </ion-button>
+        <ion-button
+          shape="round"
+          fill="clear"
+          [disabled]="busy()"
+          (click)="downloadExcelTemplate()">
+          Download .xlsx
+        </ion-button>
+      </div>
+    </div>
+  }
+
+  @if (activeTab() === 'psn') {
+    <div class="import-panel">
+      @if (!psnStatus().configured) {
+        <p class="import-hint">PlayStation Network token is not configured on the server yet.</p>
+      } @else {
+        <label>
+          <span>PSN Online ID</span>
+          <input
+            type="text"
+            name="psnOnlineId"
+            placeholder="Your PlayStation Online ID"
+            [ngModel]="psnOnlineId()"
+            (ngModelChange)="psnOnlineId.set($event)" />
+        </label>
+        <div class="settings-card__actions">
+          <ion-button
+            shape="round"
+            fill="outline"
+            [disabled]="busy() || !psnOnlineId().trim()"
+            (click)="syncPsnProfile()">
+            Link profile
+          </ion-button>
+          <ion-button
+            shape="round"
+            fill="outline"
+            [disabled]="busy() || !psnStatus().psnAccountId"
+            (click)="previewPsn()">
+            Preview titles
+          </ion-button>
+          <ion-button
+            shape="round"
+            fill="solid"
+            [disabled]="busy() || !psnStatus().psnAccountId"
+            (click)="importPsn()">
+            Import titles
+          </ion-button>
+        </div>
+      }
+    </div>
+  }
+
+  @if (message()) {
+    <p
+      class="settings-card__message"
+      [class.settings-card__message--error]="messageTone() === 'error'"
+      [class.settings-card__message--success]="messageTone() === 'success'">
+      {{ message() }}
+    </p>
+  }
+</section>

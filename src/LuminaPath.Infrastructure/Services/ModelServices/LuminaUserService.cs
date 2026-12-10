@@ -165,6 +165,11 @@ namespace LuminaPath.Infrastructure.Services.ModelServices
             {
                 user.LuminaUserInfo.PSNAccountId = model.PSNAccountId;
                 user.LuminaUserInfo.PSNOnlineId = model.PSNOnlineId;
+                user.LuminaUserInfo.PSNTrophyLevel = model.PSNTrophyLevel;
+                user.LuminaUserInfo.PSNPlatinum = model.PSNPlatinum;
+                user.LuminaUserInfo.PSNGold = model.PSNGold;
+                user.LuminaUserInfo.PSNSilver = model.PSNSilver;
+                user.LuminaUserInfo.PSNBronze = model.PSNBronze;
                 user.LuminaUserInfo.SteamId = model.SteamId;
                 user.LuminaUserInfo.SteamPersonaName = model.SteamPersonaName;
                 user.LuminaUserInfo.SteamProfileUrl = model.SteamProfileUrl;

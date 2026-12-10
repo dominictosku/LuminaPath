@@ -18,6 +18,7 @@ import { triggerDownload } from 'src/app/shared/utils/download-file';
 import { ProfileService } from '../services/profile.service';
 import { TwoFactorCardComponent } from '../components/two-factor-card/two-factor-card.component';
 import { GoogleCalendarCardComponent } from '../components/google-calendar-card/google-calendar-card.component';
+import { LibraryImportCardComponent } from '../components/library-import-card/library-import-card.component';
 
 type FormState = 'idle' | 'saving' | 'success' | 'error';
 
@@ -35,6 +36,7 @@ type FormState = 'idle' | 'saving' | 'success' | 'error';
     IonToggle,
     TwoFactorCardComponent,
     GoogleCalendarCardComponent,
+    LibraryImportCardComponent,
 ],
 })
 export class SettingsPage {
