@@ -1,9 +1,9 @@
 site_name: LuminaPath docs
 site_description: Architecture, decisions and runbooks for the LuminaPath self-hosted media tracker.
-site_url: https://dominictosku.github.io/LuminaPath/
-repo_url: https://github.com/dominictosku/LuminaPath
-repo_name: dominictosku/LuminaPath
-edit_uri: edit/main/docs/
+site_url: https://docs.luminakeep.com/luminapath/
+repo_url: https://gitea.luminakeep.com/Dominic/LuminaPath
+repo_name: Dominic/LuminaPath
+edit_uri: _edit/main/docs/
 
 docs_dir: docs
 
