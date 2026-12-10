@@ -40,7 +40,7 @@ describe('GoogleCalendarService', () => {
 
     const req = httpMock.expectOne(api.url('integrations/google/status'));
     expect(req.request.method).toBe('GET');
-    expect(req.request.withCredentials).toBeTrue();
+    expect(req.request.withCredentials).toBe(true);
 
     const payload: GoogleCalendarStatus = {
       configured: true,
@@ -58,7 +58,7 @@ describe('GoogleCalendarService', () => {
 
     const req = httpMock.expectOne(api.url('integrations/google/sync'));
     expect(req.request.method).toBe('POST');
-    expect(req.request.withCredentials).toBeTrue();
+    expect(req.request.withCredentials).toBe(true);
 
     const payload: GoogleCalendarSyncResult = {
       releaseEvents: 2,
@@ -76,7 +76,7 @@ describe('GoogleCalendarService', () => {
 
     const req = httpMock.expectOne(api.url('integrations/google'));
     expect(req.request.method).toBe('DELETE');
-    expect(req.request.withCredentials).toBeTrue();
+    expect(req.request.withCredentials).toBe(true);
     req.flush(null);
   });
 

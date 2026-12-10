@@ -1,4 +1,4 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
 import { AuthService } from 'src/app/core/auth/services/auth.service';
@@ -33,10 +33,22 @@ export class LibraryCatalogCreator {
   /** Only games / animes / series are creatable from this dialog. */
   private static readonly CREATABLE_KINDS: ReadonlySet<MediaMode> = new Set(['games', 'animes', 'series']);
 
-  isOpen = false;
-  isSaving = false;
-  errorMessage = '';
-  form: CreateMediaForm = emptyCreateForm();
+  private readonly isOpenSignal = signal(false);
+  private readonly isSavingSignal = signal(false);
+  private readonly errorMessageSignal = signal('');
+  private readonly formSignal = signal<CreateMediaForm>(emptyCreateForm());
+
+  get isOpen(): boolean { return this.isOpenSignal(); }
+  set isOpen(value: boolean) { this.isOpenSignal.set(value); }
+
+  get isSaving(): boolean { return this.isSavingSignal(); }
+  set isSaving(value: boolean) { this.isSavingSignal.set(value); }
+
+  get errorMessage(): string { return this.errorMessageSignal(); }
+  set errorMessage(value: string) { this.errorMessageSignal.set(value); }
+
+  get form(): CreateMediaForm { return this.formSignal(); }
+  set form(value: CreateMediaForm) { this.formSignal.set(value); }
 
   /** Visible only for admins in a creatable media mode. */
   get canCreate(): boolean {

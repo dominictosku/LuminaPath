@@ -1,4 +1,4 @@
-import { Component, OnInit, ViewEncapsulation, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, ViewEncapsulation, inject } from '@angular/core';
 import {
   IonContent,
   IonIcon,
@@ -73,6 +73,7 @@ const PSN_TROPHY_CACHE_KEY = 'statistic:psn-trophies';
   selector: 'app-statistic',
   templateUrl: './statistic.page.html',
   styleUrls: ['./statistic.page.scss'],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   // The statistic page ships a tightly themed visual system with selectors like
   // `.hero`, `.metric`, `.section-block`, `.legend`, `.stat-item`, etc. The 13
   // sub-components below use those class names, so loading the page SCSS
@@ -108,6 +109,7 @@ export class StatisticPage implements OnInit {
   private readonly seriesService = inject(SeriesService);
   private readonly statisticService = inject(StatisticService);
   private readonly cache = inject(RequestCache);
+  private readonly cdr = inject(ChangeDetectorRef);
 
   items: BacklogItem[] = [];
   releasePlanGames: Game[] = [];
@@ -169,12 +171,14 @@ export class StatisticPage implements OnInit {
       next: (totals) => {
         this.psnTrophyTotals = totals;
         this.cache.set(PSN_TROPHY_CACHE_KEY, totals);
+        this.cdr.markForCheck();
       },
       error: () => {
         // Leave whatever we had cached; if nothing was cached, the
         // panel just stays hidden. PSN sync may not be set up yet —
         // not an error worth surfacing on the page.
         if (!cached) this.psnTrophyTotals = null;
+        this.cdr.markForCheck();
       },
     });
   }
@@ -222,6 +226,7 @@ export class StatisticPage implements OnInit {
         this.buildStatistics();
         this.isLoading = false;
         this.completeRefresh(event);
+        this.cdr.markForCheck();
       },
       error: () => {
         // Keep the cached paint if we had one; only wipe on a true cold
@@ -236,6 +241,7 @@ export class StatisticPage implements OnInit {
         }
         this.isLoading = false;
         this.completeRefresh(event);
+        this.cdr.markForCheck();
       },
     });
   }

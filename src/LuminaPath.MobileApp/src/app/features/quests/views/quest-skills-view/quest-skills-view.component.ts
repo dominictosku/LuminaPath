@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 
 import { EmptyStateComponent } from 'src/app/shared/components/empty-state/empty-state.component';
 import { SkillTreeComponent } from 'src/app/features/skill-tree/components/skill-tree.component';
@@ -14,6 +14,7 @@ import { SkillForm, SkillModalComponent } from '../../components/skill-modal/ski
  * state is local; skill persistence flows through {@link QuestBoardStore}.
  */
 @Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-quest-skills-view',
   templateUrl: './quest-skills-view.component.html',
   imports: [EmptyStateComponent, SkillTreeComponent, SkillsListComponent, SkillModalComponent],

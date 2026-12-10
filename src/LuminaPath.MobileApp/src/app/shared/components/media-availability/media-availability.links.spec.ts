@@ -10,8 +10,8 @@ describe('buildAvailabilityLinks', () => {
 
     expect(links[0].id).toBe('justwatch');
     expect(links[0].href).toBe('https://www.justwatch.com/us/search?q=Dune%202021');
-    expect(links.some((link) => link.id === 'reelgood')).toBeTrue();
-    expect(links.some((link) => link.id === 'tmdb')).toBeTrue();
+    expect(links.some((link) => link.id === 'reelgood')).toBe(true);
+    expect(links.some((link) => link.id === 'tmdb')).toBe(true);
   });
 
   it('builds anime-specific provider lookups', () => {
@@ -33,7 +33,7 @@ describe('buildAvailabilityLinks', () => {
 
     expect(links[0].id).toBe('youtube-trailers');
     expect(links[0].href).toBe('https://www.youtube.com/results?search_query=Hades%20official%20trailer%20game');
-    expect(links.some((link) => link.id === 'steam-videos')).toBeTrue();
+    expect(links.some((link) => link.id === 'steam-videos')).toBe(true);
   });
 
   it('returns no links for empty titles', () => {

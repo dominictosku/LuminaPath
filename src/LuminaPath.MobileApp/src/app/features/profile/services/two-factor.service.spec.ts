@@ -36,7 +36,7 @@ describe('TwoFactorService', () => {
   function expectPost(body: Record<string, unknown>): void {
     const req = http.expectOne(endpoint);
     expect(req.request.method).toBe('POST');
-    expect(req.request.withCredentials).toBeTrue();
+    expect(req.request.withCredentials).toBe(true);
     expect(req.request.body).toEqual(body);
     req.flush({
       sharedKey: 'KEY',

@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, HostListener, ViewChild, effect, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, ElementRef, HostListener, ViewChild, effect, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { IonIcon } from '@ionic/angular/standalone';
@@ -14,12 +14,14 @@ import {
   selector: 'app-global-search',
   templateUrl: './global-search.component.html',
   styleUrls: ['./global-search.component.scss'],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [FormsModule, IonIcon],
 })
 export class GlobalSearchComponent {
   private readonly searchService = inject(GlobalSearchService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly cdr = inject(ChangeDetectorRef);
   private readonly query$ = new Subject<string>();
 
   @ViewChild('searchInput') searchInput?: ElementRef<HTMLInputElement>;
@@ -40,6 +42,7 @@ export class GlobalSearchComponent {
           this.errorMessage = '';
           this.results = query.length < 2 ? [] : this.results;
           this.isLoading = query.length >= 2;
+          this.cdr.markForCheck();
         }),
         switchMap((query) => {
           if (query.length < 2) {
@@ -59,6 +62,7 @@ export class GlobalSearchComponent {
       .subscribe((results) => {
         this.results = results;
         this.isLoading = false;
+        this.cdr.markForCheck();
       });
 
     effect(() => {
@@ -71,6 +75,7 @@ export class GlobalSearchComponent {
       this.results = [];
       this.errorMessage = '';
       this.isLoading = false;
+      this.cdr.markForCheck();
     });
   }
 

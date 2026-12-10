@@ -1,4 +1,4 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 
 import { FormsModule } from '@angular/forms';
 import { IonContent } from '@ionic/angular/standalone';
@@ -12,12 +12,14 @@ import { ApiEndpointService } from 'src/app/shared/services/api-endpoint.service
     selector: 'app-login',
     templateUrl: './login.page.html',
     styleUrls: ['./login.page.scss'],
+    changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [IonContent, FormsModule, RouterLink]
 })
 export class LoginPage implements OnInit {
   private authService = inject(AuthService);
   private route = inject(Router);
   private apiEndpoint = inject(ApiEndpointService);
+  private readonly cdr = inject(ChangeDetectorRef);
 
   credentials = new Credentials()
   twoFactorRequired = false;
@@ -46,6 +48,7 @@ export class LoginPage implements OnInit {
     }
 
     this.isSubmitting = true;
+    this.cdr.markForCheck();
 
     try {
       const result = await firstValueFrom(this.authService.login(this.createLoginPayload()));
@@ -62,6 +65,7 @@ export class LoginPage implements OnInit {
       this.errorMessage = this.resolveLoginErrorMessage(error);
     } finally {
       this.isSubmitting = false;
+      this.cdr.markForCheck();
     }
   }
 

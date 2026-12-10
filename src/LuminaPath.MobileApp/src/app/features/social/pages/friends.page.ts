@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { AfterViewChecked, Component, ElementRef, OnDestroy, OnInit, ViewChild, inject } from '@angular/core';
+import { AfterViewChecked, ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, OnDestroy, OnInit, ViewChild, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
   IonBadge,
@@ -39,6 +39,7 @@ type Tab = 'friends' | 'pending' | 'find';
   selector: 'app-friends',
   templateUrl: './friends.page.html',
   styleUrls: ['./friends.page.scss'],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     DatePipe,
     FormsModule,
@@ -59,6 +60,7 @@ export class FriendsPage implements OnInit, OnDestroy, AfterViewChecked {
   private friendsService = inject(FriendsService);
   private messagesService = inject(DirectMessagesService);
   private hub = inject(MessagesHubService);
+  private readonly cdr = inject(ChangeDetectorRef);
 
   @ViewChild('chatMessages') private chatMessagesRef?: ElementRef<HTMLDivElement>;
 
@@ -102,6 +104,7 @@ export class FriendsPage implements OnInit, OnDestroy, AfterViewChecked {
           switchMap((query) => {
             const trimmed = query.trim();
             this.isSearching = !!trimmed;
+            this.cdr.markForCheck();
             if (!trimmed) {
               return of<FriendUser[]>([]);
             }
@@ -113,6 +116,7 @@ export class FriendsPage implements OnInit, OnDestroy, AfterViewChecked {
         .subscribe((results) => {
           this.searchResults = this.filterOutExisting(results);
           this.isSearching = false;
+          this.cdr.markForCheck();
         }),
     );
   }
@@ -133,6 +137,7 @@ export class FriendsPage implements OnInit, OnDestroy, AfterViewChecked {
     } finally {
       this.isLoading = false;
       (event?.target as HTMLIonRefresherElement | undefined)?.complete?.();
+      this.cdr.markForCheck();
     }
   }
 
@@ -160,6 +165,8 @@ export class FriendsPage implements OnInit, OnDestroy, AfterViewChecked {
       await this.refresh();
     } catch {
       this.errorMessage = 'Could not send request.';
+    } finally {
+      this.cdr.markForCheck();
     }
   }
 
@@ -170,6 +177,8 @@ export class FriendsPage implements OnInit, OnDestroy, AfterViewChecked {
       await this.refresh();
     } catch {
       this.errorMessage = 'Could not accept friend request.';
+    } finally {
+      this.cdr.markForCheck();
     }
   }
 
@@ -180,6 +189,8 @@ export class FriendsPage implements OnInit, OnDestroy, AfterViewChecked {
       await this.refresh();
     } catch {
       this.errorMessage = 'Could not decline friend request.';
+    } finally {
+      this.cdr.markForCheck();
     }
   }
 
@@ -196,6 +207,8 @@ export class FriendsPage implements OnInit, OnDestroy, AfterViewChecked {
       await this.refresh();
     } catch {
       this.errorMessage = 'Could not remove friend.';
+    } finally {
+      this.cdr.markForCheck();
     }
   }
 
@@ -215,6 +228,7 @@ export class FriendsPage implements OnInit, OnDestroy, AfterViewChecked {
       this.profileErrorMessage = 'Could not load profile.';
     } finally {
       this.isProfileLoading = false;
+      this.cdr.markForCheck();
     }
   }
 
@@ -253,6 +267,7 @@ export class FriendsPage implements OnInit, OnDestroy, AfterViewChecked {
       if (!this.destroyed && seq === this.chatRequestSeq) {
         this.isChatLoading = false;
       }
+      this.cdr.markForCheck();
     }
 
     try {
@@ -298,6 +313,7 @@ export class FriendsPage implements OnInit, OnDestroy, AfterViewChecked {
       this.chatErrorMessage = 'Failed to send message.';
     } finally {
       this.isSending = false;
+      this.cdr.markForCheck();
     }
   }
 
@@ -426,6 +442,7 @@ export class FriendsPage implements OnInit, OnDestroy, AfterViewChecked {
     }
 
     this.appendIfNew(message);
+    this.cdr.markForCheck();
     if (message.senderId === otherUserId) {
       void this.hub.markRead(otherUserId).catch(() => undefined);
     }

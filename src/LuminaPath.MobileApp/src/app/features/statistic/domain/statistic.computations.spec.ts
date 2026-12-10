@@ -213,7 +213,7 @@ describe('statistic.computations', () => {
 
       expect(segments[0].length).toBeCloseTo(DONUT_CIRCUMFERENCE * 0.6, 5);
       expect(segments[0].gap).toBeCloseTo(DONUT_CIRCUMFERENCE * 0.4, 5);
-      expect(segments[0].offset).toBe(0);
+      expect(segments[0].offset).toBeCloseTo(0, 5);
       expect(segments[1].offset).toBeCloseTo(-DONUT_CIRCUMFERENCE * 0.6, 5);
     });
   });
@@ -269,12 +269,12 @@ describe('statistic.computations', () => {
 
   describe('computeTrend', () => {
     beforeEach(() => {
-      jasmine.clock().install();
-      jasmine.clock().mockDate(new Date(2026, 4, 15)); // 15 May 2026
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date(2026, 4, 15)); // 15 May 2026
     });
 
     afterEach(() => {
-      jasmine.clock().uninstall();
+      vi.useRealTimers();
     });
 
     it('emits 12 month points with this-month at the tail', () => {

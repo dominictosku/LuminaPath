@@ -1,4 +1,4 @@
-import { Component, Input, OnChanges, SimpleChanges } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input, OnChanges, SimpleChanges } from '@angular/core';
 import { IonBadge, IonIcon, IonSkeletonText } from '@ionic/angular/standalone';
 
 import { EmptyStateComponent } from 'src/app/shared/components/empty-state/empty-state.component';
@@ -14,6 +14,7 @@ type CalendarDay = {
 };
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-release-calendar',
   templateUrl: './release-calendar.component.html',
   styleUrls: ['./release-calendar.component.scss'],

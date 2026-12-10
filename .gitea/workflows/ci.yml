@@ -80,21 +80,6 @@ jobs:
       - name: Lint
         run: npm run lint
 
-      - name: Ensure headless Chrome is available (GPG-signed APT repo)
-        run: |
-          set -euo pipefail
-          if ! command -v google-chrome >/dev/null 2>&1 && ! command -v chromium >/dev/null 2>&1; then
-            SUDO="$(command -v sudo || true)"
-            $SUDO apt-get update
-            $SUDO apt-get install -y --no-install-recommends ca-certificates curl gnupg
-            curl -fsSL https://dl.google.com/linux/linux_signing_key.pub \
-              | $SUDO gpg --dearmor -o /usr/share/keyrings/google-chrome.gpg
-            echo "deb [arch=amd64 signed-by=/usr/share/keyrings/google-chrome.gpg] https://dl.google.com/linux/chrome/deb/ stable main" \
-              | $SUDO tee /etc/apt/sources.list.d/google-chrome.list >/dev/null
-            $SUDO apt-get update
-            $SUDO apt-get install -y --no-install-recommends google-chrome-stable
-          fi
-
       - name: Test
         run: npm run test:smoke
 

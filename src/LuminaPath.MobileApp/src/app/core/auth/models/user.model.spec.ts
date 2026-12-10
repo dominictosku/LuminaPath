@@ -2,35 +2,35 @@ import { canEditCatalog, hasAdminRole } from './user.model';
 
 describe('hasAdminRole', () => {
   it('is false when roles are empty / null / undefined', () => {
-    expect(hasAdminRole(null)).toBeFalse();
-    expect(hasAdminRole(undefined)).toBeFalse();
-    expect(hasAdminRole([])).toBeFalse();
+    expect(hasAdminRole(null)).toBe(false);
+    expect(hasAdminRole(undefined)).toBe(false);
+    expect(hasAdminRole([])).toBe(false);
   });
 
   it('matches "Administrator" case-insensitively', () => {
-    expect(hasAdminRole(['Administrator'])).toBeTrue();
-    expect(hasAdminRole(['administrator'])).toBeTrue();
-    expect(hasAdminRole(['ADMINISTRATOR'])).toBeTrue();
+    expect(hasAdminRole(['Administrator'])).toBe(true);
+    expect(hasAdminRole(['administrator'])).toBe(true);
+    expect(hasAdminRole(['ADMINISTRATOR'])).toBe(true);
   });
 
   it('returns false for non-admin roles', () => {
-    expect(hasAdminRole(['Editor'])).toBeFalse();
-    expect(hasAdminRole(['Admin'])).toBeFalse();
-    expect(hasAdminRole(['User'])).toBeFalse();
-    expect(hasAdminRole(['Member', 'Contributor'])).toBeFalse();
+    expect(hasAdminRole(['Editor'])).toBe(false);
+    expect(hasAdminRole(['Admin'])).toBe(false);
+    expect(hasAdminRole(['User'])).toBe(false);
+    expect(hasAdminRole(['Member', 'Contributor'])).toBe(false);
   });
 });
 
 describe('canEditCatalog', () => {
   it('is true for both Administrator and Editor', () => {
-    expect(canEditCatalog(['Editor'])).toBeTrue();
-    expect(canEditCatalog(['Administrator'])).toBeTrue();
+    expect(canEditCatalog(['Editor'])).toBe(true);
+    expect(canEditCatalog(['Administrator'])).toBe(true);
   });
 
   it('is false when no editor / admin role is present', () => {
-    expect(canEditCatalog([])).toBeFalse();
-    expect(canEditCatalog(null)).toBeFalse();
-    expect(canEditCatalog(['Admin', 'User'])).toBeFalse();
-    expect(canEditCatalog(['User', 'Contributor'])).toBeFalse();
+    expect(canEditCatalog([])).toBe(false);
+    expect(canEditCatalog(null)).toBe(false);
+    expect(canEditCatalog(['Admin', 'User'])).toBe(false);
+    expect(canEditCatalog(['User', 'Contributor'])).toBe(false);
   });
 });

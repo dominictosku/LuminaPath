@@ -22,14 +22,14 @@ describe('ErrorBannerComponent', () => {
 
   it('renders nothing when there is no current error', () => {
     fixture.detectChanges();
-    expect(component.visible()).toBeFalse();
+    expect(component.visible()).toBe(false);
     expect(fixture.nativeElement.querySelector('.error-banner')).toBeNull();
   });
 
   it('renders the message and recovery controls when an error is reported', () => {
     reporter.report(new Error('Lost connection'));
     fixture.detectChanges();
-    expect(component.visible()).toBeTrue();
+    expect(component.visible()).toBe(true);
     const banner: HTMLElement = fixture.nativeElement.querySelector('.error-banner');
     expect(banner).not.toBeNull();
     expect(banner.textContent).toContain('Lost connection');

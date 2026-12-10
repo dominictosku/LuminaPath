@@ -24,7 +24,7 @@ describe('weekly schedule helpers', () => {
       '2026-06-06',
       '2026-06-07',
     ]);
-    expect(days[6].isToday).toBeTrue();
+    expect(days[6].isToday).toBe(true);
   });
 
   it('creates slot dates from minutes since midnight', () => {

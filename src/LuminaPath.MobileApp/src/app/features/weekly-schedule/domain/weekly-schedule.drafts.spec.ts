@@ -23,7 +23,7 @@ describe('weekly schedule drafts', () => {
       playtime: 20,
     });
 
-    expect(draft).toEqual(jasmine.objectContaining({
+    expect(draft).toEqual(expect.objectContaining({
       mode: 'create',
       editScope: 'occurrence',
       title: 'Play Hades',
@@ -47,7 +47,7 @@ describe('weekly schedule drafts', () => {
       scheduledEndAt: new Date(2026, 5, 11, 19, 45).toISOString(),
     }), { defaultStartMinutes: 6 * 60 });
 
-    expect(scheduled).toEqual(jasmine.objectContaining({
+    expect(scheduled).toEqual(expect.objectContaining({
       mode: 'edit',
       questId: 4,
       editScope: 'occurrence',
@@ -80,9 +80,9 @@ describe('weekly schedule drafts', () => {
 
     expect(combineDateTime('2026-06-11', '12:30')?.getHours()).toBe(12);
     expect(combineDateTime('nope', '12:30')).toBeNull();
-    expect(questDraftRange(draft)).toEqual(jasmine.objectContaining({
-      start: jasmine.any(Date),
-      end: jasmine.any(Date),
+    expect(questDraftRange(draft)).toEqual(expect.objectContaining({
+      start: expect.any(Date),
+      end: expect.any(Date),
     }));
     expect(questDraftRange({ ...draft, endTime: '11:00' })).toBeNull();
   });
@@ -108,7 +108,7 @@ describe('weekly schedule drafts', () => {
       completed: true,
     }));
 
-    expect(draft).toEqual(jasmine.objectContaining({
+    expect(draft).toEqual(expect.objectContaining({
       sessionId: 6,
       myGameId: 9,
       scheduledDate: '2026-06-11',

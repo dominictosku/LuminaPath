@@ -1,3 +1,4 @@
+import { SpyObj, createSpyObj } from 'src/app/testing/vitest-helpers';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { IonicModule } from '@ionic/angular';
@@ -10,12 +11,12 @@ import { LiveSessionTrackerService } from 'src/app/shared/services/live-session-
 describe('NavBarComponent', () => {
   let component: NavBarComponent;
   let fixture: ComponentFixture<NavBarComponent>;
-  let notificationsService: jasmine.SpyObj<NotificationsService>;
+  let notificationsService: SpyObj<NotificationsService>;
   let liveSessionTracker: LiveSessionTrackerService;
 
   beforeEach(async () => {
-    notificationsService = jasmine.createSpyObj<NotificationsService>('NotificationsService', ['load']);
-    notificationsService.load.and.returnValue(of([]));
+    notificationsService = createSpyObj<NotificationsService>(['load']);
+    notificationsService.load.mockReturnValue(of([]));
 
     await TestBed.configureTestingModule({
       imports: [NavBarComponent, IonicModule.forRoot()],

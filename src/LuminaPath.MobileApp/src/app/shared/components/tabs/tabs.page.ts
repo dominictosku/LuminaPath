@@ -1,7 +1,8 @@
-import { Component, EnvironmentInjector, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, EnvironmentInjector, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { IonTabs, IonTabBar, IonTabButton, IonIcon, IonLabel } from '@ionic/angular/standalone';
 @Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
     selector: 'app-tabs',
     templateUrl: 'tabs.page.html',
     styleUrls: ['tabs.page.scss'],

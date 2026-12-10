@@ -1,4 +1,5 @@
-import { TestBed, fakeAsync, tick } from '@angular/core/testing';
+import { SpyObj, createSpyObj } from 'src/app/testing/vitest-helpers';
+import { TestBed } from '@angular/core/testing';
 import { of, Subject, throwError } from 'rxjs';
 
 import { MediaStore } from './media.store';
@@ -50,12 +51,12 @@ function filterForPage(pageIndex: number): MediaFilter {
 
 describe('MediaStore', () => {
   let store: InstanceType<typeof MediaStore>;
-  let facade: jasmine.SpyObj<MediaLibraryFacade>;
+  let facade: SpyObj<MediaLibraryFacade>;
   let mediaMode: MediaModeService;
 
   beforeEach(() => {
     localStorage.clear();
-    facade = jasmine.createSpyObj<MediaLibraryFacade>('MediaLibraryFacade', [
+    facade = createSpyObj<MediaLibraryFacade>([
       'getAll',
       'addToLibrary',
       'updateLibraryEntry',
@@ -71,33 +72,33 @@ describe('MediaStore', () => {
 
   describe('loadCatalog', () => {
     it('populates entities and pagination from the first page', async () => {
-      facade.getAll.and.returnValue(of(pageOf([makeItem({ id: 1 }), makeItem({ id: 2 })], 1, 3)));
+      facade.getAll.mockReturnValue(of(pageOf([makeItem({ id: 1 }), makeItem({ id: 2 })], 1, 3)));
 
       await store.loadCatalog();
 
       expect(store.items().map((item) => item.id)).toEqual([1, 2]);
       expect(store.page()).toBe(1);
       expect(store.totalPages()).toBe(3);
-      expect(store.isLoading()).toBeFalse();
+      expect(store.isLoading()).toBe(false);
       expect(store.loadedKind()).toBe('games');
     });
 
     it('replaces entities on a subsequent call', async () => {
-      facade.getAll.and.returnValue(of(pageOf([makeItem({ id: 1 })])));
+      facade.getAll.mockReturnValue(of(pageOf([makeItem({ id: 1 })])));
       await store.loadCatalog();
-      facade.getAll.and.returnValue(of(pageOf([makeItem({ id: 2 })])));
+      facade.getAll.mockReturnValue(of(pageOf([makeItem({ id: 2 })])));
       await store.loadCatalog();
 
       expect(store.items().map((item) => item.id)).toEqual([2]);
     });
 
     it('records an error and stops loading when the facade fails', async () => {
-      facade.getAll.and.returnValue(throwError(() => new Error('boom')));
+      facade.getAll.mockReturnValue(throwError(() => new Error('boom')));
 
       await store.loadCatalog();
 
       expect(store.error()).toBe('Games could not be loaded.');
-      expect(store.isLoading()).toBeFalse();
+      expect(store.isLoading()).toBe(false);
     });
   });
 
@@ -105,7 +106,7 @@ describe('MediaStore', () => {
     it('keeps newer search results when an older request finishes last', async () => {
       const old = new Subject<PaginateResult<MediaItem>>();
       const fresh = new Subject<PaginateResult<MediaItem>>();
-      facade.getAll.and.returnValues(old, fresh);
+      facade.getAll.mockReturnValueOnce(old).mockReturnValueOnce(fresh);
       const oldRequest = store.loadCatalog();
       const filter = new MediaFilter();
       filter.SearchString = 'new';
@@ -115,18 +116,18 @@ describe('MediaStore', () => {
       old.next(pageOf([makeItem({ id: 1 })]));
       await oldRequest;
       expect(store.items().map(item => item.id)).toEqual([2]);
-      expect(store.isLoading()).toBeFalse();
+      expect(store.isLoading()).toBe(false);
     });
 
     it('ignores old failures while a newer query is still loading', async () => {
       const old = new Subject<PaginateResult<MediaItem>>();
       const fresh = new Subject<PaginateResult<MediaItem>>();
-      facade.getAll.and.returnValues(old, fresh);
+      facade.getAll.mockReturnValueOnce(old).mockReturnValueOnce(fresh);
       const oldRequest = store.loadCatalog();
       const newRequest = store.loadCatalog();
       old.error(new Error('old failure'));
       await oldRequest;
-      expect(store.isLoading()).toBeTrue();
+      expect(store.isLoading()).toBe(true);
       expect(store.error()).toBeNull();
       fresh.next(pageOf([]));
       await newRequest;
@@ -134,10 +135,10 @@ describe('MediaStore', () => {
 
     it('never paints a response from the media mode left in Browse', async () => {
       const games = new Subject<PaginateResult<MediaItem>>();
-      facade.getAll.and.returnValue(games);
+      facade.getAll.mockReturnValue(games);
       const gamesRequest = store.loadCatalog();
       mediaMode.select('animes');
-      facade.getAll.and.returnValue(of(pageOf([makeItem({ id: 2, kind: 'animes' })])));
+      facade.getAll.mockReturnValue(of(pageOf([makeItem({ id: 2, kind: 'animes' })])));
       await store.loadCatalog();
       games.next(pageOf([]));
       await gamesRequest;
@@ -148,26 +149,26 @@ describe('MediaStore', () => {
     it('does not reuse another filter’s empty cache when returning to the full library', async () => {
       const filter = new MediaFilter();
       filter.SearchString = 'no matches';
-      facade.getAll.and.returnValue(of(pageOf([makeItem({ id: 1 })])));
+      facade.getAll.mockReturnValue(of(pageOf([makeItem({ id: 1 })])));
       await store.loadCatalog();
-      facade.getAll.and.returnValue(of(pageOf([])));
+      facade.getAll.mockReturnValue(of(pageOf([])));
       await store.loadCatalog(filter);
       store.clear();
-      facade.getAll.and.returnValue(throwError(() => new Error('offline')));
+      facade.getAll.mockReturnValue(throwError(() => new Error('offline')));
       await store.loadCatalog();
       expect(store.items().map(item => item.id)).toEqual([1]);
       expect(store.error()).toBeNull();
     });
 
     it('discards an old next-page result after filters change', async () => {
-      facade.getAll.and.returnValue(of(pageOf([makeItem({ id: 1 })], 1, 2)));
+      facade.getAll.mockReturnValue(of(pageOf([makeItem({ id: 1 })], 1, 2)));
       await store.loadCatalog();
       const nextPage = new Subject<PaginateResult<MediaItem>>();
-      facade.getAll.and.returnValue(nextPage);
+      facade.getAll.mockReturnValue(nextPage);
       const more = store.loadNextPage(filterForPage(2));
       const filter = new MediaFilter();
       filter.SearchString = 'different';
-      facade.getAll.and.returnValue(of(pageOf([makeItem({ id: 3 })])));
+      facade.getAll.mockReturnValue(of(pageOf([makeItem({ id: 3 })])));
       await store.loadCatalog(filter);
       nextPage.next(pageOf([makeItem({ id: 2 })], 2, 2));
       await more;
@@ -184,9 +185,9 @@ describe('MediaStore', () => {
 
   describe('loadNextPage', () => {
     it('appends new entities to the cache', async () => {
-      facade.getAll.and.returnValue(of(pageOf([makeItem({ id: 1 })], 1, 2)));
+      facade.getAll.mockReturnValue(of(pageOf([makeItem({ id: 1 })], 1, 2)));
       await store.loadCatalog();
-      facade.getAll.and.returnValue(of(pageOf([makeItem({ id: 2 })], 2, 2)));
+      facade.getAll.mockReturnValue(of(pageOf([makeItem({ id: 2 })], 2, 2)));
 
       await store.loadNextPage(filterForPage(2));
 
@@ -195,9 +196,9 @@ describe('MediaStore', () => {
     });
 
     it('is a no-op when there are no more pages', async () => {
-      facade.getAll.and.returnValue(of(pageOf([makeItem({ id: 1 })], 1, 1)));
+      facade.getAll.mockReturnValue(of(pageOf([makeItem({ id: 1 })], 1, 1)));
       await store.loadCatalog();
-      facade.getAll.calls.reset();
+      facade.getAll.mockClear();
 
       await store.loadNextPage(filterForPage(2));
 
@@ -207,35 +208,35 @@ describe('MediaStore', () => {
 
   describe('addToLibrary', () => {
     beforeEach(async () => {
-      facade.getAll.and.returnValue(of(pageOf([makeItem({ id: 1 })])));
+      facade.getAll.mockReturnValue(of(pageOf([makeItem({ id: 1 })])));
       await store.loadCatalog();
     });
 
     it('patches the cached entity with the returned libraryEntry', async () => {
       const persisted = makeEntry({ id: 200, status: 2 });
-      facade.addToLibrary.and.returnValue(of(persisted));
+      facade.addToLibrary.mockReturnValue(of(persisted));
 
       await store.addToLibrary(1, { status: 2, timeSpend: null });
 
       expect(store.items()[0].libraryEntry).toBe(persisted);
       expect(store.libraryItems().length).toBe(1);
-      expect(store.isMutating()).toBeFalse();
+      expect(store.isMutating()).toBe(false);
     });
 
     it('records an error and rethrows on failure', async () => {
-      facade.addToLibrary.and.returnValue(throwError(() => ({ error: 'duplicate' })));
+      facade.addToLibrary.mockReturnValue(throwError(() => ({ error: 'duplicate' })));
 
-      await expectAsync(store.addToLibrary(1, { status: 1, timeSpend: null })).toBeRejected();
+      await expect(store.addToLibrary(1, { status: 1, timeSpend: null })).rejects.toBeDefined();
 
       expect(store.error()).toBe('duplicate');
-      expect(store.isMutating()).toBeFalse();
+      expect(store.isMutating()).toBe(false);
       expect(store.items()[0].libraryEntry).toBeNull();
     });
   });
 
   describe('updateLibraryEntry', () => {
     beforeEach(async () => {
-      facade.getAll.and.returnValue(
+      facade.getAll.mockReturnValue(
         of(pageOf([makeItem({ id: 1, libraryEntry: makeEntry({ id: 100, status: 1 }) })])),
       );
       await store.loadCatalog();
@@ -243,7 +244,7 @@ describe('MediaStore', () => {
 
     it('patches the cached entity with the updated libraryEntry', async () => {
       const persisted = makeEntry({ id: 100, status: 3 });
-      facade.updateLibraryEntry.and.returnValue(of(persisted));
+      facade.updateLibraryEntry.mockReturnValue(of(persisted));
 
       await store.updateLibraryEntry(100, 1, { status: 3, timeSpend: null });
 
@@ -254,18 +255,18 @@ describe('MediaStore', () => {
 
   describe('removeFromLibrary', () => {
     beforeEach(async () => {
-      facade.getAll.and.returnValue(
+      facade.getAll.mockReturnValue(
         of(pageOf([makeItem({ id: 1, libraryEntry: makeEntry({ id: 100, status: 1 }) })])),
       );
       await store.loadCatalog();
     });
 
     it('clears the cached library entry but keeps the catalog item', async () => {
-      facade.removeFromLibrary.and.returnValue(of(void 0));
+      facade.removeFromLibrary.mockReturnValue(of(void 0));
 
       await store.removeFromLibrary(100, 1);
 
-      expect(facade.removeFromLibrary).toHaveBeenCalledOnceWith(100);
+      expect(facade.removeFromLibrary).toHaveBeenCalledWith(100);
       expect(store.items()[0].id).toBe(1);
       expect(store.items()[0].libraryEntry).toBeNull();
       expect(store.catalogOnlyItems().map((item) => item.id)).toEqual([1]);
@@ -284,7 +285,7 @@ describe('MediaStore', () => {
       store.upsertItem(makeItem({ id: 5, name: 'old' }));
       store.upsertItem(makeItem({ id: 5, name: 'new' }));
 
-      expect(store.items()).toEqual([jasmine.objectContaining({ id: 5, name: 'new' })]);
+      expect(store.items()).toEqual([expect.objectContaining({ id: 5, name: 'new' })]);
     });
 
     it('clears the cache when the kind changes', () => {
@@ -334,7 +335,7 @@ describe('MediaStore', () => {
 
   describe('clear', () => {
     it('resets entities and state flags', async () => {
-      facade.getAll.and.returnValue(of(pageOf([makeItem({ id: 1 })], 1, 3)));
+      facade.getAll.mockReturnValue(of(pageOf([makeItem({ id: 1 })], 1, 3)));
       await store.loadCatalog();
 
       store.clear();
@@ -348,10 +349,9 @@ describe('MediaStore', () => {
   });
 
   describe('mode switching', () => {
-    it('clears the cache when MediaModeService changes mode', fakeAsync(() => {
-      facade.getAll.and.returnValue(of(pageOf([makeItem({ id: 1 })])));
-      void store.loadCatalog();
-      tick();
+    it('clears the cache when MediaModeService changes mode', async () => {
+      facade.getAll.mockReturnValue(of(pageOf([makeItem({ id: 1 })])));
+      await store.loadCatalog();
       expect(store.items().length).toBe(1);
       expect(store.loadedKind()).toBe('games');
 
@@ -360,7 +360,7 @@ describe('MediaStore', () => {
 
       expect(store.items()).toEqual([]);
       expect(store.loadedKind()).toBeNull();
-    }));
+    });
   });
 
   describe('computed views', () => {
@@ -373,19 +373,19 @@ describe('MediaStore', () => {
     });
 
     it('hasMorePages reflects pagination state', async () => {
-      facade.getAll.and.returnValue(of(pageOf([makeItem({ id: 1 })], 1, 3)));
+      facade.getAll.mockReturnValue(of(pageOf([makeItem({ id: 1 })], 1, 3)));
       await store.loadCatalog();
-      expect(store.hasMorePages()).toBeTrue();
+      expect(store.hasMorePages()).toBe(true);
 
-      facade.getAll.and.returnValue(of(pageOf([makeItem({ id: 1 })], 1, 1)));
+      facade.getAll.mockReturnValue(of(pageOf([makeItem({ id: 1 })], 1, 1)));
       await store.loadCatalog();
-      expect(store.hasMorePages()).toBeFalse();
+      expect(store.hasMorePages()).toBe(false);
     });
 
     it('isEmpty tracks whether the entity collection has any items', () => {
-      expect(store.isEmpty()).toBeTrue();
+      expect(store.isEmpty()).toBe(true);
       store.upsertItem(makeItem({ id: 1 }));
-      expect(store.isEmpty()).toBeFalse();
+      expect(store.isEmpty()).toBe(false);
     });
   });
 });

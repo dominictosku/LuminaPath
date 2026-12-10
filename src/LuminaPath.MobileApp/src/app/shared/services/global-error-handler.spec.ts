@@ -13,7 +13,7 @@ describe('GlobalErrorHandler', () => {
     reporter = TestBed.inject(ErrorReporter);
     // Silence the deliberate console.error we make on every handled error so
     // the test output stays readable.
-    spyOn(console, 'error');
+    vi.spyOn(console, 'error');
   });
 
   it('logs to console.error', () => {
@@ -28,7 +28,7 @@ describe('GlobalErrorHandler', () => {
   });
 
   it('does not throw when the reporter itself fails', () => {
-    spyOn(reporter, 'report').and.throwError('reporter exploded');
+    vi.spyOn(reporter, 'report').mockImplementation(() => { throw new Error('reporter exploded'); });
     expect(() => handler.handleError(new Error('original'))).not.toThrow();
   });
 });

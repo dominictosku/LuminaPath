@@ -1,4 +1,4 @@
-import { Component, NgZone, OnDestroy, OnInit, effect, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnDestroy, OnInit, effect, inject, signal } from '@angular/core';
 import { IonIcon, IonHeader } from '@ionic/angular/standalone';
 import { AuthService } from 'src/app/core/auth/services/auth.service';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
@@ -12,6 +12,7 @@ import { LiveGameSession, LiveSessionTrackerService } from 'src/app/shared/servi
 
 @Component({
     selector: 'app-nav-bar',
+    changeDetection: ChangeDetectionStrategy.OnPush,
     templateUrl: './nav-bar.component.html',
     styleUrls: ['./nav-bar.component.scss'],
     imports: [RouterLink, IonIcon, IonHeader]
@@ -23,7 +24,7 @@ export class NavBarComponent implements OnInit, OnDestroy {
   private mediaModeService = inject(MediaModeService);
   private globalSearch = inject(GlobalSearchService);
   private liveSessionTracker = inject(LiveSessionTrackerService);
-  private zone = inject(NgZone);
+  private cdr = inject(ChangeDetectorRef);
 
   isLoggingOut = false;
   openMenu: 'media' | 'liveSessions' | 'notifications' | 'apps' | 'profile' | null = null;
@@ -32,7 +33,7 @@ export class NavBarComponent implements OnInit, OnDestroy {
   mediaMode: MediaModeOption;
   readonly mediaModes: MediaModeOption[];
   readonly liveSessions = this.liveSessionTracker.sessions;
-  liveSessionNow = Date.now();
+  private readonly liveSessionNow = signal(Date.now());
 
   private routerSub?: Subscription;
   private notificationsSub?: Subscription;
@@ -43,6 +44,7 @@ export class NavBarComponent implements OnInit, OnDestroy {
     this.mediaModes = this.mediaModeService.options;
     effect(() => {
       this.mediaMode = this.mediaModeService.mode();
+      this.cdr.markForCheck();
     });
     effect(() => {
       const hasLiveSessions = this.liveSessions().length > 0;
@@ -61,6 +63,7 @@ export class NavBarComponent implements OnInit, OnDestroy {
       .subscribe(() => {
         this.closeMenus();
         this.refreshNotifications();
+        this.cdr.markForCheck();
       });
   }
 
@@ -74,14 +77,10 @@ export class NavBarComponent implements OnInit, OnDestroy {
     if (this.liveSessionTimerId !== null) {
       return;
     }
-    this.liveSessionNow = Date.now();
-    this.zone.runOutsideAngular(() => {
-      this.liveSessionTimerId = window.setInterval(() => {
-        this.zone.run(() => {
-          this.liveSessionNow = Date.now();
-        });
-      }, 30000);
-    });
+    this.liveSessionNow.set(Date.now());
+    this.liveSessionTimerId = window.setInterval(() => {
+      this.liveSessionNow.set(Date.now());
+    }, 30000);
   }
 
   private stopLiveSessionTimer() {
@@ -133,7 +132,10 @@ export class NavBarComponent implements OnInit, OnDestroy {
     this.isLoggingOut = true;
     this.closeMenus();
     this.authService.logout()
-      .pipe(finalize(() => this.isLoggingOut = false))
+      .pipe(finalize(() => {
+        this.isLoggingOut = false;
+        this.cdr.markForCheck();
+      }))
       .subscribe({
         next: () => this.router.navigate(['/auth/login'], { replaceUrl: true }),
         error: () => {
@@ -156,7 +158,7 @@ export class NavBarComponent implements OnInit, OnDestroy {
   }
 
   liveSessionDurationLabel(session: LiveGameSession): string {
-    return formatLiveDuration(this.liveSessionTracker.durationSeconds(session, this.liveSessionNow));
+    return formatLiveDuration(this.liveSessionTracker.durationSeconds(session, this.liveSessionNow()));
   }
 
   liveSessionStartedLabel(session: LiveGameSession): string {
@@ -180,10 +182,12 @@ export class NavBarComponent implements OnInit, OnDestroy {
       next: (items) => {
         this.notifications = items;
         this.notificationsLoading = false;
+        this.cdr.markForCheck();
       },
       error: () => {
         this.notifications = [];
         this.notificationsLoading = false;
+        this.cdr.markForCheck();
       },
     });
   }

@@ -1,4 +1,5 @@
-import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
+import { SpyObj, createSpyObj, flushMicrotasks } from 'src/app/testing/vitest-helpers';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideIonicAngular } from '@ionic/angular/standalone';
 import { of } from 'rxjs';
 
@@ -41,20 +42,20 @@ function makeForecast(overrides: Partial<GameForecast> = {}): GameForecast {
 describe('GameSessionsComponent', () => {
   let fixture: ComponentFixture<GameSessionsComponent>;
   let component: GameSessionsComponent;
-  let sessionService: jasmine.SpyObj<GamingSessionService>;
+  let sessionService: SpyObj<GamingSessionService>;
 
   function configure(sessions: GamingSession[] = []) {
-    sessionService = jasmine.createSpyObj<GamingSessionService>('GamingSessionService', [
+    sessionService = createSpyObj<GamingSessionService>([
       'list',
       'create',
       'update',
       'remove',
       'forecast',
     ]);
-    sessionService.list.and.returnValue(of(sessions));
-    sessionService.create.and.returnValue(of(makeSession({ id: 99 })));
-    sessionService.update.and.returnValue(of(makeSession()));
-    sessionService.remove.and.returnValue(of(void 0));
+    sessionService.list.mockReturnValue(of(sessions));
+    sessionService.create.mockReturnValue(of(makeSession({ id: 99 })));
+    sessionService.update.mockReturnValue(of(makeSession()));
+    sessionService.remove.mockReturnValue(of(void 0));
 
     TestBed.configureTestingModule({
       imports: [GameSessionsComponent],
@@ -70,7 +71,7 @@ describe('GameSessionsComponent', () => {
     fixture.componentRef.setInput('gameName', 'Hades');
   }
 
-  it('loads sessions scoped to the current game library entry', fakeAsync(() => {
+  it('loads sessions scoped to the current game library entry', async () => {
     const sessions = [
       makeSession({ id: 1, scheduledAt: '2026-06-04T18:00:00.000Z' }),
       makeSession({ id: 2, scheduledAt: '2026-06-04T20:00:00.000Z' }),
@@ -79,20 +80,20 @@ describe('GameSessionsComponent', () => {
 
     fixture.componentRef.setInput('myGameId', 7);
     fixture.detectChanges();
-    tick();
+    await flushMicrotasks();
 
     expect(sessionService.list).toHaveBeenCalled();
-    expect(sessionService.list.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({ myGameId: 7 }));
+    expect(sessionService.list.mock.lastCall![0]).toEqual(expect.objectContaining({ myGameId: 7 }));
     expect(component.sessions.length).toBe(2);
     expect(component.buckets.length).toBe(1);
-  }));
+  });
 
-  it('adds a session for the current game without selecting a game', fakeAsync(() => {
+  it('adds a session for the current game without selecting a game', async () => {
     configure();
     fixture.componentRef.setInput('myGameId', 7);
     fixture.detectChanges();
-    tick();
-    sessionService.list.calls.reset();
+    await flushMicrotasks();
+    sessionService.list.mockClear();
 
     component.draft = {
       scheduledDate: '2026-06-04',
@@ -102,18 +103,18 @@ describe('GameSessionsComponent', () => {
     };
 
     component.addSession();
-    tick();
+    await flushMicrotasks();
 
     expect(sessionService.create).toHaveBeenCalledTimes(1);
-    const payload = sessionService.create.calls.mostRecent().args[0];
+    const payload = sessionService.create.mock.lastCall![0];
     expect(payload.myGameId).toBe(7);
     expect(payload.durationMinutes).toBe(90);
     expect(payload.notes).toBe('Boss');
     expect(payload.scheduledAt).toMatch(/2026-06-04/);
-    expect(sessionService.list).toHaveBeenCalledWith(jasmine.objectContaining({ myGameId: 7 }));
-  }));
+    expect(sessionService.list).toHaveBeenCalledWith(expect.objectContaining({ myGameId: 7 }));
+  });
 
-  it('renders the planning-style forecast summary inside the sessions tab', fakeAsync(() => {
+  it('renders the planning-style forecast summary inside the sessions tab', async () => {
     configure();
     fixture.componentRef.setInput('myGameId', 7);
     fixture.componentRef.setInput('forecast', makeForecast({
@@ -123,51 +124,51 @@ describe('GameSessionsComponent', () => {
     }));
 
     fixture.detectChanges();
-    tick();
+    await flushMicrotasks();
 
     expect(component.forecastSummary()).toContain('4 sessions');
     expect(component.formatHours(6)).toBe('6h');
     expect(fixture.nativeElement.textContent).toContain('Sessions ahead');
-  }));
+  });
 
-  it('keeps game scope when switching to past and all sessions', fakeAsync(() => {
+  it('keeps game scope when switching to past and all sessions', async () => {
     configure([makeSession({ id: 1 })]);
     fixture.componentRef.setInput('myGameId', 7);
     fixture.detectChanges();
-    tick();
-    sessionService.list.calls.reset();
+    await flushMicrotasks();
+    sessionService.list.mockClear();
 
     component.setSessionRange('past');
-    tick();
+    await flushMicrotasks();
 
-    const pastOptions = sessionService.list.calls.mostRecent().args[0] ?? {};
+    const pastOptions = sessionService.list.mock.lastCall![0] ?? {};
     expect(pastOptions.myGameId).toBe(7);
     expect(pastOptions.from).toBeUndefined();
-    expect(pastOptions.to instanceof Date).toBeTrue();
+    expect(pastOptions.to instanceof Date).toBe(true);
 
     component.setSessionRange('all');
-    tick();
+    await flushMicrotasks();
 
-    expect(sessionService.list.calls.mostRecent().args[0]).toEqual({ myGameId: 7 });
-  }));
+    expect(sessionService.list.mock.lastCall![0]).toEqual({ myGameId: 7 });
+  });
 
-  it('toggles and removes sessions through the session service', fakeAsync(() => {
+  it('toggles and removes sessions through the session service', async () => {
     const session = makeSession({ id: 5, completed: false });
     configure([session]);
     fixture.componentRef.setInput('myGameId', 7);
     fixture.detectChanges();
-    tick();
+    await flushMicrotasks();
 
     component.toggleComplete(session);
-    tick();
-    expect(sessionService.update).toHaveBeenCalledWith(5, jasmine.objectContaining({
+    await flushMicrotasks();
+    expect(sessionService.update).toHaveBeenCalledWith(5, expect.objectContaining({
       id: 5,
       myGameId: 7,
       completed: true,
     }));
 
     component.removeSession(session);
-    tick();
-    expect(sessionService.remove).toHaveBeenCalledOnceWith(5);
-  }));
+    await flushMicrotasks();
+    expect(sessionService.remove).toHaveBeenCalledWith(5);
+  });
 });

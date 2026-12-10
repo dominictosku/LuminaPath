@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit, ViewEncapsulation, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnDestroy, OnInit, ViewEncapsulation, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { IonContent, IonIcon, IonLabel, IonSegment, IonSegmentButton } from '@ionic/angular/standalone';
@@ -30,6 +30,7 @@ import { QuestSkillsViewComponent } from '../views/quest-skills-view/quest-skill
   selector: 'app-quest-board',
   templateUrl: './quest-board.page.html',
   styleUrls: ['./quest-board.page.scss'],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [QuestBoardFeedbackService, QuestBoardStore],
   // Quest-board ships a single coherent visual system whose selectors are well
   // namespaced (`.quest-*`, `.skill-*`). Loading them globally on this route
@@ -53,6 +54,7 @@ export class QuestBoardPage implements OnInit, OnDestroy {
   protected readonly store = inject(QuestBoardStore);
   protected readonly feedback = inject(QuestBoardFeedbackService);
   private readonly route = inject(ActivatedRoute);
+  private readonly cdr = inject(ChangeDetectorRef);
 
   // Option lists + label lookups the shared detail sheet needs.
   protected readonly typeOptions = [...QUEST_TYPE_OPTIONS];
@@ -70,6 +72,7 @@ export class QuestBoardPage implements OnInit, OnDestroy {
     this.routeSub = this.route.queryParamMap.subscribe((params) => {
       const questId = Number(params.get('questId'));
       this.store.focusQuest(Number.isInteger(questId) && questId > 0 ? questId : null);
+      this.cdr.markForCheck();
     });
   }
 
@@ -78,6 +81,7 @@ export class QuestBoardPage implements OnInit, OnDestroy {
   // (e.g. a game's detail page) appear when the user returns here.
   ionViewWillEnter(): void {
     void this.store.load();
+    this.cdr.markForCheck();
   }
 
   ngOnDestroy(): void {

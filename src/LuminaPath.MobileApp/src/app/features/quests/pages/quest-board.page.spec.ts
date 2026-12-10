@@ -1,3 +1,4 @@
+import { SpyObj, createSpyObj } from 'src/app/testing/vitest-helpers';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { of } from 'rxjs';
@@ -21,16 +22,16 @@ function makeBoard(overrides: Partial<QuestBoardState> = {}): QuestBoardState {
 
 describe('QuestBoardPage', () => {
   let fixture: ComponentFixture<QuestBoardPage>;
-  let questBoardService: jasmine.SpyObj<QuestBoardService>;
-  let myGameService: jasmine.SpyObj<MyGameService>;
+  let questBoardService: SpyObj<QuestBoardService>;
+  let myGameService: SpyObj<MyGameService>;
 
   beforeEach(() => {
     localStorage.clear();
 
-    questBoardService = jasmine.createSpyObj<QuestBoardService>('QuestBoardService', ['getBoard']);
-    myGameService = jasmine.createSpyObj<MyGameService>('MyGameService', ['getAll']);
-    questBoardService.getBoard.and.resolveTo(makeBoard());
-    myGameService.getAll.and.returnValue(of({ data: [], pageIndex: 1, totalPages: 1 } as any));
+    questBoardService = createSpyObj<QuestBoardService>(['getBoard']);
+    myGameService = createSpyObj<MyGameService>(['getAll']);
+    questBoardService.getBoard.mockResolvedValue(makeBoard());
+    myGameService.getAll.mockReturnValue(of({ data: [], pageIndex: 1, totalPages: 1 } as any));
 
     TestBed.configureTestingModule({
       imports: [QuestBoardPage],

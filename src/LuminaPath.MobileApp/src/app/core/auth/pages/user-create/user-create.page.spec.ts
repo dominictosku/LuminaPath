@@ -1,3 +1,4 @@
+import { SpyObj, createSpyObj } from 'src/app/testing/vitest-helpers';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { of } from 'rxjs';
@@ -8,12 +9,12 @@ import { UserCreatePage } from './user-create.page';
 describe('UserCreatePage', () => {
   let component: UserCreatePage;
   let fixture: ComponentFixture<UserCreatePage>;
-  let authService: jasmine.SpyObj<AuthService>;
-  let navigateSpy: jasmine.Spy;
+  let authService: SpyObj<AuthService>;
+  let navigateSpy: ReturnType<typeof vi.spyOn>;
 
   beforeEach(async () => {
-    authService = jasmine.createSpyObj<AuthService>('AuthService', ['register']);
-    authService.register.and.returnValue(of(registerResult({ created: true })));
+    authService = createSpyObj<AuthService>(['register']);
+    authService.register.mockReturnValue(of(registerResult({ created: true })));
 
     await TestBed.configureTestingModule({
       imports: [UserCreatePage],
@@ -23,7 +24,7 @@ describe('UserCreatePage', () => {
       ],
     }).compileComponents();
 
-    navigateSpy = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+    navigateSpy = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
     fixture = TestBed.createComponent(UserCreatePage);
     component = fixture.componentInstance;
@@ -43,7 +44,7 @@ describe('UserCreatePage', () => {
 
     expect(authService.register).not.toHaveBeenCalled();
     expect(component.errorMessage).toContain('match');
-    expect(component.registrationComplete).toBeFalse();
+    expect(component.registrationComplete).toBe(false);
   });
 
   it('blocks submit when the password is shorter than the policy minimum', async () => {
@@ -65,7 +66,7 @@ describe('UserCreatePage', () => {
     await component.register();
 
     expect(authService.register).toHaveBeenCalledWith('user@example.com', 'StrongP@ssw0rd');
-    expect(component.registrationComplete).toBeTrue();
+    expect(component.registrationComplete).toBe(true);
     // Sensitive fields are wiped after a successful registration so the
     // bfcache can't leak them.
     expect(component.password).toBe('');
@@ -77,7 +78,7 @@ describe('UserCreatePage', () => {
   });
 
   it('surfaces backend validation errors on the form', async () => {
-    authService.register.and.returnValue(of(registerResult({
+    authService.register.mockReturnValue(of(registerResult({
       created: false,
       errors: [
         { field: 'Password', message: 'Passwords must be at least 10 characters.' },
@@ -91,7 +92,7 @@ describe('UserCreatePage', () => {
 
     await component.register();
 
-    expect(component.registrationComplete).toBeFalse();
+    expect(component.registrationComplete).toBe(false);
     expect(component.fieldErrors.length).toBe(2);
     expect(component.errorMessage).toContain('issues below');
   });

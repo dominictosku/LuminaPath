@@ -1,5 +1,5 @@
 
-import { Component, DestroyRef, OnInit, effect, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnInit, effect, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { MediaPosterComponent } from 'src/app/shared/components/media-poster/media-poster.component';
@@ -39,6 +39,7 @@ const SEASONS = [
   selector: 'app-browse',
   templateUrl: './browse.page.html',
   styleUrls: ['./browse.page.scss'],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     FormsModule,
     RouterLink,
@@ -58,6 +59,7 @@ export class BrowsePage implements OnInit {
   private readonly browseService = inject(BrowseService);
   private readonly mediaModeService = inject(MediaModeService);
   private readonly mediaLibrary = inject(MediaLibraryFacade);
+  private readonly cdr = inject(ChangeDetectorRef);
   readonly mediaView = inject(MediaLibraryViewService);
 
   selectedKind: BrowseKind = 'games';
@@ -99,6 +101,7 @@ export class BrowsePage implements OnInit {
         lastSyncedKind = mode.id;
         this.selectedKind = mode.id;
       }
+      this.cdr.markForCheck();
     });
   }
 
@@ -212,12 +215,14 @@ export class BrowsePage implements OnInit {
         this.selectedGameMonth = this.latestMonth(this.games) ?? startOfMonth(new Date());
         this.selectedAnimeSeason = this.latestSeason(this.animes) ?? this.startOfSeason(new Date());
         this.isLoading = false;
+        this.cdr.markForCheck();
       },
       error: () => {
         this.games = [];
         this.animes = [];
         this.errorMessage = 'Browse could not be loaded.';
         this.isLoading = false;
+        this.cdr.markForCheck();
       },
     });
   }
@@ -280,10 +285,12 @@ export class BrowsePage implements OnInit {
         this.isAddDialogOpen = false;
         this.selectedItem = null;
         this.selectedMedia = null;
+        this.cdr.markForCheck();
       },
       error: (error) => {
         this.errorMessage = this.addGameErrorMessage(error);
         this.addingItemKeys.delete(this.itemKey(item));
+        this.cdr.markForCheck();
       },
     });
   }

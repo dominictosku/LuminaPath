@@ -57,7 +57,7 @@ describe('MyGameService', () => {
       gameId: 42,
       ...details,
     });
-    expect(req.request.withCredentials).toBeTrue();
+    expect(req.request.withCredentials).toBe(true);
 
     const fakeResponse = { id: 7, gameId: 42, status: 1 } as unknown as MyGame;
     req.flush(fakeResponse);
@@ -67,7 +67,7 @@ describe('MyGameService', () => {
   it('addToLibrary surfaces backend errors to the subscriber', () => {
     let errorPayload: unknown;
     service.addToLibrary(1, { status: 1, timeSpend: 0 }).subscribe({
-      next: () => fail('expected an error'),
+      next: () => expect.fail('expected an error'),
       error: (error) => (errorPayload = error.error),
     });
 
@@ -100,7 +100,7 @@ describe('MyGameService', () => {
 
     const req = httpMock.expectOne(`${endpoint}/7/achievements`);
     expect(req.request.method).toBe('GET');
-    expect(req.request.withCredentials).toBeTrue();
+    expect(req.request.withCredentials).toBe(true);
 
     req.flush([
       {
@@ -123,6 +123,5 @@ describe('MyGameService', () => {
   it('does not issue a request until subscribed', () => {
     service.addToLibrary(1, { status: 1, timeSpend: 0 });
     httpMock.expectNone(endpoint);
-    expect().nothing();
   });
 });

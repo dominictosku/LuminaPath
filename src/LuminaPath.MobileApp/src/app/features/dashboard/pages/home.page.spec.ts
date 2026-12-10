@@ -1,4 +1,5 @@
-import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
+import { SpyObj, createSpyObj, flushMicrotasks } from 'src/app/testing/vitest-helpers';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideIonicAngular } from '@ionic/angular/standalone';
 import { of, throwError } from 'rxjs';
 import { Router, provideRouter } from '@angular/router';
@@ -30,27 +31,27 @@ function pageWithTotal<T>(items: T[], totalCount: number): PaginateResult<T> {
 describe('HomePage', () => {
   let component: HomePage;
   let fixture: ComponentFixture<HomePage>;
-  let gameService: jasmine.SpyObj<GameService>;
-  let animeService: jasmine.SpyObj<AnimeService>;
-  let movieService: jasmine.SpyObj<MovieService>;
-  let seriesService: jasmine.SpyObj<SeriesService>;
-  let sessionService: jasmine.SpyObj<GamingSessionService>;
-  let questBoardService: jasmine.SpyObj<QuestBoardService>;
+  let gameService: SpyObj<GameService>;
+  let animeService: SpyObj<AnimeService>;
+  let movieService: SpyObj<MovieService>;
+  let seriesService: SpyObj<SeriesService>;
+  let sessionService: SpyObj<GamingSessionService>;
+  let questBoardService: SpyObj<QuestBoardService>;
 
   beforeEach(() => {
-    gameService = jasmine.createSpyObj<GameService>('GameService', ['getAll']);
-    animeService = jasmine.createSpyObj<AnimeService>('AnimeService', ['getAll']);
-    movieService = jasmine.createSpyObj<MovieService>('MovieService', ['getAll']);
-    seriesService = jasmine.createSpyObj<SeriesService>('SeriesService', ['getAll']);
-    sessionService = jasmine.createSpyObj<GamingSessionService>('GamingSessionService', ['list']);
-    questBoardService = jasmine.createSpyObj<QuestBoardService>('QuestBoardService', ['getBoard']);
+    gameService = createSpyObj<GameService>(['getAll']);
+    animeService = createSpyObj<AnimeService>(['getAll']);
+    movieService = createSpyObj<MovieService>(['getAll']);
+    seriesService = createSpyObj<SeriesService>(['getAll']);
+    sessionService = createSpyObj<GamingSessionService>(['list']);
+    questBoardService = createSpyObj<QuestBoardService>(['getBoard']);
 
-    gameService.getAll.and.returnValue(of(pageOf([])));
-    animeService.getAll.and.returnValue(of(pageOf([])));
-    movieService.getAll.and.returnValue(of(pageOf([])));
-    seriesService.getAll.and.returnValue(of(pageOf([])));
-    sessionService.list.and.returnValue(of([]));
-    questBoardService.getBoard.and.resolveTo({
+    gameService.getAll.mockReturnValue(of(pageOf([])));
+    animeService.getAll.mockReturnValue(of(pageOf([])));
+    movieService.getAll.mockReturnValue(of(pageOf([])));
+    seriesService.getAll.mockReturnValue(of(pageOf([])));
+    sessionService.list.mockReturnValue(of([]));
+    questBoardService.getBoard.mockResolvedValue({
       xp: 0,
       currentStreakDays: 0,
       longestStreakDays: 0,
@@ -79,35 +80,38 @@ describe('HomePage', () => {
 
   it('starts one persistent session and preserves its start on repeated clicks', () => {
     const tracker = TestBed.inject(LiveSessionTrackerService);
-    spyOn(tracker, 'get').and.returnValues(null, { gameId: 7 } as never, { gameId: 7 } as never);
-    const start = spyOn(tracker, 'start');
+    vi.spyOn(tracker, 'get')
+      .mockReturnValueOnce(null)
+      .mockReturnValueOnce({ gameId: 7 } as never)
+      .mockReturnValueOnce({ gameId: 7 } as never);
+    const start = vi.spyOn(tracker, 'start');
     component.games = [{ id: 7, name: 'Hades', myGames: { id: 70 } } as never];
     const item = { id: 7, kind: 'Game', name: 'Hades' } as DashboardMediaItem;
     component.startSession(item);
     component.startSession(item);
-    expect(start).toHaveBeenCalledOnceWith(jasmine.objectContaining({ gameId: 7, myGameId: 70, gameName: 'Hades' }));
+    expect(start).toHaveBeenCalledWith(expect.objectContaining({ gameId: 7, myGameId: 70, gameName: 'Hades' }));
     expect(component.actionMessage).toContain('Session started');
   });
 
   it('opens tracking directly for the selected media kind', () => {
-    const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     component.updateProgress({ id: 12, kind: 'Series' } as DashboardMediaItem);
     expect(navigate).toHaveBeenCalledWith(['/library'], { queryParams: { mediaKind: 'series', editMediaId: 12 } });
   });
 
-  it('should create' , fakeAsync(() => {
+  it('should create' , async () => {
     fixture.detectChanges();
-    tick();
+    await flushMicrotasks();
     expect(component).toBeTruthy();
-  }));
+  });
 
-  it('builds focus and activity items from sessions, quests, releases, and library', fakeAsync(() => {
+  it('builds focus and activity items from sessions, quests, releases, and library', async () => {
     const tomorrow = new Date();
     tomorrow.setDate(tomorrow.getDate() + 1);
     const release = new Date();
     release.setDate(release.getDate() + 8);
 
-    gameService.getAll.and.returnValue(of(pageOf([
+    gameService.getAll.mockReturnValue(of(pageOf([
       {
         id: 7,
         name: 'Hades',
@@ -123,7 +127,7 @@ describe('HomePage', () => {
         myGames: null,
       } as never,
     ])));
-    sessionService.list.and.returnValue(of([
+    sessionService.list.mockReturnValue(of([
       {
         id: 1,
         myGameId: 7,
@@ -136,7 +140,7 @@ describe('HomePage', () => {
         createdAt: new Date().toISOString(),
       },
     ]));
-    questBoardService.getBoard.and.resolveTo({
+    questBoardService.getBoard.mockResolvedValue({
       xp: 0,
       currentStreakDays: 0,
       longestStreakDays: 0,
@@ -160,14 +164,14 @@ describe('HomePage', () => {
     });
 
     fixture.detectChanges();
-    tick();
+    await flushMicrotasks();
 
-    expect(component.focusItems.some((item) => item.title === 'Hades')).toBeTrue();
-    expect(component.activityItems.some((item) => item.title === 'Beat boss')).toBeTrue();
-  }));
+    expect(component.focusItems.some((item) => item.title === 'Hades')).toBe(true);
+    expect(component.activityItems.some((item) => item.title === 'Beat boss')).toBe(true);
+  });
 
-  it('uses server-side library totals instead of the first page length', fakeAsync(() => {
-    gameService.getAll.and.returnValue(of(pageWithTotal([
+  it('uses server-side library totals instead of the first page length', async () => {
+    gameService.getAll.mockReturnValue(of(pageWithTotal([
       {
         id: 1,
         name: 'Loaded Game',
@@ -183,21 +187,21 @@ describe('HomePage', () => {
         myGames: { status: 2, timeSpend: 1, myGameInfo: { trackedHours: 2 } },
       } as never,
     ], 123)));
-    animeService.getAll.and.returnValue(of(pageWithTotal([], 4)));
-    movieService.getAll.and.returnValue(of(pageWithTotal([], 3)));
-    seriesService.getAll.and.returnValue(of(pageWithTotal([], 2)));
+    animeService.getAll.mockReturnValue(of(pageWithTotal([], 4)));
+    movieService.getAll.mockReturnValue(of(pageWithTotal([], 3)));
+    seriesService.getAll.mockReturnValue(of(pageWithTotal([], 2)));
 
     fixture.detectChanges();
-    tick();
+    await flushMicrotasks();
 
-    const gameFilter = gameService.getAll.calls.allArgs().find(([filter]) => filter?.MyMedia)?.[0];
-    expect(gameFilter?.MyMedia).toBeTrue();
+    const gameFilter = gameService.getAll.mock.calls.find(([filter]) => filter?.MyMedia)?.[0];
+    expect(gameFilter?.MyMedia).toBe(true);
     expect(gameFilter?.Paging.Count).toBe(1000);
     expect(component.libraryTotal).toBe(132);
     expect(component.metrics.find((metric) => metric.label === 'Library')?.value).toBe('132');
-  }));
+  });
 
-  it('loads a wider game catalog for the release plan', fakeAsync(() => {
+  it('loads a wider game catalog for the release plan', async () => {
     const ownedGame = {
       id: 1,
       name: 'Owned Game',
@@ -227,22 +231,21 @@ describe('HomePage', () => {
       myGames: null,
     } as never;
 
-    gameService.getAll.and.returnValues(
-      of(pageOf([ownedGame])),
-      of(pageOf([catalogRelease]))
-    );
+    gameService.getAll
+      .mockReturnValueOnce(of(pageOf([ownedGame])))
+      .mockReturnValueOnce(of(pageOf([catalogRelease])));
 
     fixture.detectChanges();
-    tick();
+    await flushMicrotasks();
 
     expect(component.games).toEqual([ownedGame]);
     expect(component.releasePlanGames).toEqual([catalogRelease]);
-    const releasePlanFilter = gameService.getAll.calls.mostRecent().args[0];
-    expect(releasePlanFilter?.MyMedia).toBeFalse();
+    const releasePlanFilter = gameService.getAll.mock.lastCall![0];
+    expect(releasePlanFilter?.MyMedia).toBe(false);
     expect(releasePlanFilter?.Paging.Count).toBe(500);
-  }));
+  });
 
-  it('keeps the dashboard loaded when the release-plan catalog fails', fakeAsync(() => {
+  it('keeps the dashboard loaded when the release-plan catalog fails', async () => {
     const ownedGame = {
       id: 3,
       name: 'Still Loaded',
@@ -258,16 +261,15 @@ describe('HomePage', () => {
       myGames: { status: 2 },
     } as never;
 
-    gameService.getAll.and.returnValues(
-      of(pageOf([ownedGame])),
-      throwError(() => new Error('catalog offline'))
-    );
+    gameService.getAll
+      .mockReturnValueOnce(of(pageOf([ownedGame])))
+      .mockReturnValueOnce(throwError(() => new Error('catalog offline')));
 
     fixture.detectChanges();
-    tick();
+    await flushMicrotasks();
 
     expect(component.games).toEqual([ownedGame]);
     expect(component.releasePlanGames).toEqual([]);
     expect(component.errorMessage).toBe('');
-  }));
+  });
 });

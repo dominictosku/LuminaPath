@@ -49,7 +49,7 @@ describe('weekly schedule builder', () => {
       'session-7',
       'quest-1',
     ]);
-    expect(thursday.find((block) => block.id === 'quest-2-projected-2026-06-11')).toEqual(jasmine.objectContaining({
+    expect(thursday.find((block) => block.id === 'quest-2-projected-2026-06-11')).toEqual(expect.objectContaining({
       projected: true,
       sourceId: 2,
       occurrenceDate: '2026-06-11',
@@ -57,7 +57,7 @@ describe('weekly schedule builder', () => {
       subtitle: 'Projected repeat',
       recurrence: 'weekly',
     }));
-    expect(thursday.find((block) => block.id === 'session-7')).toEqual(jasmine.objectContaining({
+    expect(thursday.find((block) => block.id === 'session-7')).toEqual(expect.objectContaining({
       kind: 'session',
       title: 'Hades',
       subtitle: '90 min',
@@ -125,7 +125,7 @@ describe('weekly schedule builder', () => {
       groupVisibility: { quests: true, sessions: true },
     });
 
-    expect((blocks.get('2026-06-11') ?? []).some((block) => block.projected)).toBeFalse();
+    expect((blocks.get('2026-06-11') ?? []).some((block) => block.projected)).toBe(false);
     expect((blocks.get('2026-06-12') ?? []).map((block) => block.id)).toEqual(['quest-3']);
   });
 });

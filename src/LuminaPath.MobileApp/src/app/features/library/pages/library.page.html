@@ -278,21 +278,25 @@
   (didDismiss)="onDetailModalDismiss($event)"
   aria-label="Media details">
   <ng-template>
-    @if (activeDetail(); as detail) {
-      @switch (detail.kind) {
-        @case ('games') {
-          <app-my-game-details class="ion-page" [gameId]="detail.id" [isModal]="true" (dismiss)="closeDetails()" />
-        }
-        @case ('movies') {
-          <app-movie-details class="ion-page" [movieId]="detail.id" [isModal]="true" (dismiss)="closeDetails()" />
-        }
-        @case ('animes') {
-          <app-anime-details-modal class="ion-page" [mediaId]="detail.id" (dismiss)="closeDetails()" />
-        }
-        @case ('series') {
-          <app-series-details-modal class="ion-page" [mediaId]="detail.id" (dismiss)="closeDetails()" />
+    @defer (when isDetailOpen()) {
+      @if (activeDetail(); as detail) {
+        @switch (detail.kind) {
+          @case ('games') {
+            <app-my-game-details class="ion-page" [gameId]="detail.id" [isModal]="true" (dismiss)="closeDetails()" />
+          }
+          @case ('movies') {
+            <app-movie-details class="ion-page" [movieId]="detail.id" [isModal]="true" (dismiss)="closeDetails()" />
+          }
+          @case ('animes') {
+            <app-anime-details-modal class="ion-page" [mediaId]="detail.id" (dismiss)="closeDetails()" />
+          }
+          @case ('series') {
+            <app-series-details-modal class="ion-page" [mediaId]="detail.id" (dismiss)="closeDetails()" />
+          }
         }
       }
+    } @placeholder {
+      <div class="media-detail-modal__loading" aria-busy="true"></div>
     }
   </ng-template>
 </ion-modal>

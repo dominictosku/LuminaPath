@@ -1,6 +1,5 @@
-import { AfterViewInit, Component, ElementRef, OnInit, ViewChild, inject } from '@angular/core';
-import { FormsModule } from '@angular/forms';
-import { IonContent, IonIcon, IonSegment, IonSegmentButton, IonSpinner } from '@ionic/angular/standalone';
+import { AfterViewInit, ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, OnInit, ViewChild, inject } from '@angular/core';
+import { IonContent, IonIcon, IonSpinner } from '@ionic/angular/standalone';
 import { firstValueFrom } from 'rxjs';
 
 import { MediaFilter } from 'src/app/core/entities/mediaFilter';
@@ -15,16 +14,12 @@ import type {
   QuestRecurrence,
 } from '../../quests/services/quest-board.service';
 import { GamingSession, GamingSessionService } from '../../planning/services/gaming-session.service';
-import {
-  hasRecurrence as hasCalendarRecurrence,
-  shiftForRecurrence,
-} from '../../planning/domain/planning-calendar.helpers';
+import { hasRecurrence as hasCalendarRecurrence } from '../../planning/domain/planning-calendar.helpers';
 import { PlanningCalendarService } from '../../planning/services/planning-calendar.service';
 import type {
   CalendarMode,
   PlanningCalendarDay,
   TimelineEvent,
-  TimelineEventKind,
 } from '../../planning/services/planning-calendar.service';
 import {
   HOUR_HEIGHT,
@@ -64,20 +59,7 @@ import {
   type QuestScheduleDraft,
   type SessionScheduleDraft,
 } from '../domain/weekly-schedule.drafts';
-import {
-  blockDragPayload,
-  blockDragPreview,
-  dragData,
-  dragId,
-  dragPreviewTransform as formatDragPreviewTransform,
-  gameDragPayload,
-  gameDragPreview,
-  questDragPayload,
-  questDragPreview,
-  type DragPayload,
-  type DragPreview,
-  type DragPreviewContent,
-} from '../domain/weekly-schedule.drag';
+import type { DragPayload } from '../domain/weekly-schedule.drag';
 import {
   buildSidebarQuestGroups,
   cloneSessionWindow,
@@ -90,11 +72,16 @@ import {
   type SessionWindow,
   type SidebarQuestGroup,
 } from '../domain/weekly-schedule.view';
-
 import {
   WeeklyScheduleModalsComponent,
   type SlotActionDraft,
 } from '../components/weekly-schedule-modals/weekly-schedule-modals.component';
+import { WeeklyScheduleOverviewComponent } from '../components/weekly-schedule-overview/weekly-schedule-overview.component';
+import {
+  WeeklyScheduleSidebarComponent,
+  type SidebarCalendarGroup,
+} from '../components/weekly-schedule-sidebar/weekly-schedule-sidebar.component';
+import { WeeklyScheduleDragController } from '../services/weekly-schedule-drag.controller';
 
 type CalendarGroupId = WeeklyScheduleCalendarGroupId;
 type ScheduleViewMode = 'planner' | 'overview';
@@ -109,14 +96,14 @@ type ScheduleLoadOptions = {
   selector: 'app-weekly-schedule',
   templateUrl: './weekly-schedule.page.html',
   styleUrls: ['./weekly-schedule.page.scss'],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    FormsModule,
     IonContent,
     IonIcon,
-    IonSegment,
-    IonSegmentButton,
     IonSpinner,
     WeeklyScheduleModalsComponent,
+    WeeklyScheduleOverviewComponent,
+    WeeklyScheduleSidebarComponent,
   ],
 })
 export class WeeklySchedulePage implements OnInit, AfterViewInit {
@@ -125,6 +112,9 @@ export class WeeklySchedulePage implements OnInit, AfterViewInit {
   private myGameService = inject(MyGameService);
   private sessionService = inject(GamingSessionService);
   private planningCalendar = inject(PlanningCalendarService);
+  private readonly cdr = inject(ChangeDetectorRef);
+
+  protected readonly drag = new WeeklyScheduleDragController();
 
   protected readonly hours = Array.from(
     { length: WEEK_END_HOUR - WEEK_START_HOUR },
@@ -159,9 +149,7 @@ export class WeeklySchedulePage implements OnInit, AfterViewInit {
   protected sessionDraftError = '';
   protected pendingQuestId: number | null = null;
   protected pendingGameId: number | null = null;
-  protected dragPreview: DragPreview | null = null;
-  protected activeDropKey: string | null = null;
-  protected readonly groupVisibility: Record<CalendarGroupId, boolean> = {
+  protected groupVisibility: Record<CalendarGroupId, boolean> = {
     quests: true,
     sessions: true,
   };
@@ -173,9 +161,6 @@ export class WeeklySchedulePage implements OnInit, AfterViewInit {
   private overviewSessionRange: SessionWindow | null = null;
   private games: LibraryGameOption[] = [];
   private allGames: Game[] = [];
-  private dragged: DragPayload | null = null;
-  private draggingId: string | null = null;
-  private transparentDragImage: HTMLCanvasElement | null = null;
   private boardLoaded = false;
   private libraryLoaded = false;
   private readonly overviewCachePaddingDays = 42;
@@ -250,6 +235,7 @@ export class WeeklySchedulePage implements OnInit, AfterViewInit {
       if (options.autoScrollCalendar) {
         this.queueCalendarAutoScroll();
       }
+      this.cdr.markForCheck();
     }
   }
 
@@ -305,6 +291,7 @@ export class WeeklySchedulePage implements OnInit, AfterViewInit {
     if (sameWeek) {
       this.rebuildCalendar();
       this.queueCalendarAutoScroll();
+      this.cdr.markForCheck();
       return;
     }
 
@@ -332,11 +319,14 @@ export class WeeklySchedulePage implements OnInit, AfterViewInit {
   }
 
   protected toggleGroup(group: CalendarGroupId): void {
-    this.groupVisibility[group] = !this.groupVisibility[group];
+    this.groupVisibility = {
+      ...this.groupVisibility,
+      [group]: !this.groupVisibility[group],
+    };
     this.rebuildCalendar();
   }
 
-  protected calendarGroups(): { id: CalendarGroupId; label: string; count: number; color: string; icon: string }[] {
+  protected calendarGroups(): SidebarCalendarGroup[] {
     return [
       {
         id: 'quests',
@@ -497,6 +487,7 @@ export class WeeklySchedulePage implements OnInit, AfterViewInit {
       this.draftError = 'Quest could not be saved.';
     } finally {
       this.isSaving = false;
+      this.cdr.markForCheck();
     }
   }
 
@@ -514,6 +505,7 @@ export class WeeklySchedulePage implements OnInit, AfterViewInit {
       this.draftError = 'Schedule could not be cleared.';
     } finally {
       this.isSaving = false;
+      this.cdr.markForCheck();
     }
   }
 
@@ -528,6 +520,7 @@ export class WeeklySchedulePage implements OnInit, AfterViewInit {
       this.draftError = 'Quest could not be deleted.';
     } finally {
       this.isSaving = false;
+      this.cdr.markForCheck();
     }
   }
 
@@ -544,6 +537,7 @@ export class WeeklySchedulePage implements OnInit, AfterViewInit {
       this.draftError = 'Quest could not be updated.';
     } finally {
       this.isSaving = false;
+      this.cdr.markForCheck();
     }
   }
 
@@ -618,6 +612,7 @@ export class WeeklySchedulePage implements OnInit, AfterViewInit {
       this.sessionDraftError = 'Gaming session could not be saved.';
     } finally {
       this.isSaving = false;
+      this.cdr.markForCheck();
     }
   }
 
@@ -639,6 +634,7 @@ export class WeeklySchedulePage implements OnInit, AfterViewInit {
       this.sessionDraftError = 'Gaming session could not be deleted.';
     } finally {
       this.isSaving = false;
+      this.cdr.markForCheck();
     }
   }
 
@@ -657,47 +653,12 @@ export class WeeklySchedulePage implements OnInit, AfterViewInit {
   }
 
   protected dragQuest(event: DragEvent, quest: Quest): void {
-    this.beginDrag(event, questDragPayload(quest), questDragPreview(quest, this.folderColor(quest.folderId)));
-  }
-
-  protected dragGame(event: DragEvent, game: LibraryGameOption): void {
-    this.beginDrag(event, gameDragPayload(game), gameDragPreview(game));
-  }
-
-  protected dragBlock(event: DragEvent, block: WeekScheduleBlock): void {
-    const payload = blockDragPayload(block);
-    if (!payload) return;
-    this.beginDrag(event, payload, blockDragPreview(
-      block,
-      block.projected ? 'Move occurrence' : block.kind === 'quest' ? 'Move quest' : 'Move session',
-    ));
-  }
-
-  protected endDrag(): void {
-    this.clearDragState();
-  }
-
-  protected allowDrop(event: DragEvent, day: WeekScheduleDay, minutes: number): void {
-    if (!this.dragged) return;
-    event.preventDefault();
-    if (event.dataTransfer) {
-      event.dataTransfer.dropEffect = this.dragged.type === 'game' ? 'copy' : 'move';
-    }
-    this.activeDropKey = this.slotKey(day, minutes);
-    this.updateDragPreviewPosition(event);
-  }
-
-  protected clearDropSlot(key: string): void {
-    if (this.activeDropKey === key) {
-      this.activeDropKey = null;
-    }
+    this.drag.dragQuest(event, quest, this.folderColor(quest.folderId));
   }
 
   protected async dropOnSlot(event: DragEvent, day: WeekScheduleDay, minutes: number): Promise<void> {
-    if (!this.dragged) return;
-    event.preventDefault();
-    const payload = this.dragged;
-    this.clearDragState();
+    const payload = this.drag.extractDropPayload(event);
+    if (!payload) return;
 
     if (payload.type === 'quest') {
       const quest = this.quests.find((item) => item.id === payload.questId);
@@ -719,71 +680,6 @@ export class WeeklySchedulePage implements OnInit, AfterViewInit {
     }
 
     await this.createSessionAt(payload.myGameId, day.date, minutes);
-  }
-
-  protected isDraggingItem(id: string): boolean {
-    return this.draggingId === id;
-  }
-
-  protected isActiveDropSlot(day: WeekScheduleDay, minutes: number): boolean {
-    return this.activeDropKey === this.slotKey(day, minutes);
-  }
-
-  protected slotKey(day: WeekScheduleDay, minutes: number): string {
-    return `${day.key}-${minutes}`;
-  }
-
-  protected dragPreviewTransform(): string {
-    return formatDragPreviewTransform(this.dragPreview);
-  }
-
-  private beginDrag(
-    event: DragEvent,
-    payload: DragPayload,
-    preview: DragPreviewContent,
-  ): void {
-    this.dragged = payload;
-    this.draggingId = dragId(payload);
-    this.activeDropKey = null;
-    this.dragPreview = {
-      ...preview,
-      x: event.clientX,
-      y: event.clientY,
-    };
-
-    if (event.dataTransfer) {
-      event.dataTransfer.effectAllowed = payload.type === 'game' ? 'copy' : 'move';
-      event.dataTransfer.setData('text/plain', dragData(payload));
-      this.setTransparentDragImage(event.dataTransfer);
-    }
-  }
-
-  private clearDragState(): void {
-    this.dragged = null;
-    this.dragPreview = null;
-    this.activeDropKey = null;
-    this.draggingId = null;
-  }
-
-  private updateDragPreviewPosition(event: DragEvent): void {
-    if (!this.dragPreview) return;
-    const nextX = event.clientX || this.dragPreview.x;
-    const nextY = event.clientY || this.dragPreview.y;
-    this.dragPreview = {
-      ...this.dragPreview,
-      x: nextX,
-      y: nextY,
-    };
-  }
-
-  private setTransparentDragImage(dataTransfer: DataTransfer): void {
-    if (!this.transparentDragImage) {
-      this.transparentDragImage = document.createElement('canvas');
-      this.transparentDragImage.width = 1;
-      this.transparentDragImage.height = 1;
-    }
-
-    dataTransfer.setDragImage(this.transparentDragImage, 0, 0);
   }
 
   protected blockTop(block: WeekScheduleBlock): number {
@@ -814,10 +710,6 @@ export class WeeklySchedulePage implements OnInit, AfterViewInit {
     return `Plan ${day.label} ${day.dayNumber} at ${timeLabelFromMinutes(minutes)}`;
   }
 
-  protected slotTimeLabel(minutes: number): string {
-    return timeLabelFromMinutes(minutes);
-  }
-
   protected formatBlockTime(block: WeekScheduleBlock): string {
     return formatTimeRange(block.startAt, block.endAt);
   }
@@ -846,38 +738,6 @@ export class WeeklySchedulePage implements OnInit, AfterViewInit {
     return hasCalendarRecurrence(recurrence);
   }
 
-  protected canEditQuestSeries(draft: QuestScheduleDraft): boolean {
-    if (draft.mode !== 'edit') {
-      return false;
-    }
-
-    const quest = this.selectedQuest();
-    return this.hasRecurrence(draft.recurrence)
-      || this.hasRecurrence(quest?.seriesRecurrence)
-      || Boolean(quest?.questSeriesId);
-  }
-
-  protected draftRecurrencePreview(draft: QuestScheduleDraft): string {
-    if (!this.hasRecurrence(draft.recurrence)) {
-      return '';
-    }
-
-    const start = combineDateTime(draft.scheduledDate, draft.startTime);
-    if (!start) {
-      return `${this.recurrenceLabel(draft.recurrence)} repeat`;
-    }
-
-    return `Next ${this.recurrenceLabel(draft.recurrence).toLowerCase()} occurrence: ${this.formatDateTime(shiftForRecurrence(start, draft.recurrence))}`;
-  }
-
-  protected questScheduleLabel(quest: Quest): string {
-    if (!quest.scheduledStartAt || !quest.scheduledEndAt) {
-      return '';
-    }
-
-    return formatTimeRange(quest.scheduledStartAt, quest.scheduledEndAt);
-  }
-
   protected currentTimeTop(): number {
     return this.slotTop(minutesSinceDayStart(new Date()));
   }
@@ -889,10 +749,6 @@ export class WeeklySchedulePage implements OnInit, AfterViewInit {
 
   protected folderColor(folderId: number | null | undefined): string {
     return scheduleFolderColor(this.folders, folderId);
-  }
-
-  protected folderName(folder: QuestFolder | null): string {
-    return folder ? `${folder.emoji} ${folder.name}`.trim() : 'Unfiled';
   }
 
   protected folderOptions(): QuestFolder[] {
@@ -912,40 +768,8 @@ export class WeeklySchedulePage implements OnInit, AfterViewInit {
     return day.key;
   }
 
-  protected trackByOverviewDay(_: number, day: PlanningCalendarDay): string {
-    return day.key;
-  }
-
-  protected trackByOverviewEvent(_: number, event: TimelineEvent): string {
-    return event.id;
-  }
-
   protected trackByBlock(_: number, block: WeekScheduleBlock): string {
     return block.id;
-  }
-
-  protected trackByQuest(_: number, quest: Quest): number {
-    return quest.id;
-  }
-
-  protected trackByQuestGroup(_: number, group: SidebarQuestGroup): string {
-    return group.key;
-  }
-
-  protected trackByGame(_: number, game: LibraryGameOption): number {
-    return game.myGameId;
-  }
-
-  protected overviewEventIcon(kind: TimelineEventKind): string {
-    switch (kind) {
-      case 'release':
-        return 'rocket-outline';
-      case 'quest':
-        return 'flag-outline';
-      case 'session':
-      default:
-        return 'time-outline';
-    }
   }
 
   private rebuildCalendar(): void {
@@ -989,6 +813,7 @@ export class WeeklySchedulePage implements OnInit, AfterViewInit {
     }
 
     this.buildOverviewCalendar();
+    this.cdr.markForCheck();
   }
 
   private setOverviewSessionCache(window: SessionWindow, sessions: GamingSession[]): void {
@@ -1015,6 +840,7 @@ export class WeeklySchedulePage implements OnInit, AfterViewInit {
 
     this.applyQuestMutation(result);
     this.openQuestById(result.quest.id);
+    this.cdr.markForCheck();
   }
 
   private async openProjectedOverviewQuest(event: TimelineEvent, day: PlanningCalendarDay): Promise<void> {
@@ -1036,6 +862,7 @@ export class WeeklySchedulePage implements OnInit, AfterViewInit {
 
     this.applyQuestMutation(result);
     this.openQuestById(result.quest.id);
+    this.cdr.markForCheck();
   }
 
   private async scheduleProjectedOccurrenceAt(
@@ -1059,6 +886,7 @@ export class WeeklySchedulePage implements OnInit, AfterViewInit {
     );
     if (result) {
       this.applyQuestMutation(result);
+      this.cdr.markForCheck();
     }
   }
 
@@ -1077,6 +905,7 @@ export class WeeklySchedulePage implements OnInit, AfterViewInit {
       });
     } catch {
       this.errorMessage = errorMessage;
+      this.cdr.markForCheck();
       return null;
     }
   }
@@ -1105,6 +934,8 @@ export class WeeklySchedulePage implements OnInit, AfterViewInit {
       this.rebuildCalendar();
       this.buildOverviewCalendar();
       this.errorMessage = 'Quest could not be scheduled.';
+    } finally {
+      this.cdr.markForCheck();
     }
   }
 
@@ -1129,6 +960,8 @@ export class WeeklySchedulePage implements OnInit, AfterViewInit {
       this.upsertSession(created);
     } catch {
       this.errorMessage = 'Gaming session could not be planned.';
+    } finally {
+      this.cdr.markForCheck();
     }
   }
 
@@ -1159,6 +992,8 @@ export class WeeklySchedulePage implements OnInit, AfterViewInit {
       this.rebuildCalendar();
       this.buildOverviewCalendar();
       this.errorMessage = 'Gaming session could not be rescheduled.';
+    } finally {
+      this.cdr.markForCheck();
     }
   }
 
@@ -1176,12 +1011,14 @@ export class WeeklySchedulePage implements OnInit, AfterViewInit {
       : this.quests.map((item) => item.id === quest.id ? quest : item);
     this.rebuildCalendar();
     this.buildOverviewCalendar();
+    this.cdr.markForCheck();
   }
 
   private removeQuest(questId: number): void {
     this.quests = this.quests.filter((quest) => quest.id !== questId);
     this.rebuildCalendar();
     this.buildOverviewCalendar();
+    this.cdr.markForCheck();
   }
 
   private upsertSession(session: GamingSession): void {
@@ -1191,6 +1028,7 @@ export class WeeklySchedulePage implements OnInit, AfterViewInit {
     }
     this.rebuildCalendar();
     this.buildOverviewCalendar();
+    this.cdr.markForCheck();
   }
 
   private removeSession(sessionId: number): void {
@@ -1198,16 +1036,7 @@ export class WeeklySchedulePage implements OnInit, AfterViewInit {
     this.overviewSessions = this.overviewSessions.filter((session) => session.id !== sessionId);
     this.rebuildCalendar();
     this.buildOverviewCalendar();
-  }
-
-  private formatDateTime(value: Date): string {
-    return new Intl.DateTimeFormat('en', {
-      weekday: 'short',
-      month: 'short',
-      day: 'numeric',
-      hour: 'numeric',
-      minute: '2-digit',
-    }).format(value);
+    this.cdr.markForCheck();
   }
 
   private libraryFilter(): MediaFilter {

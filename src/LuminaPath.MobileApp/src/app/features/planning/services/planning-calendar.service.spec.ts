@@ -70,7 +70,7 @@ describe('PlanningCalendarService', () => {
     const day = calendar.days.find((item) => item.key === '2026-06-04');
     expect(day?.events.map((event) => event.kind)).toEqual(['session', 'quest', 'release']);
     expect(day?.events.map((event) => event.title)).toEqual(['Hades', 'Prepare route', 'Silksong']);
-    expect(day?.events.find((event) => event.kind === 'quest')).toEqual(jasmine.objectContaining({
+    expect(day?.events.find((event) => event.kind === 'quest')).toEqual(expect.objectContaining({
       sourceId: 3,
       recurrence: 'weekly',
     }));
@@ -119,14 +119,14 @@ describe('PlanningCalendarService', () => {
 
     const projectedDay = calendar.days.find((item) => item.key === '2026-06-11');
     const projectedEvent = projectedDay?.events.find((event) => event.id === 'quest-7-projected-2026-06-11');
-    expect(projectedEvent).toEqual(jasmine.objectContaining({
+    expect(projectedEvent).toEqual(expect.objectContaining({
       id: 'quest-7-projected-2026-06-11',
       sourceId: 7,
       projected: true,
       recurrence: 'weekly',
       subtitle: 'Projected repeat',
     }));
-    expect(calendar.days.flatMap((day) => day.events).some((event) => event.sourceId === 8 && event.projected)).toBeFalse();
+    expect(calendar.days.flatMap((day) => day.events).some((event) => event.sourceId === 8 && event.projected)).toBe(false);
   });
 
   it('clamps monthly projected quests to the target month length', () => {
@@ -148,7 +148,7 @@ describe('PlanningCalendarService', () => {
     });
 
     const projectedDay = calendar.days.find((item) => item.key === '2026-02-28');
-    expect(projectedDay?.events.find((event) => event.sourceId === 9)).toEqual(jasmine.objectContaining({
+    expect(projectedDay?.events.find((event) => event.sourceId === 9)).toEqual(expect.objectContaining({
       id: 'quest-9-projected-2026-02-28',
       projected: true,
       recurrence: 'monthly',

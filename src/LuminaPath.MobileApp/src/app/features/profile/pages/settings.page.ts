@@ -1,5 +1,5 @@
 
-import { Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import {
@@ -25,6 +25,7 @@ type FormState = 'idle' | 'saving' | 'success' | 'error';
   selector: 'app-settings',
   templateUrl: './settings.page.html',
   styleUrls: ['./settings.page.scss'],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     FormsModule,
     RouterLink,
@@ -44,6 +45,7 @@ export class SettingsPage {
   private requestCache = inject(RequestCache);
   private authService = inject(AuthService);
   private router = inject(Router);
+  private readonly cdr = inject(ChangeDetectorRef);
 
   passwordDraft = {
     oldPassword: '',
@@ -89,6 +91,7 @@ export class SettingsPage {
 
     this.passwordState = 'saving';
     this.passwordMessage = '';
+    this.cdr.markForCheck();
 
     try {
       await firstValueFrom(
@@ -100,12 +103,15 @@ export class SettingsPage {
     } catch (error) {
       this.passwordState = 'error';
       this.passwordMessage = errorTextFrom(error) ?? 'Could not change password.';
+    } finally {
+      this.cdr.markForCheck();
     }
   }
 
   async clearReleaseNotifications(): Promise<void> {
     this.notificationsState = 'working';
     this.notificationsMessage = '';
+    this.cdr.markForCheck();
     try {
       await this.releaseNotifications.clearAll();
       this.notificationsMessage = 'Cleared all scheduled release reminders.';
@@ -113,6 +119,7 @@ export class SettingsPage {
       this.notificationsMessage = 'Could not clear release reminders.';
     } finally {
       this.notificationsState = 'idle';
+      this.cdr.markForCheck();
     }
   }
 
@@ -122,6 +129,7 @@ export class SettingsPage {
     this.exportState = 'working';
     this.exportMessage = '';
     this.exportMessageTone = 'neutral';
+    this.cdr.markForCheck();
 
     try {
       const download = await firstValueFrom(this.dataExport.downloadJson());
@@ -133,6 +141,7 @@ export class SettingsPage {
       this.exportMessageTone = 'error';
     } finally {
       this.exportState = 'idle';
+      this.cdr.markForCheck();
     }
   }
 
@@ -155,6 +164,7 @@ export class SettingsPage {
       this.offlineCacheMessage = 'Could not clear the offline cache.';
     } finally {
       this.offlineCacheState = 'idle';
+      this.cdr.markForCheck();
     }
   }
 
@@ -162,8 +172,12 @@ export class SettingsPage {
     if (this.isLoggingOut) return;
 
     this.isLoggingOut = true;
+    this.cdr.markForCheck();
     this.authService.logout()
-      .pipe(finalize(() => (this.isLoggingOut = false)))
+      .pipe(finalize(() => {
+        this.isLoggingOut = false;
+        this.cdr.markForCheck();
+      }))
       .subscribe({
         next: () => this.router.navigate(['/auth/login'], { replaceUrl: true }),
         error: () => {

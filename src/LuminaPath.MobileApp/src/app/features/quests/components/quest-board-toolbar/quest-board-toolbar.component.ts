@@ -1,4 +1,4 @@
-import { Component, OnDestroy, effect, input, model, output } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnDestroy, effect, inject, input, model, output } from '@angular/core';
 import { IonBadge, IonIcon, IonLabel, IonSegment, IonSegmentButton } from '@ionic/angular/standalone';
 
 type QuestFilter = 'today' | 'upcoming' | 'inbox' | 'all';
@@ -26,9 +26,12 @@ export type QuestViewMode = 'cards' | 'compact';
 @Component({
   selector: 'app-quest-board-toolbar',
   templateUrl: './quest-board-toolbar.component.html',
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [IonBadge, IonIcon, IonLabel, IonSegment, IonSegmentButton],
 })
 export class QuestBoardToolbarComponent implements OnDestroy {
+  private readonly cdr = inject(ChangeDetectorRef);
+
   readonly filterOptions = input<FilterOption[]>([]);
   readonly filter = input<QuestFilter>('today');
   readonly searchQuery = model<string>('');
@@ -56,6 +59,7 @@ export class QuestBoardToolbarComponent implements OnDestroy {
       const next = this.searchQuery();
       if (next !== this.inputValue) {
         this.inputValue = next;
+        this.cdr.markForCheck();
       }
     });
   }

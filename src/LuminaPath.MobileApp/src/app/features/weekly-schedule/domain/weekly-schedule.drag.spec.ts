@@ -96,7 +96,7 @@ describe('weekly schedule drag helpers', () => {
   it('builds block preview content and transforms preview position', () => {
     const preview = blockDragPreview(block({ title: 'Raid prep', subtitle: 'Boss route' }), 'Move quest');
 
-    expect(preview).toEqual(jasmine.objectContaining({
+    expect(preview).toEqual(expect.objectContaining({
       kind: 'quest',
       title: 'Raid prep',
       action: 'Move quest',

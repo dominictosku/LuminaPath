@@ -17,7 +17,7 @@ describe('BrowsePage release controls', () => {
     localStorage.clear();
     TestBed.configureTestingModule({providers: [
       {provide: BrowseService, useValue: {getGameReleases: () => of(releases), getAnimeReleases: () => of([])}},
-      {provide: Router, useValue: {navigate: jasmine.createSpy('navigate')}},
+      {provide: Router, useValue: {navigate: vi.fn()}},
       {provide: MediaLibraryFacade, useValue: {}},
     ]});
     TestBed.overrideComponent(BrowsePage, {set: {template: ''}});

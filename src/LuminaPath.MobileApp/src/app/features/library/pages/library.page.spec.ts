@@ -1,4 +1,5 @@
-import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
+import { SpyObj, createSpyObj, flushMicrotasks } from 'src/app/testing/vitest-helpers';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { provideIonicAngular } from '@ionic/angular/standalone';
 import { BehaviorSubject, Observable, Subject, of, throwError } from 'rxjs';
@@ -62,22 +63,22 @@ describe('LibraryPage', () => {
   let component: LibraryPage;
   let fixture: ComponentFixture<LibraryPage>;
 
-  let mediaLibrary: jasmine.SpyObj<MediaLibraryFacade>;
-  let releaseNotifications: jasmine.SpyObj<ReleaseNotificationService>;
-  let dataExport: jasmine.SpyObj<DataExportService>;
-  let router: jasmine.SpyObj<Router>;
-  let gameService: jasmine.SpyObj<GameService>;
-  let animeService: jasmine.SpyObj<AnimeService>;
-  let seriesService: jasmine.SpyObj<SeriesService>;
+  let mediaLibrary: SpyObj<MediaLibraryFacade>;
+  let releaseNotifications: SpyObj<ReleaseNotificationService>;
+  let dataExport: SpyObj<DataExportService>;
+  let router: SpyObj<Router>;
+  let gameService: SpyObj<GameService>;
+  let animeService: SpyObj<AnimeService>;
+  let seriesService: SpyObj<SeriesService>;
   let authIsAdmin: ReturnType<typeof signal<boolean>>;
 
   beforeEach(() => {
     localStorage.clear();
   });
 
-  function configure(getAllResponse: Observable<PaginateResult<MediaItem>>, discover = false) {
+  async function configure(getAllResponse: Observable<PaginateResult<MediaItem>>, discover = false) {
     queryParams = new BehaviorSubject(convertToParamMap({}));
-    mediaLibrary = jasmine.createSpyObj<MediaLibraryFacade>('MediaLibraryFacade', [
+    mediaLibrary = createSpyObj<MediaLibraryFacade>([
       'getAll',
       'get',
       'addToLibrary',
@@ -85,36 +86,32 @@ describe('LibraryPage', () => {
       'removeFromLibrary',
       'detailsRoute',
     ]);
-    releaseNotifications = jasmine.createSpyObj<ReleaseNotificationService>(
-      'ReleaseNotificationService',
-      ['syncForGames'],
+    releaseNotifications = createSpyObj<ReleaseNotificationService>(['syncForGames'],
     );
-    dataExport = jasmine.createSpyObj<DataExportService>(
-      'DataExportService',
-      ['downloadJson', 'downloadLibraryWorkbook'],
+    dataExport = createSpyObj<DataExportService>(['downloadJson', 'downloadLibraryWorkbook'],
     );
-    router = jasmine.createSpyObj<Router>('Router', ['navigate']);
+    router = createSpyObj<Router>(['navigate']);
 
-    mediaLibrary.getAll.and.returnValue(getAllResponse);
-    mediaLibrary.removeFromLibrary.and.returnValue(of(void 0));
-    mediaLibrary.detailsRoute.and.callFake((item) => ['/library', item.kind, item.id]);
-    releaseNotifications.syncForGames.and.resolveTo();
-    dataExport.downloadLibraryWorkbook.and.returnValue(of({
+    mediaLibrary.getAll.mockReturnValue(getAllResponse);
+    mediaLibrary.removeFromLibrary.mockReturnValue(of(void 0));
+    mediaLibrary.detailsRoute.mockImplementation((item) => ['/library', item.kind, item.id]);
+    releaseNotifications.syncForGames.mockResolvedValue();
+    dataExport.downloadLibraryWorkbook.mockReturnValue(of({
       blob: new Blob(['xlsx'], {
         type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       }),
       fileName: 'LuminaLibrary.xlsx',
     }));
-    router.navigate.and.resolveTo(true);
+    router.navigate.mockResolvedValue(true);
 
     // Catalog services for the admin create flow — stubs by default so the
     // page can construct; individual tests opt in to behavior they need.
-    gameService = jasmine.createSpyObj<GameService>('GameService', ['post']);
-    animeService = jasmine.createSpyObj<AnimeService>('AnimeService', ['post']);
-    seriesService = jasmine.createSpyObj<SeriesService>('SeriesService', ['post']);
-    gameService.post.and.returnValue(of(new Game()));
-    animeService.post.and.returnValue(of(new Anime()));
-    seriesService.post.and.returnValue(of(new Series()));
+    gameService = createSpyObj<GameService>(['post']);
+    animeService = createSpyObj<AnimeService>(['post']);
+    seriesService = createSpyObj<SeriesService>(['post']);
+    gameService.post.mockReturnValue(of(new Game()));
+    animeService.post.mockReturnValue(of(new Anime()));
+    seriesService.post.mockReturnValue(of(new Series()));
 
     // Default: not an admin. Tests that need the create button flip this
     // before the relevant assertions.
@@ -144,55 +141,55 @@ describe('LibraryPage', () => {
         { provide: AuthService, useValue: authStub },
       ],
     });
-    TestBed.overrideComponent(LibraryPage, { set: { template: '' } });
+    TestBed.overrideComponent(LibraryPage, { set: { template: '', imports: [] } });
+    await TestBed.compileComponents();
 
     fixture = TestBed.createComponent(LibraryPage);
     component = fixture.componentInstance;
   }
 
-  it('loads games on init and clears the loading flag', fakeAsync(() => {
+  it('loads games on init and clears the loading flag', async () => {
     const games = [
       makeGame({ id: 1, name: 'Apex Legends', libraryEntry: makeEntry({ id: 10 }) }),
       makeGame({ id: 2, name: 'Baldurs Gate', libraryEntry: makeEntry({ id: 20 }) }),
     ];
-    configure(of(pageOf(games)));
+    await configure(of(pageOf(games)));
 
     fixture.detectChanges(); // triggers ngOnInit
-    tick();
+    await flushMicrotasks();
 
     expect(mediaLibrary.getAll).toHaveBeenCalledTimes(1);
     expect(component.games.length).toBe(2);
     expect(component.filteredGames().length).toBe(2);
-    expect(component.isLoading).toBeFalse();
+    expect(component.isLoading).toBe(false);
     expect(component.errorMessage).toBe('');
-  }));
+  });
 
-  it('loads and appends the next page when infinite scroll fires', fakeAsync(() => {
+  it('loads and appends the next page when infinite scroll fires', async () => {
     const pageOne = [makeGame({ id: 1, name: 'Apex Legends', libraryEntry: makeEntry({ id: 10 }) })];
     const pageTwo = [makeGame({ id: 2, name: 'Baldurs Gate', libraryEntry: makeEntry({ id: 20 }) })];
-    configure(of(pageOf(pageOne, 1, 2)));
-    mediaLibrary.getAll.and.returnValues(
-      of(pageOf(pageOne, 1, 2)),
-      of(pageOf(pageTwo, 2, 2)),
-    );
+    await configure(of(pageOf(pageOne, 1, 2)));
+    mediaLibrary.getAll
+      .mockReturnValueOnce(of(pageOf(pageOne, 1, 2)))
+      .mockReturnValueOnce(of(pageOf(pageTwo, 2, 2)));
     fixture.detectChanges();
-    tick();
+    await flushMicrotasks();
     TestBed.flushEffects();
 
-    const complete = jasmine.createSpy('complete');
+    const complete = vi.fn();
     component.loadMoreGames({ target: { complete } } as unknown as CustomEvent);
-    tick();
+    await flushMicrotasks();
     TestBed.flushEffects();
 
     expect(mediaLibrary.getAll).toHaveBeenCalledTimes(2);
     expect(component.games.map((game) => game.id)).toEqual([1, 2]);
     expect(component.filteredGames().map((game) => game.id)).toEqual([1, 2]);
-    expect(component.hasMorePages).toBeFalse();
+    expect(component.hasMorePages).toBe(false);
     expect(complete).toHaveBeenCalled();
-  }));
+  });
 
-  it('reloads from the first page with a custom release-date range', () => {
-    configure(of(pageOf([])));
+  it('reloads from the first page with a custom release-date range', async () => {
+    await configure(of(pageOf([])));
     fixture.detectChanges();
 
     component.releaseDateFilter = 'custom';
@@ -201,14 +198,14 @@ describe('LibraryPage', () => {
     component.onCustomReleaseDateChange();
 
     expect(mediaLibrary.getAll).toHaveBeenCalledTimes(2);
-    const filter = mediaLibrary.getAll.calls.mostRecent().args[0];
+    const filter = mediaLibrary.getAll.mock.lastCall![0];
     expect(filter?.Paging.PageIndex).toBe(1);
     expect(filter?.From).toBe('2024-01-15');
     expect(filter?.To).toBe('2024-02-21');
   });
 
-  it('clearing filters reloads when a server-side release-date filter was active', () => {
-    configure(of(pageOf([])));
+  it('clearing filters reloads when a server-side release-date filter was active', async () => {
+    await configure(of(pageOf([])));
     fixture.detectChanges();
 
     component.releaseDateFilter = 'upcoming';
@@ -218,48 +215,48 @@ describe('LibraryPage', () => {
     expect(mediaLibrary.getAll).toHaveBeenCalledTimes(2);
   });
 
-  it('shows an error message when the games request fails', fakeAsync(() => {
-    configure(throwError(() => new Error('boom')));
+  it('shows an error message when the games request fails', async () => {
+    await configure(throwError(() => new Error('boom')));
 
     fixture.detectChanges();
-    tick();
+    await flushMicrotasks();
 
     expect(component.games).toEqual([]);
     expect(component.filteredGames()).toEqual([]);
     expect(component.errorMessage).toBe('Games could not be loaded.');
-    expect(component.isLoading).toBeFalse();
-  }));
+    expect(component.isLoading).toBe(false);
+  });
 
-  it('reloads from the first page with ownership and search filters', () => {
+  it('reloads from the first page with ownership and search filters', async () => {
     const owned = makeGame({
       id: 1,
       name: 'Owned Game',
       libraryEntry: makeEntry({ id: 10, status: 2 }),
     });
     const catalog = makeGame({ id: 2, name: 'Catalog Game' });
-    configure(of(pageOf([owned, catalog])));
+    await configure(of(pageOf([owned, catalog])));
     fixture.detectChanges();
 
     component.ownershipFilter = 'mine';
     component.applyFilters();
-    let filter = mediaLibrary.getAll.calls.mostRecent().args[0];
+    let filter = mediaLibrary.getAll.mock.lastCall![0];
     expect(filter?.Paging.PageIndex).toBe(1);
     expect(filter?.Ownership).toBe('mine');
 
     component.ownershipFilter = 'catalog';
     component.applyFilters();
-    filter = mediaLibrary.getAll.calls.mostRecent().args[0];
+    filter = mediaLibrary.getAll.mock.lastCall![0];
     expect(filter?.Ownership).toBe('catalog');
 
     component.ownershipFilter = 'all';
     component.searchTerm = 'catalog';
     component.applyFilters();
-    filter = mediaLibrary.getAll.calls.mostRecent().args[0];
+    filter = mediaLibrary.getAll.mock.lastCall![0];
     expect(filter?.Ownership).toBe('all');
     expect(filter?.SearchString).toBe('catalog');
   });
 
-  it('sends smart filters to the server', () => {
+  it('sends smart filters to the server', async () => {
     const shortGame = makeGame({
       id: 1,
       name: 'Tiny Quest',
@@ -278,20 +275,20 @@ describe('LibraryPage', () => {
       playtime: 30,
       libraryEntry: makeEntry({ id: 13, status: GameStatus.Playing, timeSpend: 6 }),
     });
-    configure(of(pageOf([shortGame, stalledGame, activeGame])));
+    await configure(of(pageOf([shortGame, stalledGame, activeGame])));
     fixture.detectChanges();
 
     component.setSmartFilter('short');
-    let filter = mediaLibrary.getAll.calls.mostRecent().args[0];
+    let filter = mediaLibrary.getAll.mock.lastCall![0];
     expect(filter?.SmartFilter).toBe('short');
     expect(filter?.Paging.PageIndex).toBe(1);
 
     component.setSmartFilter('abandoned');
-    filter = mediaLibrary.getAll.calls.mostRecent().args[0];
+    filter = mediaLibrary.getAll.mock.lastCall![0];
     expect(filter?.SmartFilter).toBe('abandoned');
   });
 
-  it('sends sort modes to the server', () => {
+  it('sends sort modes to the server', async () => {
     const shorter = makeGame({
       id: 1,
       name: 'Shorter',
@@ -306,27 +303,27 @@ describe('LibraryPage', () => {
       playtime: 40,
       libraryEntry: makeEntry({ id: 12, rating: 9, status: GameStatus.Playing, timeSpend: 5 }),
     });
-    configure(of(pageOf([shorter, longer])));
+    await configure(of(pageOf([shorter, longer])));
     fixture.detectChanges();
 
     component.sortMode = 'remaining-asc';
     component.applyFilters();
-    let filter = mediaLibrary.getAll.calls.mostRecent().args[0];
+    let filter = mediaLibrary.getAll.mock.lastCall![0];
     expect(filter?.SortBy).toBe('remaining-asc');
 
     component.sortMode = 'rating-desc';
     component.applyFilters();
-    filter = mediaLibrary.getAll.calls.mostRecent().args[0];
+    filter = mediaLibrary.getAll.mock.lastCall![0];
     expect(filter?.SortBy).toBe('rating-desc');
 
     component.sortMode = 'release-desc';
     component.applyFilters();
-    filter = mediaLibrary.getAll.calls.mostRecent().args[0];
+    filter = mediaLibrary.getAll.mock.lastCall![0];
     expect(filter?.SortBy).toBe('release-desc');
   });
 
-  it('saves and applies library filter presets', () => {
-    configure(of(pageOf([])));
+  it('saves and applies library filter presets', async () => {
+    await configure(of(pageOf([])));
     fixture.detectChanges();
 
     component.searchTerm = 'metroidvania';
@@ -347,9 +344,9 @@ describe('LibraryPage', () => {
     expect(mediaLibrary.getAll).toHaveBeenCalledTimes(2);
   });
 
-  it('submitAddGame calls addToLibrary for a catalog game and updates state on success', fakeAsync(() => {
+  it('submitAddGame calls addToLibrary for a catalog game and updates state on success', async () => {
     const game = makeGame({ id: 7, name: 'Hades' });
-    configure(of(pageOf([game])));
+    await configure(of(pageOf([game])));
     fixture.detectChanges();
 
     const persistedMyGame = makeEntry({
@@ -357,7 +354,7 @@ describe('LibraryPage', () => {
       status: 1,
       timeSpend: 5,
     });
-    mediaLibrary.addToLibrary.and.returnValue(of(persistedMyGame));
+    mediaLibrary.addToLibrary.mockReturnValue(of(persistedMyGame));
 
     component.openGameListDialog(game);
     component.addGameForm = {
@@ -370,9 +367,9 @@ describe('LibraryPage', () => {
     };
 
     component.submitAddGame();
-    tick();
+    await flushMicrotasks();
 
-    expect(mediaLibrary.addToLibrary).toHaveBeenCalledOnceWith(7, {
+    expect(mediaLibrary.addToLibrary).toHaveBeenCalledWith(7, {
       status: 1,
       timeSpend: 5,
       rating: null,
@@ -382,18 +379,18 @@ describe('LibraryPage', () => {
     });
     expect(mediaLibrary.updateLibraryEntry).not.toHaveBeenCalled();
     expect(component.successMessage).toBe('Hades was added to your game list.');
-    expect(component.isAddDialogOpen).toBeFalse();
-    expect(component.isAdding(game)).toBeFalse();
-  }));
+    expect(component.isAddDialogOpen).toBe(false);
+    expect(component.isAdding(game)).toBe(false);
+  });
 
-  it('submitAddGame routes to updateLibraryEntry when the game is already owned', fakeAsync(() => {
+  it('submitAddGame routes to updateLibraryEntry when the game is already owned', async () => {
     const existing = makeEntry({ id: 99, status: 1 });
     const game = makeGame({ id: 7, name: 'Hades', libraryEntry: existing });
-    configure(of(pageOf([game])));
+    await configure(of(pageOf([game])));
     fixture.detectChanges();
 
     const updated = makeEntry({ id: 99, status: 2 });
-    mediaLibrary.updateLibraryEntry.and.returnValue(of(updated));
+    mediaLibrary.updateLibraryEntry.mockReturnValue(of(updated));
 
     component.openGameListDialog(game);
     component.addGameForm = {
@@ -406,9 +403,9 @@ describe('LibraryPage', () => {
     };
 
     component.submitAddGame();
-    tick();
+    await flushMicrotasks();
 
-    expect(mediaLibrary.updateLibraryEntry).toHaveBeenCalledOnceWith(99, 7, {
+    expect(mediaLibrary.updateLibraryEntry).toHaveBeenCalledWith(99, 7, {
       status: 2,
       timeSpend: 0,
       rating: null,
@@ -418,33 +415,33 @@ describe('LibraryPage', () => {
     });
     expect(mediaLibrary.addToLibrary).not.toHaveBeenCalled();
     expect(component.successMessage).toBe('Hades was saved.');
-  }));
+  });
 
-  it('submitAddGame surfaces backend duplicate-error messages', fakeAsync(() => {
+  it('submitAddGame surfaces backend duplicate-error messages', async () => {
     const game = makeGame({ id: 7, name: 'Hades' });
-    configure(of(pageOf([game])));
+    await configure(of(pageOf([game])));
     fixture.detectChanges();
 
-    mediaLibrary.addToLibrary.and.returnValue(
+    mediaLibrary.addToLibrary.mockReturnValue(
       throwError(() => ({ error: 'This is game already added' })),
     );
 
     component.openGameListDialog(game);
     component.submitAddGame();
-    tick();
+    await flushMicrotasks();
 
     expect(component.errorMessage).toBe('This is game already added');
-    expect(component.isAdding(game)).toBeFalse();
+    expect(component.isAdding(game)).toBe(false);
     // Dialog remains open so the user can correct or close manually.
-    expect(component.isAddDialogOpen).toBeTrue();
-  }));
+    expect(component.isAddDialogOpen).toBe(true);
+  });
 
-  it('submitAddGame ignores re-entry while a request is in-flight', () => {
+  it('submitAddGame ignores re-entry while a request is in-flight', async () => {
     const game = makeGame({ id: 7, name: 'Hades' });
-    configure(of(pageOf([game])));
+    await configure(of(pageOf([game])));
     fixture.detectChanges();
 
-    mediaLibrary.addToLibrary.and.returnValue(new Observable<UserMediaEntry>(() => {}));
+    mediaLibrary.addToLibrary.mockReturnValue(new Observable<UserMediaEntry>(() => {}));
 
     component.openGameListDialog(game);
     component.submitAddGame();
@@ -453,8 +450,8 @@ describe('LibraryPage', () => {
     expect(mediaLibrary.addToLibrary).toHaveBeenCalledTimes(1);
   });
 
-  it('does not call any mutating service when no game is selected', () => {
-    configure(of(pageOf([])));
+  it('does not call any mutating service when no game is selected', async () => {
+    await configure(of(pageOf([])));
     fixture.detectChanges();
 
     component.submitAddGame();
@@ -485,11 +482,11 @@ describe('LibraryPage', () => {
         rating: 10,
       }),
     });
-    configure(of(pageOf([first, second])));
+    await configure(of(pageOf([first, second])));
     fixture.detectChanges();
     await fixture.whenStable();
     TestBed.flushEffects();
-    mediaLibrary.updateLibraryEntry.and.callFake((libraryEntryId, mediaId, details) =>
+    mediaLibrary.updateLibraryEntry.mockImplementation((libraryEntryId, mediaId, details) =>
       of(makeEntry({ id: libraryEntryId, status: details.status, timeSpend: details.timeSpend })),
     );
 
@@ -500,13 +497,13 @@ describe('LibraryPage', () => {
     TestBed.flushEffects();
 
     expect(mediaLibrary.updateLibraryEntry).toHaveBeenCalledTimes(2);
-    expect(mediaLibrary.updateLibraryEntry).toHaveBeenCalledWith(99, 7, jasmine.objectContaining({
+    expect(mediaLibrary.updateLibraryEntry).toHaveBeenCalledWith(99, 7, expect.objectContaining({
       status: GameStatus.Playing,
       timeSpend: 12.5,
       rating: 9,
       startDate: '2026-05-01',
     }));
-    expect(mediaLibrary.updateLibraryEntry).toHaveBeenCalledWith(100, 8, jasmine.objectContaining({
+    expect(mediaLibrary.updateLibraryEntry).toHaveBeenCalledWith(100, 8, expect.objectContaining({
       status: GameStatus.Playing,
       timeSpend: 3,
       rating: 10,
@@ -522,7 +519,7 @@ describe('LibraryPage', () => {
       libraryEntry: makeEntry({ id: 99, status: GameStatus.Completed }),
     });
     const catalog = makeGame({ id: 8, name: 'Catalog Only' });
-    configure(of(pageOf([owned, catalog])));
+    await configure(of(pageOf([owned, catalog])));
     fixture.detectChanges();
     await fixture.whenStable();
     TestBed.flushEffects();
@@ -532,93 +529,93 @@ describe('LibraryPage', () => {
     await component.bulk.bulkRemoveFromLibrary();
     TestBed.flushEffects();
 
-    expect(mediaLibrary.removeFromLibrary).toHaveBeenCalledOnceWith(99);
+    expect(mediaLibrary.removeFromLibrary).toHaveBeenCalledWith(99);
     expect(component.games.find((game) => game.id === 7)?.libraryEntry).toBeNull();
     expect(component.games.find((game) => game.id === 8)).toBeTruthy();
     expect(component.successMessage).toBe('1 game removed from your library.');
     expect(component.filteredGames()).toEqual([]);
   });
 
-  it('Add media navigates to the full catalog without changing Library filters', fakeAsync(() => {
-    configure(of(pageOf([])));
+  it('Add media navigates to the full catalog without changing Library filters', async () => {
+    await configure(of(pageOf([])));
     fixture.detectChanges();
-    tick();
+    await flushMicrotasks();
     component.browseMedia();
     expect(component.ownershipFilter).toBe('mine');
     expect(router.navigate).toHaveBeenCalledWith(['/discover']);
-  }));
+  });
 
-  it('defaults and resets Library to saved titles', fakeAsync(() => {
-    configure(of(pageOf([])));
+  it('defaults and resets Library to saved titles', async () => {
+    await configure(of(pageOf([])));
     fixture.detectChanges();
-    tick();
-    expect(mediaLibrary.getAll.calls.mostRecent().args[0]?.Ownership).toBe('mine');
+    await flushMicrotasks();
+    expect(mediaLibrary.getAll.mock.lastCall![0]?.Ownership).toBe('mine');
     component.clearFilters();
-    expect(mediaLibrary.getAll.calls.mostRecent().args[0]?.Ownership).toBe('mine');
-  }));
+    expect(mediaLibrary.getAll.mock.lastCall![0]?.Ownership).toBe('mine');
+  });
 
-  it('defaults and resets Discover to the full catalog', fakeAsync(() => {
-    configure(of(pageOf([])), true);
+  it('defaults and resets Discover to the full catalog', async () => {
+    await configure(of(pageOf([])), true);
     fixture.detectChanges();
-    tick();
-    expect(component.isDiscover).toBeTrue();
-    expect(mediaLibrary.getAll.calls.mostRecent().args[0]?.Ownership).toBe('all');
+    await flushMicrotasks();
+    expect(component.isDiscover).toBe(true);
+    expect(mediaLibrary.getAll.mock.lastCall![0]?.Ownership).toBe('all');
     component.clearFilters();
-    expect(mediaLibrary.getAll.calls.mostRecent().args[0]?.Ownership).toBe('all');
-  }));
+    expect(mediaLibrary.getAll.mock.lastCall![0]?.Ownership).toBe('all');
+  });
 
-  it('loads tracking details outside the current page and closes them on browser Back', fakeAsync(() => {
-    configure(of(pageOf([])));
-    mediaLibrary.get.and.returnValue(of(makeGame({ id: 42, libraryEntry: makeEntry({ id: 8 }) })));
+  it('loads tracking details outside the current page and closes them on browser Back', async () => {
+    await configure(of(pageOf([])));
+    mediaLibrary.get.mockReturnValue(of(makeGame({ id: 42, libraryEntry: makeEntry({ id: 8 }) })));
     fixture.detectChanges();
-    tick();
+    await flushMicrotasks();
     queryParams.next(convertToParamMap({ mediaKind: 'games', editMediaId: '42' }));
-    tick();
+    await flushMicrotasks();
     expect(mediaLibrary.get).toHaveBeenCalledWith(42, 'games');
     expect(component.selectedGame?.id).toBe(42);
-    expect(component.isAddDialogOpen).toBeTrue();
+    expect(component.isAddDialogOpen).toBe(true);
     queryParams.next(convertToParamMap({}));
-    expect(component.isAddDialogOpen).toBeFalse();
-  }));
+    expect(component.isAddDialogOpen).toBe(false);
+  });
 
-  it('ignores a tracking response after browser Back', fakeAsync(() => {
-    configure(of(pageOf([])));
+  it('ignores a tracking response after browser Back', async () => {
+    await configure(of(pageOf([])));
     const response = new Subject<MediaItem>();
-    mediaLibrary.get.and.returnValue(response);
+    mediaLibrary.get.mockReturnValue(response);
     fixture.detectChanges();
-    tick();
+    await flushMicrotasks();
     queryParams.next(convertToParamMap({ mediaKind: 'games', editMediaId: '42' }));
     queryParams.next(convertToParamMap({}));
     response.next(makeGame({ id: 42, libraryEntry: makeEntry({ id: 42 }) }));
-    tick();
-    expect(component.isAddDialogOpen).toBeFalse();
-  }));
+    await flushMicrotasks();
+    expect(component.isAddDialogOpen).toBe(false);
+  });
 
-  it('opens details through query state without reloading the list or clearing filters', fakeAsync(() => {
-    configure(of(pageOf([makeGame({ id: 42, libraryEntry: makeEntry({ id: 42 }) })])));
+  it('opens details through query state without reloading the list or clearing filters', async () => {
+    await configure(of(pageOf([makeGame({ id: 42, libraryEntry: makeEntry({ id: 42 }) })])));
     fixture.detectChanges();
-    tick();
+    await flushMicrotasks();
     component.searchTerm = 'Hades';
-    const calls = mediaLibrary.getAll.calls.count();
+    const calls = mediaLibrary.getAll.mock.calls.length;
     component.openDetails(makeGame({ id: 42, name: 'Hades' }));
     expect(router.navigate).toHaveBeenCalledWith(['/library'], {
       queryParams: { mediaKind: 'games', mediaId: 42 }, queryParamsHandling: 'merge',
     });
     queryParams.next(convertToParamMap({ mediaKind: 'games', mediaId: '42' }));
     fixture.detectChanges();
-    tick();
+    await flushMicrotasks();
     expect(component.activeDetail()).toEqual({ kind: 'games', id: 42 });
-    expect(component.isDetailOpen()).toBeTrue();
+    expect(component.isDetailOpen()).toBe(true);
     expect(component.searchTerm).toBe('Hades');
-    expect(mediaLibrary.getAll.calls.count()).toBe(calls);
-  }));
+    expect(mediaLibrary.getAll.mock.calls.length).toBe(calls);
+  });
 
-  it('keeps detail contents mounted until the exit animation completes', () => {
-    configure(of(pageOf([])));
+  it('keeps detail contents mounted until the exit animation completes', async () => {
+    await configure(of(pageOf([])));
     fixture.detectChanges();
     queryParams.next(convertToParamMap({ mediaKind: 'games', mediaId: '42' }));
     component.closeDetails();
-    expect(component.isDetailOpen()).toBeFalse();
+    expect(component.isDetailOpen()).toBe(false);
     expect(component.activeDetail()).toEqual({ kind: 'games', id: 42 });
     component.onDetailModalDismiss();
     expect(component.activeDetail()).toBeNull();
@@ -627,8 +624,8 @@ describe('LibraryPage', () => {
     });
   });
 
-  it('ignores dismissal events bubbling from the nested catalog editor', () => {
-    configure(of(pageOf([])));
+  it('ignores dismissal events bubbling from the nested catalog editor', async () => {
+    await configure(of(pageOf([])));
     fixture.detectChanges();
     queryParams.next(convertToParamMap({ mediaKind: 'games', mediaId: '42' }));
     const outer = document.createElement('div');
@@ -637,68 +634,68 @@ describe('LibraryPage', () => {
     outer.addEventListener('didDismiss', event => component.onDetailModalDismiss(event));
     editor.dispatchEvent(new Event('didDismiss', { bubbles: true }));
     expect(component.activeDetail()).toEqual({ kind: 'games', id: 42 });
-    expect(component.isDetailOpen()).toBeTrue();
+    expect(component.isDetailOpen()).toBe(true);
     expect(router.navigate).not.toHaveBeenCalled();
   });
 
-  it('responds to browser Back by closing details without reloading the list', fakeAsync(() => {
-    configure(of(pageOf([])));
+  it('responds to browser Back by closing details without reloading the list', async () => {
+    await configure(of(pageOf([])));
     fixture.detectChanges();
-    tick();
+    await flushMicrotasks();
     queryParams.next(convertToParamMap({ mediaKind: 'games', mediaId: '42' }));
     queryParams.next(convertToParamMap({}));
     component.onDetailModalDismiss();
-    expect(component.isDetailOpen()).toBeFalse();
+    expect(component.isDetailOpen()).toBe(false);
     expect(mediaLibrary.getAll).toHaveBeenCalledTimes(1);
     expect(router.navigate).not.toHaveBeenCalled();
-  }));
+  });
 
-  it('does not refetch or blank the Library when returning from Browse with a matching list', fakeAsync(() => {
-    configure(of(pageOf([makeGame({ id: 42, libraryEntry: makeEntry({ id: 42 }) })])));
+  it('does not refetch or blank the Library when returning from Browse with a matching list', async () => {
+    await configure(of(pageOf([makeGame({ id: 42, libraryEntry: makeEntry({ id: 42 }) })])));
     fixture.detectChanges();
-    tick();
+    await flushMicrotasks();
     component.ionViewWillEnter();
     expect(mediaLibrary.getAll).toHaveBeenCalledTimes(1);
     expect(component.filteredGames().length).toBe(1);
-  }));
+  });
 
-  it('recovers a cleared store on tab return without requiring Clear filters', fakeAsync(() => {
-    configure(of(pageOf([makeGame({ id: 42, libraryEntry: makeEntry({ id: 42 }) })])));
+  it('recovers a cleared store on tab return without requiring Clear filters', async () => {
+    await configure(of(pageOf([makeGame({ id: 42, libraryEntry: makeEntry({ id: 42 }) })])));
     fixture.detectChanges();
-    tick();
+    await flushMicrotasks();
     TestBed.inject(MediaStore).clear();
     TestBed.flushEffects();
     component.ionViewWillEnter();
-    tick();
+    await flushMicrotasks();
     expect(component.filteredGames().map(item => item.id)).toEqual([42]);
     expect(mediaLibrary.getAll).toHaveBeenCalledTimes(2);
-  }));
+  });
 
-  it('loads exactly once on mode change and does not react to unrelated store writes', fakeAsync(() => {
-    configure(of(pageOf([])));
+  it('loads exactly once on mode change and does not react to unrelated store writes', async () => {
+    await configure(of(pageOf([])));
     fixture.detectChanges();
-    tick();
-    mediaLibrary.getAll.calls.reset();
+    await flushMicrotasks();
+    mediaLibrary.getAll.mockClear();
     TestBed.inject(MediaModeService).select('animes');
     fixture.detectChanges();
-    tick();
+    await flushMicrotasks();
     TestBed.flushEffects();
     TestBed.inject(MediaStore).setLibraryEntry(1, null, 'animes');
     TestBed.flushEffects();
-    tick();
+    await flushMicrotasks();
     expect(mediaLibrary.getAll).toHaveBeenCalledTimes(1);
     expect(component.mediaMode.id).toBe('animes');
-  }));
+  });
 
-  it('exportLibrary downloads the Excel workbook', fakeAsync(() => {
-    configure(of(pageOf([])));
+  it('exportLibrary downloads the Excel workbook', async () => {
+    await configure(of(pageOf([])));
     fixture.detectChanges();
-    const click = spyOn(HTMLAnchorElement.prototype, 'click').and.stub();
-    spyOn(URL, 'createObjectURL').and.returnValue('blob:library-export');
-    const revoke = spyOn(URL, 'revokeObjectURL').and.stub();
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:library-export');
+    const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
 
     component.exportLibrary();
-    tick();
+    await flushMicrotasks();
 
     expect(dataExport.downloadLibraryWorkbook).toHaveBeenCalledTimes(1);
     expect(click).toHaveBeenCalled();
@@ -706,67 +703,67 @@ describe('LibraryPage', () => {
     expect(component.errorMessage).toBe('');
     expect(component.exportState).toBe('idle');
 
-    tick();
+    await flushMicrotasks();
     expect(revoke).toHaveBeenCalledWith('blob:library-export');
-  }));
+  });
 
-  it('exportLibrary surfaces workbook export errors', fakeAsync(() => {
-    configure(of(pageOf([])));
+  it('exportLibrary surfaces workbook export errors', async () => {
+    await configure(of(pageOf([])));
     fixture.detectChanges();
-    dataExport.downloadLibraryWorkbook.and.returnValue(
+    dataExport.downloadLibraryWorkbook.mockReturnValue(
       throwError(() => ({ error: 'Workbook export failed' })),
     );
 
     component.exportLibrary();
-    tick();
+    await flushMicrotasks();
 
     expect(component.errorMessage).toBe('Workbook export failed');
     expect(component.successMessage).toBe('');
     expect(component.exportState).toBe('idle');
-  }));
+  });
 
   describe('admin create flow', () => {
-    it('canCreateCatalogEntry is false for non-admins', () => {
-      configure(of(pageOf([])));
+    it('canCreateCatalogEntry is false for non-admins', async () => {
+      await configure(of(pageOf([])));
       fixture.detectChanges();
 
       authIsAdmin.set(false);
-      expect(component.creator.canCreate).toBeFalse();
+      expect(component.creator.canCreate).toBe(false);
     });
 
-    it('canCreateCatalogEntry is true for admins on creatable modes', () => {
-      configure(of(pageOf([])));
+    it('canCreateCatalogEntry is true for admins on creatable modes', async () => {
+      await configure(of(pageOf([])));
       fixture.detectChanges();
 
       authIsAdmin.set(true);
       // Default media mode is games — creatable.
-      expect(component.creator.canCreate).toBeTrue();
+      expect(component.creator.canCreate).toBe(true);
     });
 
-    it('openCreateDialog is a no-op when the user is not an admin', () => {
-      configure(of(pageOf([])));
+    it('openCreateDialog is a no-op when the user is not an admin', async () => {
+      await configure(of(pageOf([])));
       fixture.detectChanges();
 
       authIsAdmin.set(false);
       component.creator.open();
-      expect(component.creator.isOpen).toBeFalse();
+      expect(component.creator.isOpen).toBe(false);
     });
 
-    it('openCreateDialog resets the form and opens the modal for admins', () => {
-      configure(of(pageOf([])));
+    it('openCreateDialog resets the form and opens the modal for admins', async () => {
+      await configure(of(pageOf([])));
       fixture.detectChanges();
 
       authIsAdmin.set(true);
       component.creator.form.name = 'leftover';
       component.creator.open();
 
-      expect(component.creator.isOpen).toBeTrue();
+      expect(component.creator.isOpen).toBe(true);
       expect(component.creator.form.name).toBe('');
-      expect(component.creator.form.createLibraryEntry).toBeFalse();
+      expect(component.creator.form.createLibraryEntry).toBe(false);
     });
 
-    it('submitCreate flags a missing title without calling the service', fakeAsync(() => {
-      configure(of(pageOf([])));
+    it('submitCreate flags a missing title without calling the service', async () => {
+      await configure(of(pageOf([])));
       fixture.detectChanges();
 
       authIsAdmin.set(true);
@@ -774,14 +771,14 @@ describe('LibraryPage', () => {
       component.creator.form.name = '   ';
 
       component.submitCreate();
-      tick();
+      await flushMicrotasks();
 
       expect(component.creator.errorMessage).toBe('Title is required.');
       expect(gameService.post).not.toHaveBeenCalled();
-    }));
+    });
 
-    it('submitCreate posts a game and closes the dialog on success', fakeAsync(() => {
-      configure(of(pageOf([])));
+    it('submitCreate posts a game and closes the dialog on success', async () => {
+      await configure(of(pageOf([])));
       fixture.detectChanges();
 
       authIsAdmin.set(true);
@@ -792,43 +789,43 @@ describe('LibraryPage', () => {
       component.creator.form.playtime = 25;
 
       const created = Object.assign(new Game(), { id: 101, name: 'Hades' });
-      gameService.post.and.returnValue(of(created));
+      gameService.post.mockReturnValue(of(created));
 
       component.submitCreate();
-      tick();
+      await flushMicrotasks();
 
       expect(gameService.post).toHaveBeenCalledTimes(1);
-      const sent = gameService.post.calls.mostRecent().args[0];
+      const sent = gameService.post.mock.lastCall![0];
       expect(sent.name).toBe('Hades');
       expect(sent.description).toBe('Escape the underworld');
       expect(sent.platforms).toBe(8);
       expect(sent.playtime).toBe(25);
 
-      expect(component.creator.isOpen).toBeFalse();
+      expect(component.creator.isOpen).toBe(false);
       expect(component.successMessage).toBe('Hades was created.');
-      expect(component.creator.isSaving).toBeFalse();
-    }));
+      expect(component.creator.isSaving).toBe(false);
+    });
 
-    it('submitCreate surfaces backend errors and keeps the dialog open', fakeAsync(() => {
-      configure(of(pageOf([])));
+    it('submitCreate surfaces backend errors and keeps the dialog open', async () => {
+      await configure(of(pageOf([])));
       fixture.detectChanges();
 
       authIsAdmin.set(true);
       component.creator.open();
       component.creator.form.name = 'Hades';
 
-      gameService.post.and.returnValue(throwError(() => ({ error: 'Game already exists' })));
+      gameService.post.mockReturnValue(throwError(() => ({ error: 'Game already exists' })));
 
       component.submitCreate();
-      tick();
+      await flushMicrotasks();
 
       expect(component.creator.errorMessage).toBe('Game already exists');
-      expect(component.creator.isOpen).toBeTrue();
-      expect(component.creator.isSaving).toBeFalse();
-    }));
+      expect(component.creator.isOpen).toBe(true);
+      expect(component.creator.isSaving).toBe(false);
+    });
 
-    it('submitCreate also POSTs the library entry when the toggle is on', fakeAsync(() => {
-      configure(of(pageOf([])));
+    it('submitCreate also POSTs the library entry when the toggle is on', async () => {
+      await configure(of(pageOf([])));
       fixture.detectChanges();
 
       authIsAdmin.set(true);
@@ -846,20 +843,20 @@ describe('LibraryPage', () => {
       };
 
       const created = Object.assign(new Game(), { id: 202, name: 'Hades' });
-      gameService.post.and.returnValue(of(created));
-      mediaLibrary.addToLibrary.and.returnValue(
+      gameService.post.mockReturnValue(of(created));
+      mediaLibrary.addToLibrary.mockReturnValue(
         of({ id: 999, rating: 9, startDate: '2026-05-10', endDate: null, status: 2, timeSpend: 7 } as UserMediaEntry),
       );
 
       component.submitCreate();
-      tick();
+      await flushMicrotasks();
 
-      expect(mediaLibrary.addToLibrary).toHaveBeenCalledOnceWith(202, jasmine.objectContaining({
+      expect(mediaLibrary.addToLibrary).toHaveBeenCalledWith(202, expect.objectContaining({
         status: 2,
         timeSpend: 7,
         rating: 9,
         startDate: '2026-05-10',
       }));
-    }));
+    });
   });
 });

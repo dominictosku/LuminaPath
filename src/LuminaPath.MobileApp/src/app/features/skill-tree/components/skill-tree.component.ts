@@ -1,5 +1,5 @@
 
-import { AfterViewInit, ChangeDetectorRef, Component, ElementRef, EventEmitter, Input, NgZone, OnChanges, OnDestroy, Output, SimpleChanges, ViewChild, inject } from '@angular/core';
+import { AfterViewInit, ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, EventEmitter, Input, OnChanges, OnDestroy, Output, SimpleChanges, ViewChild, inject } from '@angular/core';
 import { IonIcon } from '@ionic/angular/standalone';
 import {
   SkillTreeBranch,
@@ -18,13 +18,13 @@ export interface NodeUnlockEvent {
 
 @Component({
   selector: 'app-skill-tree',
+  changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './skill-tree.component.html',
   styleUrls: ['./skill-tree.component.scss'],
   imports: [IonIcon],
 })
 export class SkillTreeComponent implements AfterViewInit, OnChanges, OnDestroy {
   private audio = inject(SkillTreeAudioService);
-  private zone = inject(NgZone);
   private cdr = inject(ChangeDetectorRef);
 
   @ViewChild('canvas', { static: true }) canvasRef!: ElementRef<HTMLCanvasElement>;
@@ -56,18 +56,16 @@ export class SkillTreeComponent implements AfterViewInit, OnChanges, OnDestroy {
       this.startScene();
     }
 
-    this.zone.runOutsideAngular(() => {
-      window.addEventListener('keydown', this.keyHandler);
-      const canvas = this.canvasRef.nativeElement;
-      canvas.addEventListener('mousedown', this.dragHandlerDown);
-      window.addEventListener('mousemove', this.dragHandlerMove);
-      window.addEventListener('mouseup', this.dragHandlerUp);
-    });
+    window.addEventListener('keydown', this.keyHandler);
+    const canvas = this.canvasRef.nativeElement;
+    canvas.addEventListener('mousedown', this.dragHandlerDown);
+    window.addEventListener('mousemove', this.dragHandlerMove);
+    window.addEventListener('mouseup', this.dragHandlerUp);
 
     this.loadingTimerId = window.setTimeout(() => {
       this.loadingTimerId = null;
       this.loading = false;
-      this.cdr.detectChanges();
+      this.cdr.markForCheck();
     }, 600);
   }
 
@@ -86,7 +84,7 @@ export class SkillTreeComponent implements AfterViewInit, OnChanges, OnDestroy {
     }
 
     if (changes['unlockedNodeIds'] && this.scene && this.viewReady) {
-      this.zone.runOutsideAngular(() => this.scene?.setUnlocked(this.unlockedNodeIds));
+      this.scene?.setUnlocked(this.unlockedNodeIds);
     }
   }
 
@@ -212,23 +210,19 @@ export class SkillTreeComponent implements AfterViewInit, OnChanges, OnDestroy {
   trackByPrereq(_: number, p: { id: string }) { return p.id; }
 
   private startScene(): void {
-    this.zone.runOutsideAngular(() => {
-      this.scene = new SkillTreeScene();
-      this.scene.init(this.canvasRef.nativeElement, this.branches, this.unlockedNodeIds);
-      this.scene.on('hover', (picked: SkillTreePickedNode | null) => {
-        this.zone.run(() => {
-          this.hoveredNode = picked;
-        });
-      });
-      this.scene.on('click', (picked: SkillTreePickedNode) => {
-        this.zone.run(() => {
-          this.selectedNode = picked;
-          this.audio.click();
-        });
-      });
-      this.scene.on('whoosh', () => this.audio.whoosh());
-      this.scene.on('hoverSound', () => this.audio.hover());
+    this.scene = new SkillTreeScene();
+    this.scene.init(this.canvasRef.nativeElement, this.branches, this.unlockedNodeIds);
+    this.scene.on('hover', (picked: SkillTreePickedNode | null) => {
+      this.hoveredNode = picked;
+      this.cdr.markForCheck();
     });
+    this.scene.on('click', (picked: SkillTreePickedNode) => {
+      this.selectedNode = picked;
+      this.audio.click();
+      this.cdr.markForCheck();
+    });
+    this.scene.on('whoosh', () => this.audio.whoosh());
+    this.scene.on('hoverSound', () => this.audio.hover());
   }
 
   private restartScene(): void {
@@ -243,13 +237,17 @@ export class SkillTreeComponent implements AfterViewInit, OnChanges, OnDestroy {
     const target = e.target as HTMLElement;
     if (target && (target.tagName === 'INPUT' || target.tagName === 'SELECT' || target.tagName === 'TEXTAREA')) return;
     if (e.key === 'ArrowLeft') {
-      this.zone.run(() => this.shiftBranch(-1));
+      this.shiftBranch(-1);
+      this.cdr.markForCheck();
     } else if (e.key === 'ArrowRight') {
-      this.zone.run(() => this.shiftBranch(1));
+      this.shiftBranch(1);
+      this.cdr.markForCheck();
     } else if (e.key === 'Escape') {
-      this.zone.run(() => this.closeDetail());
+      this.closeDetail();
+      this.cdr.markForCheck();
     } else if (e.key === 'm' || e.key === 'M') {
-      this.zone.run(() => this.toggleMute());
+      this.toggleMute();
+      this.cdr.markForCheck();
     }
   }
 
@@ -261,7 +259,8 @@ export class SkillTreeComponent implements AfterViewInit, OnChanges, OnDestroy {
     if (this.dragStartX === null) return;
     const dx = e.clientX - this.dragStartX;
     if (Math.abs(dx) > 100) {
-      this.zone.run(() => this.shiftBranch(dx < 0 ? 1 : -1));
+      this.shiftBranch(dx < 0 ? 1 : -1);
+      this.cdr.markForCheck();
       this.dragStartX = null;
     }
   }

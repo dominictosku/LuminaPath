@@ -8,7 +8,7 @@ describe('buildAuthenticatorUri', () => {
   it('embeds issuer + account label + secret + standard TOTP params', () => {
     const uri = buildAuthenticatorUri('alice@example.test', 'JBSWY3DPEHPK3PXP');
 
-    expect(uri.startsWith('otpauth://totp/LuminaPath:alice%40example.test?')).toBeTrue();
+    expect(uri.startsWith('otpauth://totp/LuminaPath:alice%40example.test?')).toBe(true);
     expect(uri).toContain('secret=JBSWY3DPEHPK3PXP');
     expect(uri).toContain('issuer=LuminaPath');
     expect(uri).toContain('algorithm=SHA1');
@@ -44,7 +44,7 @@ describe('formatSharedKey', () => {
 describe('authenticatorQrSvg', () => {
   it('returns an SVG markup string for a non-trivial URI', () => {
     const svg = authenticatorQrSvg('otpauth://totp/test?secret=JBSWY3DPEHPK3PXP');
-    expect(svg.startsWith('<svg')).toBeTrue();
+    expect(svg.startsWith('<svg')).toBe(true);
     expect(svg).toContain('</svg>');
   });
 });

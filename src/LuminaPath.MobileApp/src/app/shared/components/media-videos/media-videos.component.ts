@@ -1,4 +1,4 @@
-import { Component, Input, OnChanges, SimpleChanges, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Input, OnChanges, SimpleChanges, inject } from '@angular/core';
 import { AlertController, IonIcon, IonSpinner } from '@ionic/angular/standalone';
 import { firstValueFrom } from 'rxjs';
 import {
@@ -16,6 +16,7 @@ import { MediaVideoUploadComponent } from './media-video-upload/media-video-uplo
   selector: 'app-media-videos',
   templateUrl: './media-videos.component.html',
   styleUrls: ['./media-videos.component.scss'],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [IonIcon, IonSpinner, MediaVideoCardComponent, MediaVideoUploadComponent],
 })
 export class MediaVideosComponent implements OnChanges {
@@ -25,6 +26,7 @@ export class MediaVideosComponent implements OnChanges {
 
   private readonly mediaVideoService = inject(MediaVideoService);
   private readonly alertController = inject(AlertController);
+  private readonly cdr = inject(ChangeDetectorRef);
 
   videos: MediaVideo[] = [];
   isLoading = false;
@@ -49,17 +51,20 @@ export class MediaVideosComponent implements OnChanges {
     const mediaId = this.mediaId;
     if (mediaId == null) {
       this.videos = [];
+      this.cdr.markForCheck();
       return;
     }
 
     this.isLoading = true;
     this.errorMessage = '';
+    this.cdr.markForCheck();
     try {
       this.videos = await firstValueFrom(this.mediaVideoService.list(mediaId));
     } catch (error) {
       this.errorMessage = extractErrorMessage(error, 'Videos could not be loaded.');
     } finally {
       this.isLoading = false;
+      this.cdr.markForCheck();
     }
   }
 
@@ -72,6 +77,7 @@ export class MediaVideosComponent implements OnChanges {
     this.isUploading = true;
     this.errorMessage = '';
     this.uploadMessage = '';
+    this.cdr.markForCheck();
     try {
       await firstValueFrom(this.mediaVideoService.upload({
         mediaId,
@@ -82,11 +88,13 @@ export class MediaVideosComponent implements OnChanges {
       }));
       this.uploadMessage = 'Video uploaded.';
       this.uploadResetKey++;
+      this.cdr.markForCheck();
       await this.loadVideos();
     } catch (error) {
       this.uploadMessage = extractErrorMessage(error, 'Video could not be uploaded.');
     } finally {
       this.isUploading = false;
+      this.cdr.markForCheck();
     }
   }
 
@@ -97,6 +105,7 @@ export class MediaVideosComponent implements OnChanges {
 
     this.isMutating = true;
     this.errorMessage = '';
+    this.cdr.markForCheck();
     try {
       const updated = await firstValueFrom(this.mediaVideoService.update(video.id, update));
       this.videos = this.videos.map((item) => item.id === video.id ? updated : item)
@@ -105,6 +114,7 @@ export class MediaVideosComponent implements OnChanges {
       this.errorMessage = extractErrorMessage(error, 'Video could not be saved.');
     } finally {
       this.isMutating = false;
+      this.cdr.markForCheck();
     }
   }
 
@@ -125,6 +135,7 @@ export class MediaVideosComponent implements OnChanges {
 
     this.isMutating = true;
     this.errorMessage = '';
+    this.cdr.markForCheck();
     try {
       this.videos = await firstValueFrom(
         this.mediaVideoService.reorder(mediaId, nextVideos.map((item) => item.id)),
@@ -133,6 +144,7 @@ export class MediaVideosComponent implements OnChanges {
       this.errorMessage = extractErrorMessage(error, 'Video order could not be saved.');
     } finally {
       this.isMutating = false;
+      this.cdr.markForCheck();
     }
   }
 
@@ -167,6 +179,7 @@ export class MediaVideosComponent implements OnChanges {
   private async deleteVideo(video: MediaVideo): Promise<void> {
     this.isMutating = true;
     this.errorMessage = '';
+    this.cdr.markForCheck();
     try {
       await firstValueFrom(this.mediaVideoService.delete(video.id));
       this.videos = this.videos.filter((item) => item.id !== video.id);
@@ -174,6 +187,7 @@ export class MediaVideosComponent implements OnChanges {
       this.errorMessage = extractErrorMessage(error, 'Video could not be deleted.');
     } finally {
       this.isMutating = false;
+      this.cdr.markForCheck();
     }
   }
 }

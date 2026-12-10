@@ -1,3 +1,4 @@
+import { SpyObj, createSpyObj } from 'src/app/testing/vitest-helpers';
 import { of } from 'rxjs';
 import { DirectMessage } from '../models/friend.model';
 import { DirectMessagesService } from './direct-messages.service';
@@ -24,9 +25,9 @@ function makeMessage(overrides: Partial<DirectMessage> = {}): DirectMessage {
 describe('direct-chat.helpers', () => {
   it('matches messages belonging to the active conversation', () => {
     const msg = makeMessage({ senderId: 'bob', recipientId: 'alice' });
-    expect(involvesConversation(msg, 'bob', 'alice')).toBeTrue();
-    expect(involvesConversation(msg, 'bob', '')).toBeTrue();
-    expect(involvesConversation(msg, 'charlie', 'alice')).toBeFalse();
+    expect(involvesConversation(msg, 'bob', 'alice')).toBe(true);
+    expect(involvesConversation(msg, 'bob', '')).toBe(true);
+    expect(involvesConversation(msg, 'charlie', 'alice')).toBe(false);
   });
 
   it('derives the current user ID from history', () => {
@@ -43,15 +44,15 @@ describe('direct-chat.helpers', () => {
   });
 
   it('falls back to REST when SignalR hub send fails', async () => {
-    const hub = jasmine.createSpyObj<MessagesHubService>('MessagesHubService', ['send']);
-    const rest = jasmine.createSpyObj<DirectMessagesService>('DirectMessagesService', ['send']);
+    const hub = createSpyObj<MessagesHubService>(['send']);
+    const rest = createSpyObj<DirectMessagesService>(['send']);
     const restMsg = makeMessage({ id: 99, content: 'fallback' });
 
-    hub.send.and.returnValue(Promise.reject(new Error('offline')));
-    rest.send.and.returnValue(of(restMsg));
+    hub.send.mockReturnValue(Promise.reject(new Error('offline')));
+    rest.send.mockReturnValue(of(restMsg));
 
     const result = await sendDirectMessageWithFallback(hub, rest, 'bob', 'fallback');
-    expect(result.viaHub).toBeFalse();
+    expect(result.viaHub).toBe(false);
     expect(result.message).toEqual(restMsg);
     expect(rest.send).toHaveBeenCalledWith('bob', 'fallback');
   });

@@ -1,4 +1,4 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
   IonButton,
@@ -24,6 +24,7 @@ import {
   selector: 'app-skill-tree-page',
   templateUrl: './skill-tree.page.html',
   styleUrls: ['./skill-tree.page.scss'],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     RouterLink,
     IonButton,
@@ -36,6 +37,7 @@ import {
 })
 export class SkillTreePage implements OnInit {
   private questBoardService = inject(QuestBoardService);
+  private readonly cdr = inject(ChangeDetectorRef);
 
   board: QuestBoardState | null = null;
   skills: QuestSkill[] = [];
@@ -68,6 +70,7 @@ export class SkillTreePage implements OnInit {
   async load(event?: CustomEvent): Promise<void> {
     this.isLoading = true;
     this.errorMessage = '';
+    this.cdr.markForCheck();
 
     try {
       this.applyBoard(await this.questBoardService.getBoard());
@@ -76,6 +79,7 @@ export class SkillTreePage implements OnInit {
     } finally {
       this.isLoading = false;
       this.completeRefresh(event);
+      this.cdr.markForCheck();
     }
   }
 
@@ -110,6 +114,7 @@ export class SkillTreePage implements OnInit {
 
   private async persistSkills(): Promise<void> {
     this.isSaving = true;
+    this.cdr.markForCheck();
     try {
       const fallback: QuestBoardState = {
         xp: this.xp,
@@ -129,6 +134,7 @@ export class SkillTreePage implements OnInit {
       this.errorMessage = 'Progress could not be saved.';
     } finally {
       this.isSaving = false;
+      this.cdr.markForCheck();
     }
   }
 
@@ -155,9 +161,11 @@ export class SkillTreePage implements OnInit {
 
   private showToast(message: string): void {
     this.toastMessage = message;
+    this.cdr.markForCheck();
     window.setTimeout(() => {
       if (this.toastMessage === message) {
         this.toastMessage = '';
+        this.cdr.markForCheck();
       }
     }, 2600);
   }

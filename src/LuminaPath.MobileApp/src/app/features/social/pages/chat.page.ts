@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { AfterViewChecked, Component, OnDestroy, OnInit, ViewChild, inject } from '@angular/core';
+import { AfterViewChecked, ChangeDetectionStrategy, ChangeDetectorRef, Component, OnDestroy, OnInit, ViewChild, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import {
@@ -31,6 +31,7 @@ import { MessagesHubService } from '../services/messages-hub.service';
   selector: 'app-chat',
   templateUrl: './chat.page.html',
   styleUrls: ['./chat.page.scss'],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     DatePipe,
     FormsModule,
@@ -53,6 +54,7 @@ export class ChatPage implements OnInit, OnDestroy, AfterViewChecked {
   private friendsService = inject(FriendsService);
   private messagesService = inject(DirectMessagesService);
   private hub = inject(MessagesHubService);
+  private readonly cdr = inject(ChangeDetectorRef);
 
   @ViewChild(IonContent) private contentRef?: IonContent;
 
@@ -94,6 +96,7 @@ export class ChatPage implements OnInit, OnDestroy, AfterViewChecked {
       this.errorMessage = 'Could not load conversation.';
     } finally {
       this.isLoading = false;
+      this.cdr.markForCheck();
     }
 
     try {
@@ -125,6 +128,7 @@ export class ChatPage implements OnInit, OnDestroy, AfterViewChecked {
       this.errorMessage = 'Failed to send message.';
     } finally {
       this.isSending = false;
+      this.cdr.markForCheck();
     }
   }
 
@@ -151,6 +155,7 @@ export class ChatPage implements OnInit, OnDestroy, AfterViewChecked {
       this.currentUserId = message.senderId === this.otherUserId ? message.recipientId : message.senderId;
     }
     this.appendIfNew(message);
+    this.cdr.markForCheck();
     if (message.senderId === this.otherUserId) {
       void this.hub.markRead(this.otherUserId).catch(() => undefined);
     }

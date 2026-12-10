@@ -1,4 +1,4 @@
-import { Component, OnChanges, SimpleChanges, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnChanges, SimpleChanges, inject, input } from '@angular/core';
 import {
   IonBadge,
   IonButton,
@@ -15,10 +15,12 @@ import { formatShortDate } from 'src/app/shared/utils/format';
 @Component({
   selector: 'app-game-news',
   templateUrl: './game-news.component.html',
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [IonBadge, IonButton, IonIcon, IonSkeletonText, EmptyStateComponent],
 })
 export class GameNewsComponent implements OnChanges {
   private readonly gameService = inject(GameService);
+  private readonly cdr = inject(ChangeDetectorRef);
 
   readonly gameId = input.required<number>();
   readonly gameName = input<string>('');
@@ -57,6 +59,7 @@ export class GameNewsComponent implements OnChanges {
       this.loaded = true;
     } finally {
       this.isLoading = false;
+      this.cdr.markForCheck();
     }
   }
 

@@ -38,10 +38,22 @@ export class LibraryBulkActions {
   private readonly mediaModeService = inject(MediaModeService);
   private readonly mediaView = inject(MediaLibraryViewService);
 
-  selectionMode = false;
-  selectedItemIds = new Set<number>();
-  bulkStatusValue: number = GameStatus.Playing;
-  isBulkMutating = false;
+  private readonly selectionModeSignal = signal(false);
+  private readonly selectedItemIdsSignal = signal(new Set<number>());
+  private readonly bulkStatusValueSignal = signal<number>(GameStatus.Playing);
+  private readonly isBulkMutatingSignal = signal(false);
+
+  get selectionMode(): boolean { return this.selectionModeSignal(); }
+  set selectionMode(value: boolean) { this.selectionModeSignal.set(value); }
+
+  get selectedItemIds(): Set<number> { return this.selectedItemIdsSignal(); }
+  set selectedItemIds(value: Set<number>) { this.selectedItemIdsSignal.set(value); }
+
+  get bulkStatusValue(): number { return this.bulkStatusValueSignal(); }
+  set bulkStatusValue(value: number) { this.bulkStatusValueSignal.set(value); }
+
+  get isBulkMutating(): boolean { return this.isBulkMutatingSignal(); }
+  set isBulkMutating(value: boolean) { this.isBulkMutatingSignal.set(value); }
 
   private filteredGames: Signal<MediaItem[]> = signal<MediaItem[]>([]);
   private onSuccess: (message: string) => void = () => {};

@@ -1,6 +1,8 @@
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   AfterViewInit,
+  ChangeDetectionStrategy,
+  ChangeDetectorRef,
   Component,
   DestroyRef,
   untracked,
@@ -27,7 +29,7 @@ import {
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { firstValueFrom } from 'rxjs';
 import { Platforms } from '../../games/models/games.model';
-import { ReleaseNotificationService } from 'src/app/shared/services/release-notification.service';
+import { ReleaseNotificationGame, ReleaseNotificationService } from 'src/app/shared/services/release-notification.service';
 import { DataExportService } from 'src/app/shared/services/data-export.service';
 import { MediaModeOption, MediaModeService } from 'src/app/shared/services/media-mode.service';
 import { extractErrorMessage } from 'src/app/shared/utils/extract-error';
@@ -77,6 +79,7 @@ export interface ActiveMediaDetail {
   selector: 'app-library',
   templateUrl: './library.page.html',
   styleUrls: ['./library.page.scss'],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [LibraryBulkActions, LibraryCatalogCreator],
   imports: [
     RouterLink,
@@ -113,6 +116,7 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
   private editRevision = 0;
   private routeEditorOpen = false;
   private readonly destroyRef = inject(DestroyRef);
+  private readonly cdr = inject(ChangeDetectorRef);
   readonly isDetailOpen = signal(false);
   private loadRevision = 0;
   readonly activeDetail = signal<ActiveMediaDetail | null>(null);
@@ -187,7 +191,10 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
   private readonly contentRef = viewChild<IonContent>(IonContent);
   private readonly listAnchorRef = viewChild<ElementRef<HTMLElement>>('listAnchor');
 
-  private readonly handleResize = () => this.scroll.syncViewportHeight();
+  private readonly handleResize = () => {
+    this.scroll.syncViewportHeight();
+    this.cdr.markForCheck();
+  };
 
   readonly platforms = Platforms;
   readonly sortOptions: { label: string; value: SortMode }[] = [
@@ -218,6 +225,7 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
         this.clearFilters(false);
         this.loadSavedPresets();
         if (this.viewActive) this.loadGames();
+        this.cdr.markForCheck();
       });
     });
     // Mirror store state into local fields. Fires on initial load AND when
@@ -234,6 +242,7 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
         this.errorMessage = storeError;
       }
       this.applyLoadedGames();
+      this.cdr.markForCheck();
     });
 
     // Re-measure the list anchor whenever it (re)appears or the data set
@@ -254,8 +263,14 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
   ngOnInit() {
     this.bulk.configure({
       filteredGames: this.filteredGames,
-      onSuccess: (message) => (this.successMessage = message),
-      onError: (message) => (this.errorMessage = message),
+      onSuccess: (message) => {
+        this.successMessage = message;
+        this.cdr.markForCheck();
+      },
+      onError: (message) => {
+        this.errorMessage = message;
+        this.cdr.markForCheck();
+      },
     });
     this.route?.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
       const kind = params.get('mediaKind');
@@ -279,6 +294,7 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
       } else {
         this.isDetailOpen.set(false);
       }
+      this.cdr.markForCheck();
     });
     // Resolve a deep link's media kind before the first list request.
     this.mediaMode = this.mediaModeService.mode();
@@ -345,6 +361,7 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
     if (!this.mediaStore.matchesCatalog(this.createPageFilter(1))) {
       this.loadGames();
     }
+    this.cdr.markForCheck();
   }
 
   loadGames(event?: CustomEvent) {
@@ -361,6 +378,7 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
       if (this.mediaMode.id === 'games') {
         this.releaseNotifications.syncForGames(this.gamesForReleaseNotifications());
       }
+      this.cdr.markForCheck();
     });
   }
 
@@ -381,6 +399,7 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
       if (this.mediaMode.id === 'games') {
         this.releaseNotifications.syncForGames(this.gamesForReleaseNotifications());
       }
+      this.cdr.markForCheck();
     });
   }
 
@@ -534,6 +553,7 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
       this.errorMessage = this.addGameErrorMessage(error);
     } finally {
       this.addingGameIds.delete(game.id);
+      this.cdr.markForCheck();
     }
   }
 
@@ -560,6 +580,8 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
         this.errorMessage = extractErrorMessage(error, 'Tracking details could not be loaded. Please try again.');
         this.clearEditRoute();
       }
+    } finally {
+      this.cdr.markForCheck();
     }
   }
 
@@ -624,7 +646,8 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
       this.successMessage = `${name} was created.`;
       this.triggerAddHaptic();
       this.loadGames();
-    });
+      this.cdr.markForCheck();
+    }).finally(() => this.cdr.markForCheck());
   }
 
   async exportLibrary(): Promise<void> {
@@ -644,6 +667,7 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
       this.errorMessage = extractErrorMessage(error, 'Excel export could not be downloaded.');
     } finally {
       this.exportState = 'idle';
+      this.cdr.markForCheck();
     }
   }
 
@@ -755,12 +779,12 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
     return extractErrorMessage(error, `${capitalize(this.mediaMode.singular)} could not be added to your list.`);
   }
 
-  private gamesForReleaseNotifications() {
+  private gamesForReleaseNotifications(): ReleaseNotificationGame[] {
     return this.games.map((game) => ({
       id: game.id,
       name: game.name,
       releaseDate: game.releaseDate,
       myGames: game.libraryEntry,
-    })) as never[];
+    }));
   }
 }

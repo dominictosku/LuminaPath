@@ -66,7 +66,7 @@ describe('QuestBoardService', () => {
 
     const req = httpMock.expectOne(endpoint('quests/board'));
     expect(req.request.method).toBe('GET');
-    expect(req.request.withCredentials).toBeTrue();
+    expect(req.request.withCredentials).toBe(true);
     req.flush({
       xp: 100,
       currentStreakDays: 2,
@@ -114,7 +114,7 @@ describe('QuestBoardService', () => {
     const board = await promise;
     expect(board.xp).toBe(100);
     expect(board.currentStreakDays).toBe(2);
-    expect(board.quests[0]).toEqual(jasmine.objectContaining({
+    expect(board.quests[0]).toEqual(expect.objectContaining({
       id: 7,
       title: 'Beat boss',
       type: 'main',
@@ -132,7 +132,7 @@ describe('QuestBoardService', () => {
       skillId: 9,
       skillName: 'Programming',
     }));
-    expect(board.quests[0].subtasks[0]).toEqual(jasmine.objectContaining({ id: 2, title: 'Prep', completed: true }));
+    expect(board.quests[0].subtasks[0]).toEqual(expect.objectContaining({ id: 2, title: 'Prep', completed: true }));
     expect(board.skills[0].nodes).toEqual(['Basics', 'FP']);
     expect(board.skills[0].unlockedNodes).toEqual([0]);
     expect(board.achievements[0].code).toBe('first');
@@ -170,7 +170,7 @@ describe('QuestBoardService', () => {
     req.flush(mutation({ quest: apiQuest({ id: 10, title: 'Ship', type: 2, priority: 2, recurrence: 3 }) }));
 
     const result = await promise;
-    expect(result.quest).toEqual(jasmine.objectContaining({ id: 10, title: 'Ship', type: 'faction', priority: 'high', recurrence: 'monthly' }));
+    expect(result.quest).toEqual(expect.objectContaining({ id: 10, title: 'Ship', type: 'faction', priority: 'high', recurrence: 'monthly' }));
   });
 
   it('updateQuest sends only supplied fields', async () => {
@@ -195,7 +195,7 @@ describe('QuestBoardService', () => {
     });
     req.flush(mutation({ quest: apiQuest({ id: 10, title: 'Renamed', completed: true }) }));
 
-    expect((await promise).quest.completed).toBeTrue();
+    expect((await promise).quest.completed).toBe(true);
   });
 
   it('materializeOccurrence posts occurrence schedule and maps the mutation response', async () => {
@@ -225,7 +225,7 @@ describe('QuestBoardService', () => {
     }));
 
     const result = await promise;
-    expect(result.quest).toEqual(jasmine.objectContaining({
+    expect(result.quest).toEqual(expect.objectContaining({
       id: 12,
       recurrence: 'weekly',
       questSeriesId: 10,
@@ -281,8 +281,8 @@ describe('QuestBoardService', () => {
     expect(req.request.method).toBe('PUT');
     expect(req.request.body.quests).toEqual([]);
     expect(req.request.body.skills[0].nodes).toEqual([
-      jasmine.objectContaining({ id: 0, name: 'Basics', unlocked: false, sortOrder: 0 }),
-      jasmine.objectContaining({ id: 0, name: 'FP', unlocked: true, sortOrder: 1 }),
+      expect.objectContaining({ id: 0, name: 'Basics', unlocked: false, sortOrder: 0 }),
+      expect.objectContaining({ id: 0, name: 'FP', unlocked: true, sortOrder: 1 }),
     ]);
     req.flush({ xp: 40, quests: [], skills: [], achievements: [] });
     await promise;
@@ -300,7 +300,7 @@ describe('QuestBoardService', () => {
 
     const quests = await promise;
     expect(quests.length).toBe(2);
-    expect(quests[0]).toEqual(jasmine.objectContaining({ id: 1, title: 'Beat boss', type: 'main', myGameId: 42 }));
-    expect(quests[1]).toEqual(jasmine.objectContaining({ id: 2, completed: true }));
+    expect(quests[0]).toEqual(expect.objectContaining({ id: 1, title: 'Beat boss', type: 'main', myGameId: 42 }));
+    expect(quests[1]).toEqual(expect.objectContaining({ id: 2, completed: true }));
   });
 });

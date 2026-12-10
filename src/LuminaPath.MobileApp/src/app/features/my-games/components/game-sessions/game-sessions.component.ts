@@ -1,4 +1,4 @@
-import { Component, OnChanges, SimpleChanges, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnChanges, SimpleChanges, inject, input, output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
   IonBadge,
@@ -33,6 +33,7 @@ type DraftSession = {
   selector: 'app-game-sessions',
   templateUrl: './game-sessions.component.html',
   styleUrls: ['./game-sessions.component.scss'],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     FormsModule,
     IonBadge,
@@ -48,6 +49,7 @@ type DraftSession = {
 export class GameSessionsComponent implements OnChanges {
   private readonly sessionService = inject(GamingSessionService);
   private readonly planningCalendar = inject(PlanningCalendarService);
+  private readonly cdr = inject(ChangeDetectorRef);
 
   readonly myGameId = input<number | null>(null);
   readonly isInLibrary = input<boolean>(false);
@@ -74,11 +76,13 @@ export class GameSessionsComponent implements OnChanges {
     if (id == null) {
       this.sessions = [];
       this.buckets = [];
+      this.cdr.markForCheck();
       return;
     }
 
     this.isLoading = true;
     this.errorMessage = '';
+    this.cdr.markForCheck();
     try {
       this.sessions = await firstValueFrom(
         this.sessionService.list({
@@ -93,6 +97,7 @@ export class GameSessionsComponent implements OnChanges {
       this.buckets = [];
     } finally {
       this.isLoading = false;
+      this.cdr.markForCheck();
     }
   }
 
@@ -126,6 +131,8 @@ export class GameSessionsComponent implements OnChanges {
       this.sessionsChanged.emit();
     } catch (error) {
       this.errorMessage = this.errorTextFrom(error) ?? 'Session could not be saved.';
+    } finally {
+      this.cdr.markForCheck();
     }
   }
 
@@ -146,6 +153,8 @@ export class GameSessionsComponent implements OnChanges {
       this.sessionsChanged.emit();
     } catch {
       this.errorMessage = 'Could not update session.';
+    } finally {
+      this.cdr.markForCheck();
     }
   }
 
@@ -156,6 +165,8 @@ export class GameSessionsComponent implements OnChanges {
       this.sessionsChanged.emit();
     } catch {
       this.errorMessage = 'Could not delete session.';
+    } finally {
+      this.cdr.markForCheck();
     }
   }
 

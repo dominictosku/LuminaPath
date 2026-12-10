@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, computed, inject } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 
@@ -92,6 +92,7 @@ function emptyPage<T>(): PaginateResult<T> {
   selector: 'app-home',
   templateUrl: './home.page.html',
   styleUrls: ['./home.page.scss'],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     DatePipe,
     RouterLink,
@@ -121,6 +122,7 @@ export class HomePage implements OnInit {
   private cache = inject(RequestCache);
   private router = inject(Router);
   private liveSessions = inject(LiveSessionTrackerService);
+  private readonly cdr = inject(ChangeDetectorRef);
   readonly runningGameIds = computed(() => this.liveSessions.sessions().map((session) => session.gameId));
   actionMessage = '';
 
@@ -141,7 +143,10 @@ export class HomePage implements OnInit {
   }
 
   ionViewWillEnter(): void {
-    if (!this.isLoading) this.loadDashboard();
+    if (!this.isLoading) {
+      this.loadDashboard();
+      this.cdr.markForCheck();
+    }
   }
 
   readonly today = new Date();
@@ -183,6 +188,7 @@ export class HomePage implements OnInit {
     if (cached) {
       this.applyDashboard(cached);
       this.isLoading = false;
+      this.cdr.markForCheck();
       if (!event && this.cache.isFresh(DASHBOARD_CACHE_KEY)) {
         return;
       }
@@ -226,6 +232,7 @@ export class HomePage implements OnInit {
         this.applyDashboard(snapshot);
         this.isLoading = false;
         this.completeRefresh(event);
+        this.cdr.markForCheck();
       },
       error: () => {
         // Background refetch failed: keep the cached paint, surface the
@@ -239,6 +246,7 @@ export class HomePage implements OnInit {
         }
         this.isLoading = false;
         this.completeRefresh(event);
+        this.cdr.markForCheck();
       },
     });
   }

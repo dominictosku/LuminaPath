@@ -1,5 +1,5 @@
 
-import { AfterViewChecked, Component, ElementRef, OnDestroy, ViewChild, inject } from '@angular/core';
+import { AfterViewChecked, ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, OnDestroy, ViewChild, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { IonIcon } from '@ionic/angular/standalone';
 import { Subscription } from 'rxjs';
@@ -15,10 +15,12 @@ interface DisplayMessage extends ChatMessage {
   selector: 'app-ai-chat',
   templateUrl: './ai-chat.component.html',
   styleUrls: ['./ai-chat.component.scss'],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [FormsModule, IonIcon],
 })
 export class AiChatComponent implements AfterViewChecked, OnDestroy {
   private chat = inject(AiChatService);
+  private readonly cdr = inject(ChangeDetectorRef);
 
   open = false;
   draft = '';
@@ -43,7 +45,10 @@ export class AiChatComponent implements AfterViewChecked, OnDestroy {
   toggle(): void {
     this.open = !this.open;
     if (this.open) {
-      queueMicrotask(() => this.shouldScroll = true);
+      queueMicrotask(() => {
+        this.shouldScroll = true;
+        this.cdr.markForCheck();
+      });
     }
   }
 
@@ -69,6 +74,7 @@ export class AiChatComponent implements AfterViewChecked, OnDestroy {
       .map(({ role, content }) => ({ role, content }));
 
     this.streamSub?.unsubscribe();
+    this.cdr.markForCheck();
     this.streamSub = this.chat.stream(history).subscribe({
       next: (event) => {
         switch (event.kind) {
@@ -92,12 +98,14 @@ export class AiChatComponent implements AfterViewChecked, OnDestroy {
             this.isStreaming = false;
             break;
         }
+        this.cdr.markForCheck();
       },
       error: () => {
         assistant.content = assistant.content || 'Something went wrong.';
         assistant.errored = true;
         assistant.pending = false;
         this.isStreaming = false;
+        this.cdr.markForCheck();
       },
     });
   }

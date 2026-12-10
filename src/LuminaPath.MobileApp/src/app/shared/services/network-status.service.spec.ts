@@ -24,21 +24,21 @@ describe('NetworkStatusService', () => {
   it('seeds the signal from navigator.onLine at construction time', () => {
     onLineValue = false;
     const service = TestBed.inject(NetworkStatusService);
-    expect(service.isOnline()).toBeFalse();
+    expect(service.isOnline()).toBe(false);
   });
 
   it('flips to false when the window fires an offline event', () => {
     const service = TestBed.inject(NetworkStatusService);
-    expect(service.isOnline()).toBeTrue();
+    expect(service.isOnline()).toBe(true);
     window.dispatchEvent(new Event('offline'));
-    expect(service.isOnline()).toBeFalse();
+    expect(service.isOnline()).toBe(false);
   });
 
   it('flips back to true on an online event', () => {
     onLineValue = false;
     const service = TestBed.inject(NetworkStatusService);
-    expect(service.isOnline()).toBeFalse();
+    expect(service.isOnline()).toBe(false);
     window.dispatchEvent(new Event('online'));
-    expect(service.isOnline()).toBeTrue();
+    expect(service.isOnline()).toBe(true);
   });
 });

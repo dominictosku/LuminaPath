@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges } from '@angular/core';
+import { ChangeDetectionStrategy, Component, EventEmitter, Input, OnChanges, Output, SimpleChanges } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { IonBadge, IonButton, IonIcon } from '@ionic/angular/standalone';
 import {
@@ -13,6 +13,7 @@ import {
 } from '../../../models/media-video.model';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-media-video-card',
   templateUrl: './media-video-card.component.html',
   styleUrls: ['./media-video-card.component.scss'],

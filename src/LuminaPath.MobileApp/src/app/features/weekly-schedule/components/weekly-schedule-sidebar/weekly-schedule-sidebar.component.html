@@ -1,0 +1,123 @@
+<aside class="schedule-sidebar">
+  <section class="sidebar-section">
+    <header>
+      <h2>Calendars</h2>
+    </header>
+    <div class="calendar-group-list">
+      @for (group of calendarGroups(); track group.id) {
+        <label class="calendar-group">
+          <input
+            type="checkbox"
+            [checked]="groupVisibility()[group.id]"
+            (change)="toggleGroup.emit(group.id)" />
+          <span class="calendar-group__swatch" [style.background]="group.color"></span>
+          <ion-icon [name]="group.icon"></ion-icon>
+          <span>{{ group.label }}</span>
+          <strong>{{ group.count }}</strong>
+        </label>
+      }
+    </div>
+  </section>
+
+  <section class="sidebar-section sidebar-section--quests">
+    <header>
+      <h2>Quests</h2>
+    </header>
+    <label class="schedule-search">
+      <ion-icon name="search-outline"></ion-icon>
+      <input
+        type="search"
+        placeholder="Search quests"
+        [ngModel]="questSearch()"
+        (ngModelChange)="questSearch.set($event)" />
+    </label>
+
+    <div class="sidebar-scroll">
+      @for (group of questGroups(); track trackByQuestGroup($index, group)) {
+        <section class="quest-folder-group">
+          <header>
+            <span class="quest-folder-group__swatch" [style.background]="folderColor(group.folder?.id)"></span>
+            <strong>{{ folderName(group.folder) }}</strong>
+            <small>{{ group.quests.length }}</small>
+          </header>
+          <div class="sidebar-quest-list">
+            @for (quest of group.quests; track trackByQuest($index, quest)) {
+              <article
+                class="sidebar-quest"
+                [class.sidebar-quest--scheduled]="quest.scheduledStartAt"
+                [class.sidebar-quest--active]="pendingQuestId() === quest.id"
+                [class.sidebar-item--dragging]="isDraggingItem('quest-' + quest.id)"
+                draggable="true"
+                (click)="selectQuest.emit(quest)"
+                (dragstart)="startQuestDrag.emit({ event: $event, quest })"
+                (dragend)="endDrag.emit()">
+                <div>
+                  <strong>{{ quest.title }}</strong>
+                  <span>{{ quest.gameName || quest.skillName || quest.priority }}</span>
+                  @if (hasRecurrence(quest.recurrence)) {
+                    <small class="sidebar-recurrence">
+                      <ion-icon name="sync-outline"></ion-icon>
+                      {{ recurrenceLabel(quest.recurrence) }}
+                    </small>
+                  }
+                </div>
+                @if (pendingQuestId() === quest.id) {
+                  <ion-icon class="sidebar-status-icon" name="checkmark-circle-outline"></ion-icon>
+                } @else if (quest.scheduledStartAt && quest.scheduledEndAt) {
+                  <small>{{ questScheduleLabel(quest) }}</small>
+                } @else {
+                  <ion-icon name="time-outline"></ion-icon>
+                }
+              </article>
+            }
+          </div>
+        </section>
+      } @empty {
+        <div class="sidebar-empty">
+          <ion-icon name="checkmark-circle-outline"></ion-icon>
+          <span>No open quests</span>
+        </div>
+      }
+    </div>
+  </section>
+
+  <section class="sidebar-section sidebar-section--games">
+    <header>
+      <h2>Games</h2>
+    </header>
+    <label class="schedule-search">
+      <ion-icon name="search-outline"></ion-icon>
+      <input
+        type="search"
+        placeholder="Search games"
+        [ngModel]="gameSearch()"
+        (ngModelChange)="gameSearch.set($event)" />
+    </label>
+    <div class="game-list">
+      @for (game of games(); track trackByGame($index, game)) {
+        <article
+          class="sidebar-game"
+          [class.sidebar-game--active]="pendingGameId() === game.myGameId"
+          [class.sidebar-item--dragging]="isDraggingItem('game-' + game.myGameId)"
+          draggable="true"
+          (click)="selectGame.emit(game)"
+          (dragstart)="startGameDrag.emit({ event: $event, game })"
+          (dragend)="endDrag.emit()">
+          <ion-icon name="game-controller-outline"></ion-icon>
+          <div>
+            <strong>{{ game.gameName }}</strong>
+            <span>{{ game.playtime ? game.playtime + 'h estimate' : 'Library game' }}</span>
+          </div>
+          @if (pendingGameId() === game.myGameId) {
+            <ion-icon class="sidebar-status-icon" name="checkmark-circle-outline"></ion-icon>
+          }
+        </article>
+      } @empty {
+        <div class="sidebar-empty">
+          <ion-icon name="library-outline"></ion-icon>
+          <span>No games found</span>
+        </div>
+      }
+    </div>
+  </section>
+</aside>

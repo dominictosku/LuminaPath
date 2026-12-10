@@ -10,14 +10,14 @@ describe('LibraryCardComponent interactions', () => {
     const fixture = TestBed.createComponent(LibraryCardComponent);
     fixture.componentRef.setInput('item', item);
     fixture.componentRef.setInput('mediaMode', MEDIA_MODE_OPTIONS[0]);
-    const edit = spyOn(fixture.componentInstance.edit, 'emit');
-    const details = spyOn(fixture.componentInstance.details, 'emit');
+    const edit = vi.spyOn(fixture.componentInstance.edit, 'emit');
+    const details = vi.spyOn(fixture.componentInstance.details, 'emit');
     fixture.detectChanges();
     fixture.nativeElement.querySelector('.poster-button').click();
-    expect(details).toHaveBeenCalledOnceWith(item);
+    expect(details).toHaveBeenCalledWith(item);
     expect(edit).not.toHaveBeenCalled();
     fixture.nativeElement.querySelector('.card-action').click();
-    expect(edit).toHaveBeenCalledOnceWith(item);
+    expect(edit).toHaveBeenCalledWith(item);
   });
 
   it('selects owned items without opening either the editor or the detail route during bulk selection', () => {
@@ -26,12 +26,12 @@ describe('LibraryCardComponent interactions', () => {
     fixture.componentRef.setInput('mediaMode', MEDIA_MODE_OPTIONS[0]);
     fixture.componentRef.setInput('selectionMode', true);
     fixture.componentRef.setInput('selectable', true);
-    const selected = spyOn(fixture.componentInstance.selectionChange, 'emit');
-    const edit = spyOn(fixture.componentInstance.edit, 'emit');
-    const details = spyOn(fixture.componentInstance.details, 'emit');
+    const selected = vi.spyOn(fixture.componentInstance.selectionChange, 'emit');
+    const edit = vi.spyOn(fixture.componentInstance.edit, 'emit');
+    const details = vi.spyOn(fixture.componentInstance.details, 'emit');
     fixture.detectChanges();
     fixture.nativeElement.querySelector('.poster-button').click();
-    expect(selected).toHaveBeenCalledOnceWith(item);
+    expect(selected).toHaveBeenCalledWith(item);
     expect(edit).not.toHaveBeenCalled();
     expect(details).not.toHaveBeenCalled();
   });

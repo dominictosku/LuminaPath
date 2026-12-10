@@ -1,7 +1,13 @@
 import { Injectable } from '@angular/core';
 import { Capacitor } from '@capacitor/core';
 import { LocalNotifications, ScheduleOptions } from '@capacitor/local-notifications';
-import { Game } from 'src/app/features/games/models/games.model';
+
+export interface ReleaseNotificationGame {
+  id: number;
+  name: string;
+  releaseDate?: string | Date | null;
+  myGames?: unknown;
+}
 
 type ReminderKind = 'week' | 'day';
 
@@ -26,7 +32,7 @@ export class ReleaseNotificationService {
     await this.ensureChannel();
   }
 
-  async syncForGames(games: Game[]): Promise<void> {
+  async syncForGames(games: ReleaseNotificationGame[]): Promise<void> {
     if (!this.isSupported()) {
       return;
     }

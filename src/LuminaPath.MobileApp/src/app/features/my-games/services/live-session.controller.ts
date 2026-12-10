@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { extractErrorMessage } from 'src/app/shared/utils/extract-error';
 import { LiveSessionTrackerService } from 'src/app/shared/services/live-session-tracker.service';
@@ -31,12 +32,30 @@ export interface LiveSessionConfig {
  * second-by-second timer so the page component stays focused on the game.
  */
 export class LiveSessionController {
-  startedAt: string | null = null;
-  notes = '';
-  elapsedSeconds = 0;
-  isSaving = false;
-  message = '';
-  messageTone: 'success' | 'error' | 'neutral' = 'neutral';
+  private readonly startedAtSignal = signal<string | null>(null);
+  private readonly notesSignal = signal('');
+  private readonly elapsedSecondsSignal = signal(0);
+  private readonly isSavingSignal = signal(false);
+  private readonly messageSignal = signal('');
+  private readonly messageToneSignal = signal<'success' | 'error' | 'neutral'>('neutral');
+
+  get startedAt(): string | null { return this.startedAtSignal(); }
+  set startedAt(value: string | null) { this.startedAtSignal.set(value); }
+
+  get notes(): string { return this.notesSignal(); }
+  set notes(value: string) { this.notesSignal.set(value); }
+
+  get elapsedSeconds(): number { return this.elapsedSecondsSignal(); }
+  set elapsedSeconds(value: number) { this.elapsedSecondsSignal.set(value); }
+
+  get isSaving(): boolean { return this.isSavingSignal(); }
+  set isSaving(value: boolean) { this.isSavingSignal.set(value); }
+
+  get message(): string { return this.messageSignal(); }
+  set message(value: string) { this.messageSignal.set(value); }
+
+  get messageTone(): 'success' | 'error' | 'neutral' { return this.messageToneSignal(); }
+  set messageTone(value: 'success' | 'error' | 'neutral') { this.messageToneSignal.set(value); }
 
   private timerId: number | null = null;
   private sessionGameId: number | null = null;

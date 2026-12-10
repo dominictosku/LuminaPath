@@ -26,35 +26,35 @@ describe('LibraryCreateDialogComponent', () => {
   describe('mode predicates', () => {
     it('flags games mode for platforms / playtime fields', () => {
       configure('games');
-      expect(component.isGamesMode()).toBeTrue();
-      expect(component.isEpisodeMode()).toBeFalse();
+      expect(component.isGamesMode()).toBe(true);
+      expect(component.isEpisodeMode()).toBe(false);
     });
 
     it('flags episode mode for animes', () => {
       configure('animes');
-      expect(component.isGamesMode()).toBeFalse();
-      expect(component.isEpisodeMode()).toBeTrue();
+      expect(component.isGamesMode()).toBe(false);
+      expect(component.isEpisodeMode()).toBe(true);
     });
 
     it('flags episode mode for series', () => {
       configure('series');
-      expect(component.isEpisodeMode()).toBeTrue();
+      expect(component.isEpisodeMode()).toBe(true);
     });
   });
 
   describe('canSubmit', () => {
     it('is false when the title is empty / whitespace', () => {
       configure('games');
-      expect(component.canSubmit()).toBeFalse();
+      expect(component.canSubmit()).toBe(false);
 
       fixture.componentRef.setInput('form', { ...emptyCreateForm(), name: '   ' });
-      expect(component.canSubmit()).toBeFalse();
+      expect(component.canSubmit()).toBe(false);
     });
 
     it('is true when a non-empty title is set', () => {
       configure('games');
       fixture.componentRef.setInput('form', { ...emptyCreateForm(), name: 'Hades' });
-      expect(component.canSubmit()).toBeTrue();
+      expect(component.canSubmit()).toBe(true);
     });
   });
 
@@ -66,26 +66,26 @@ describe('LibraryCreateDialogComponent', () => {
 
       component.togglePlatform(pc);
       expect(component.form().platforms).toBe(pc);
-      expect(component.isPlatformSelected(pc)).toBeTrue();
+      expect(component.isPlatformSelected(pc)).toBe(true);
 
       component.togglePlatform(ps5);
       expect(component.form().platforms).toBe(pc | ps5);
-      expect(component.isPlatformSelected(ps5)).toBeTrue();
+      expect(component.isPlatformSelected(ps5)).toBe(true);
 
       component.togglePlatform(pc);
       expect(component.form().platforms).toBe(ps5);
-      expect(component.isPlatformSelected(pc)).toBeFalse();
+      expect(component.isPlatformSelected(pc)).toBe(false);
     });
   });
 
   describe('library entry toggle + status', () => {
     it('toggles the createLibraryEntry flag', () => {
       configure('games');
-      expect(component.form().createLibraryEntry).toBeFalse();
+      expect(component.form().createLibraryEntry).toBe(false);
       component.setCreateLibraryEntry(true);
-      expect(component.form().createLibraryEntry).toBeTrue();
+      expect(component.form().createLibraryEntry).toBe(true);
       component.setCreateLibraryEntry(false);
-      expect(component.form().createLibraryEntry).toBeFalse();
+      expect(component.form().createLibraryEntry).toBe(false);
     });
 
     it('updates only the nested library status without losing other fields', () => {

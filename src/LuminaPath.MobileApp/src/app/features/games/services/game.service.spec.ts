@@ -47,7 +47,7 @@ describe('GameService', () => {
     const req = httpMock.expectOne((r) => r.url === endpoint);
     expect(req.request.method).toBe('GET');
     expect(req.request.params.keys().length).toBe(0);
-    expect(req.request.withCredentials).toBeTrue();
+    expect(req.request.withCredentials).toBe(true);
 
     const fake = new PaginateResult<Game>();
     fake.data = [Object.assign(new Game(), { id: 1, name: 'Apex' })];
@@ -113,7 +113,7 @@ describe('GameService', () => {
 
     const req = httpMock.expectOne(`${endpoint}/42/news`);
     expect(req.request.method).toBe('GET');
-    expect(req.request.withCredentials).toBeTrue();
+    expect(req.request.withCredentials).toBe(true);
     expect(req.request.params.keys().length).toBe(0);
 
     req.flush([

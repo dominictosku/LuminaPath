@@ -1,5 +1,7 @@
 import { Location } from '@angular/common';
 import {
+  ChangeDetectionStrategy,
+  ChangeDetectorRef,
   Component,
   DestroyRef,
   EventEmitter,
@@ -61,6 +63,7 @@ import {
   selector: 'app-episodic-media-details',
   templateUrl: './episodic-media-details.page.html',
   styleUrls: ['./episodic-media-details.page.scss'],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     RouterLink,
     IonBadge,
@@ -95,6 +98,7 @@ export class EpisodicMediaDetailsPage implements OnInit, OnChanges {
   private readonly mediaView = inject(MediaLibraryViewService);
   private readonly cache = inject(RequestCache);
   private readonly completionCard = inject(CompletionCardService);
+  private readonly cdr = inject(ChangeDetectorRef);
   readonly auth = inject(AuthService);
 
   /** Resolved at construction time from the kind on the supplied config. */
@@ -131,7 +135,10 @@ export class EpisodicMediaDetailsPage implements OnInit, OnChanges {
         this.adapter.updateCatalog(media.id, this.buildCatalogPatch(media, name, form), media),
       deleteEntity: (media) => this.adapter.deleteCatalog(media.id),
       reload: (media) => this.loadMedia(media.id),
-      reportError: (message) => { this.errorMessage = message; },
+      reportError: (message) => {
+        this.errorMessage = message;
+        this.cdr.markForCheck();
+      },
       labels: { singular: this.mediaMode.singular },
     },
   );
@@ -163,6 +170,7 @@ export class EpisodicMediaDetailsPage implements OnInit, OnChanges {
       this.isLoading = true;
       this.errorMessage = '';
       this.selectedTab = 'overview';
+      this.cdr.markForCheck();
       await this.loadMedia(mediaId);
     });
   }
@@ -325,6 +333,7 @@ export class EpisodicMediaDetailsPage implements OnInit, OnChanges {
       // silent
     } finally {
       this.isUpdatingLibrary = false;
+      this.cdr.markForCheck();
     }
   }
 
@@ -355,6 +364,8 @@ export class EpisodicMediaDetailsPage implements OnInit, OnChanges {
       this.completionCardMessage = `Saved ${fileName}.`;
     } catch (error) {
       this.completionCardMessage = extractErrorMessage(error, 'Completion card could not be exported.');
+    } finally {
+      this.cdr.markForCheck();
     }
   }
 
@@ -455,6 +466,7 @@ export class EpisodicMediaDetailsPage implements OnInit, OnChanges {
     if (!mediaId || libraryEntryId == null || this.isUpdatingLibrary) return;
 
     this.isUpdatingLibrary = true;
+    this.cdr.markForCheck();
     try {
       await firstValueFrom(this.adapter.delete(libraryEntryId));
       await this.loadMedia(mediaId);
@@ -462,6 +474,7 @@ export class EpisodicMediaDetailsPage implements OnInit, OnChanges {
       // silent
     } finally {
       this.isUpdatingLibrary = false;
+      this.cdr.markForCheck();
     }
   }
 
@@ -488,6 +501,7 @@ export class EpisodicMediaDetailsPage implements OnInit, OnChanges {
       // silent
     } finally {
       this.isUpdatingLibrary = false;
+      this.cdr.markForCheck();
     }
   }
 
@@ -512,6 +526,7 @@ export class EpisodicMediaDetailsPage implements OnInit, OnChanges {
       }
     } finally {
       if (revision === this.detailLoadRevision) this.isLoading = false;
+      this.cdr.markForCheck();
     }
   }
 
@@ -531,6 +546,7 @@ export class EpisodicMediaDetailsPage implements OnInit, OnChanges {
   private showError(message: string): void {
     this.errorMessage = message;
     this.isLoading = false;
+    this.cdr.markForCheck();
   }
 
   // ---------------------------------------------------------------------------

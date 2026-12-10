@@ -96,6 +96,6 @@ describe('planning calendar helpers', () => {
     ];
 
     expect(projectedRecurringOccurrenceForDay(items[1], new Date(2026, 5, 18))).toBeNull();
-    expect(hasMaterializedOccurrenceForDay(items, items[0], new Date(2026, 5, 11))).toBeTrue();
+    expect(hasMaterializedOccurrenceForDay(items, items[0], new Date(2026, 5, 11))).toBe(true);
   });
 });

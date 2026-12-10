@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { AlertController } from '@ionic/angular/standalone';
 import { Observable, firstValueFrom } from 'rxjs';
@@ -54,11 +55,26 @@ export interface CatalogEditConfig<TEntity> {
  * explicit at the call site.
  */
 export class CatalogEditController<TEntity> {
-  isEditDialogOpen = false;
-  isSavingCatalogEdit = false;
-  editErrorMessage = '';
-  editForm: CreateMediaForm = emptyCreateForm();
-  isDeletingCatalogEntry = false;
+  private readonly isEditDialogOpenSignal = signal(false);
+  private readonly isSavingCatalogEditSignal = signal(false);
+  private readonly editErrorMessageSignal = signal('');
+  private readonly editFormSignal = signal<CreateMediaForm>(emptyCreateForm());
+  private readonly isDeletingCatalogEntrySignal = signal(false);
+
+  get isEditDialogOpen(): boolean { return this.isEditDialogOpenSignal(); }
+  set isEditDialogOpen(value: boolean) { this.isEditDialogOpenSignal.set(value); }
+
+  get isSavingCatalogEdit(): boolean { return this.isSavingCatalogEditSignal(); }
+  set isSavingCatalogEdit(value: boolean) { this.isSavingCatalogEditSignal.set(value); }
+
+  get editErrorMessage(): string { return this.editErrorMessageSignal(); }
+  set editErrorMessage(value: string) { this.editErrorMessageSignal.set(value); }
+
+  get editForm(): CreateMediaForm { return this.editFormSignal(); }
+  set editForm(value: CreateMediaForm) { this.editFormSignal.set(value); }
+
+  get isDeletingCatalogEntry(): boolean { return this.isDeletingCatalogEntrySignal(); }
+  set isDeletingCatalogEntry(value: boolean) { this.isDeletingCatalogEntrySignal.set(value); }
 
   constructor(
     private readonly alertController: AlertController,

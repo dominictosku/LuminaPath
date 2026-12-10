@@ -38,7 +38,7 @@ describe('DataExportService', () => {
 
     const request = http.expectOne('/api/export/json');
     expect(request.request.method).toBe('GET');
-    expect(request.request.withCredentials).toBeTrue();
+    expect(request.request.withCredentials).toBe(true);
     expect(request.request.responseType).toBe('blob');
 
     request.flush(new Blob(['{}'], { type: 'application/json' }), {
@@ -57,7 +57,7 @@ describe('DataExportService', () => {
 
     const request = http.expectOne('/api/export/library.xlsx');
     expect(request.request.method).toBe('GET');
-    expect(request.request.withCredentials).toBeTrue();
+    expect(request.request.withCredentials).toBe(true);
     expect(request.request.responseType).toBe('blob');
 
     request.flush(new Blob(['xlsx'], {

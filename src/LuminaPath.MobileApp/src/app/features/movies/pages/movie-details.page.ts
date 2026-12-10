@@ -1,5 +1,7 @@
 import { Location } from '@angular/common';
 import {
+  ChangeDetectionStrategy,
+  ChangeDetectorRef,
   Component,
   EventEmitter,
   Input,
@@ -51,6 +53,7 @@ import { CompletionCardService } from 'src/app/shared/services/completion-card.s
   selector: 'app-movie-details',
   templateUrl: './movie-details.page.html',
   styleUrls: ['./movie-details.page.scss'],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     IonBadge,
     IonButton,
@@ -81,6 +84,7 @@ export class MovieDetailsPage implements OnInit, OnChanges {
   private readonly mediaView = inject(MediaLibraryViewService);
   private readonly cache = inject(RequestCache);
   private readonly completionCard = inject(CompletionCardService);
+  private readonly cdr = inject(ChangeDetectorRef);
   readonly auth = inject(AuthService);
 
   /** Catalog dialog needs a MediaModeOption — this page is movies-only. */
@@ -113,7 +117,10 @@ export class MovieDetailsPage implements OnInit, OnChanges {
       saveEdit: (movie, name, form) => this.movieService.put(movie.id, this.buildCatalogPut(movie, name, form)),
       deleteEntity: (movie) => this.movieService.delete(movie.id),
       reload: (movie) => this.loadMovie(movie.id),
-      reportError: (message) => { this.errorMessage = message; },
+      reportError: (message) => {
+        this.errorMessage = message;
+        this.cdr.markForCheck();
+      },
       labels: { singular: 'movie' },
     },
   );
@@ -213,6 +220,8 @@ export class MovieDetailsPage implements OnInit, OnChanges {
       this.completionCardMessage = `Saved ${fileName}.`;
     } catch (error) {
       this.completionCardMessage = extractErrorMessage(error, 'Completion card could not be exported.');
+    } finally {
+      this.cdr.markForCheck();
     }
   }
 
@@ -237,6 +246,7 @@ export class MovieDetailsPage implements OnInit, OnChanges {
       }
     } finally {
       if (revision === this.detailLoadRevision) this.isLoading = false;
+      this.cdr.markForCheck();
     }
   }
 
@@ -256,6 +266,7 @@ export class MovieDetailsPage implements OnInit, OnChanges {
   private showError(message: string): void {
     this.errorMessage = message;
     this.isLoading = false;
+    this.cdr.markForCheck();
   }
 
   // ---------------------------------------------------------------------------

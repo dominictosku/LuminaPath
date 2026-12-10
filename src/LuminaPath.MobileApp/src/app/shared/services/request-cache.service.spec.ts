@@ -30,39 +30,39 @@ describe('RequestCache', () => {
 
   describe('isFresh', () => {
     beforeEach(() => {
-      jasmine.clock().install();
-      jasmine.clock().mockDate(new Date(2026, 0, 1));
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date(2026, 0, 1));
     });
 
-    afterEach(() => jasmine.clock().uninstall());
+    afterEach(() => vi.useRealTimers());
 
     it('is false for unknown keys', () => {
-      expect(cache.isFresh('nope')).toBeFalse();
+      expect(cache.isFresh('nope')).toBe(false);
     });
 
     it('is true within the default TTL window', () => {
       cache.set('k', 'v');
-      jasmine.clock().tick(RequestCache.DEFAULT_TTL_MS - 1);
-      expect(cache.isFresh('k')).toBeTrue();
+      vi.advanceTimersByTime(RequestCache.DEFAULT_TTL_MS - 1);
+      expect(cache.isFresh('k')).toBe(true);
     });
 
     it('flips to false at the TTL boundary', () => {
       cache.set('k', 'v');
-      jasmine.clock().tick(RequestCache.DEFAULT_TTL_MS);
-      expect(cache.isFresh('k')).toBeFalse();
+      vi.advanceTimersByTime(RequestCache.DEFAULT_TTL_MS);
+      expect(cache.isFresh('k')).toBe(false);
     });
 
     it('honors a per-call maxAgeMs override', () => {
       cache.set('k', 'v');
-      jasmine.clock().tick(500);
-      expect(cache.isFresh('k', 200)).toBeFalse();
-      expect(cache.isFresh('k', 1_000)).toBeTrue();
+      vi.advanceTimersByTime(500);
+      expect(cache.isFresh('k', 200)).toBe(false);
+      expect(cache.isFresh('k', 1_000)).toBe(true);
     });
 
     it('does NOT remove the entry once stale — get still returns the value', () => {
       cache.set('k', 'v');
-      jasmine.clock().tick(RequestCache.DEFAULT_TTL_MS + 1);
-      expect(cache.isFresh('k')).toBeFalse();
+      vi.advanceTimersByTime(RequestCache.DEFAULT_TTL_MS + 1);
+      expect(cache.isFresh('k')).toBe(false);
       expect(cache.get<string>('k')).toBe('v');
     });
   });

@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { IonContent } from '@ionic/angular/standalone';
@@ -27,11 +27,13 @@ import { AuthService, RegisterFieldError } from '../../services/auth.service';
   selector: 'app-user-create',
   templateUrl: './user-create.page.html',
   styleUrls: ['./user-create.page.scss'],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [IonContent, FormsModule, RouterLink],
 })
 export class UserCreatePage {
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly cdr = inject(ChangeDetectorRef);
 
   email = '';
   password = '';
@@ -60,6 +62,7 @@ export class UserCreatePage {
     }
 
     this.isSubmitting = true;
+    this.cdr.markForCheck();
     try {
       const result = await firstValueFrom(
         this.authService.register(this.email.trim(), this.password),
@@ -83,6 +86,7 @@ export class UserCreatePage {
       this.errorMessage = 'Registration failed. Check the API is running and try again.';
     } finally {
       this.isSubmitting = false;
+      this.cdr.markForCheck();
     }
   }
 

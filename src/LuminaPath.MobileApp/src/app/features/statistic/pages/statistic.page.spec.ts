@@ -1,4 +1,5 @@
-import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
+import { SpyObj, createSpyObj, flushMicrotasks } from 'src/app/testing/vitest-helpers';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideIonicAngular } from '@ionic/angular/standalone';
 import { of } from 'rxjs';
 
@@ -19,24 +20,24 @@ function pageOf<T>(items: T[]): PaginateResult<T> {
 describe('StatisticPage', () => {
   let fixture: ComponentFixture<StatisticPage>;
   let component: StatisticPage;
-  let gameService: jasmine.SpyObj<GameService>;
-  let animeService: jasmine.SpyObj<AnimeService>;
-  let movieService: jasmine.SpyObj<MovieService>;
-  let seriesService: jasmine.SpyObj<SeriesService>;
-  let statisticService: jasmine.SpyObj<StatisticService>;
+  let gameService: SpyObj<GameService>;
+  let animeService: SpyObj<AnimeService>;
+  let movieService: SpyObj<MovieService>;
+  let seriesService: SpyObj<SeriesService>;
+  let statisticService: SpyObj<StatisticService>;
 
   beforeEach(() => {
-    gameService = jasmine.createSpyObj<GameService>('GameService', ['getAll']);
-    animeService = jasmine.createSpyObj<AnimeService>('AnimeService', ['getAll']);
-    movieService = jasmine.createSpyObj<MovieService>('MovieService', ['getAll']);
-    seriesService = jasmine.createSpyObj<SeriesService>('SeriesService', ['getAll']);
-    statisticService = jasmine.createSpyObj<StatisticService>('StatisticService', ['getPsnTrophyTotals']);
+    gameService = createSpyObj<GameService>(['getAll']);
+    animeService = createSpyObj<AnimeService>(['getAll']);
+    movieService = createSpyObj<MovieService>(['getAll']);
+    seriesService = createSpyObj<SeriesService>(['getAll']);
+    statisticService = createSpyObj<StatisticService>(['getPsnTrophyTotals']);
 
-    gameService.getAll.and.returnValue(of(pageOf([])));
-    animeService.getAll.and.returnValue(of(pageOf([])));
-    movieService.getAll.and.returnValue(of(pageOf([])));
-    seriesService.getAll.and.returnValue(of(pageOf([])));
-    statisticService.getPsnTrophyTotals.and.returnValue(of({
+    gameService.getAll.mockReturnValue(of(pageOf([])));
+    animeService.getAll.mockReturnValue(of(pageOf([])));
+    movieService.getAll.mockReturnValue(of(pageOf([])));
+    seriesService.getAll.mockReturnValue(of(pageOf([])));
+    statisticService.getPsnTrophyTotals.mockReturnValue(of({
       bronze: 0, silver: 0, gold: 0, platinum: 0, total: 0,
     }));
 
@@ -56,8 +57,8 @@ describe('StatisticPage', () => {
     component = fixture.componentInstance;
   });
 
-  it('builds backlog health from owned media', fakeAsync(() => {
-    gameService.getAll.and.returnValue(of(pageOf([
+  it('builds backlog health from owned media', async () => {
+    gameService.getAll.mockReturnValue(of(pageOf([
       {
         id: 1,
         name: 'Long RPG',
@@ -73,12 +74,12 @@ describe('StatisticPage', () => {
     ])));
 
     fixture.detectChanges();
-    tick();
+    await flushMicrotasks();
 
     expect(component.releasePlanGames.length).toBe(2);
     expect(component.ownedItems.length).toBe(2);
     expect(component.backlogItems.length).toBe(1);
     expect(component.longCommitments[0].name).toBe('Long RPG');
     expect(component.healthScore).toBeGreaterThan(0);
-  }));
+  });
 });

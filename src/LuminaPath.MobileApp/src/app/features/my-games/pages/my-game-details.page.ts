@@ -1,5 +1,7 @@
 import { Location } from '@angular/common';
 import {
+  ChangeDetectionStrategy,
+  ChangeDetectorRef,
   Component,
   DestroyRef,
   EventEmitter,
@@ -78,6 +80,7 @@ import {
   selector: 'app-my-game-details',
   templateUrl: './my-game-details.page.html',
   styleUrls: ['./my-game-details.page.scss'],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     IonButton,
     IonButtons,
@@ -123,6 +126,7 @@ export class MyGameDetailsPage implements OnInit, OnChanges, OnDestroy {
   private readonly cache = inject(RequestCache);
   private readonly liveSessionTracker = inject(LiveSessionTrackerService);
   private readonly completionCard = inject(CompletionCardService);
+  private readonly cdr = inject(ChangeDetectorRef);
   readonly auth = inject(AuthService);
 
   /** Catalog dialog needs a MediaModeOption — this page is games-only. */
@@ -165,7 +169,10 @@ export class MyGameDetailsPage implements OnInit, OnChanges, OnDestroy {
       saveEdit: (game, name, form) => this.gameService.put(game.id, this.buildCatalogPut(game, name, form)),
       deleteEntity: (game) => this.gameService.delete(game.id),
       reload: (game) => this.loadGameAndQuests(game.id),
-      reportError: (message) => { this.errorMessage = message; },
+      reportError: (message) => {
+        this.errorMessage = message;
+        this.cdr.markForCheck();
+      },
       labels: { singular: 'game', deleteCascade: ', cover link, achievements, and any dependent records' },
     },
   );
@@ -208,8 +215,10 @@ export class MyGameDetailsPage implements OnInit, OnChanges, OnDestroy {
       }
 
       this.selectedTab = 'overview';
+      this.cdr.markForCheck();
       await this.loadGameAndQuests(gameId);
       this.liveSession.restore(gameId);
+      this.cdr.markForCheck();
     });
   }
 
@@ -328,6 +337,7 @@ export class MyGameDetailsPage implements OnInit, OnChanges, OnDestroy {
       // silent; the draft stays in place so the note is not lost
     } finally {
       this.isSavingNotes = false;
+      this.cdr.markForCheck();
     }
   }
 
@@ -367,6 +377,7 @@ export class MyGameDetailsPage implements OnInit, OnChanges, OnDestroy {
       // silent — user can retry
     } finally {
       this.isUpdatingLibrary = false;
+      this.cdr.markForCheck();
     }
   }
 
@@ -393,6 +404,8 @@ export class MyGameDetailsPage implements OnInit, OnChanges, OnDestroy {
       this.completionCardMessage = `Saved ${fileName}.`;
     } catch (error) {
       this.completionCardMessage = extractErrorMessage(error, 'Completion card could not be exported.');
+    } finally {
+      this.cdr.markForCheck();
     }
   }
 
@@ -450,6 +463,7 @@ export class MyGameDetailsPage implements OnInit, OnChanges, OnDestroy {
     if (!gameId || myGameId == null || this.isUpdatingLibrary) return;
 
     this.isUpdatingLibrary = true;
+    this.cdr.markForCheck();
     try {
       await firstValueFrom(this.myGameService.delete(myGameId));
       await this.loadGameAndQuests(gameId);
@@ -457,6 +471,7 @@ export class MyGameDetailsPage implements OnInit, OnChanges, OnDestroy {
       // silent
     } finally {
       this.isUpdatingLibrary = false;
+      this.cdr.markForCheck();
     }
   }
 
@@ -480,6 +495,7 @@ export class MyGameDetailsPage implements OnInit, OnChanges, OnDestroy {
       // silent
     } finally {
       this.isUpdatingLibrary = false;
+      this.cdr.markForCheck();
     }
   }
 
@@ -508,6 +524,7 @@ export class MyGameDetailsPage implements OnInit, OnChanges, OnDestroy {
       this.syncMediaStore(gameId);
       // The title is ready; forecasts and achievements must not block its first paint.
       this.isLoading = false;
+      this.cdr.markForCheck();
       await this.refreshSideData();
       if (revision !== this.detailLoadRevision) return;
       await this.sessionsComponent?.refresh();
@@ -517,6 +534,7 @@ export class MyGameDetailsPage implements OnInit, OnChanges, OnDestroy {
       }
     } finally {
       if (revision === this.detailLoadRevision) this.isLoading = false;
+      this.cdr.markForCheck();
     }
   }
 
@@ -541,11 +559,13 @@ export class MyGameDetailsPage implements OnInit, OnChanges, OnDestroy {
       this.achievements = [];
       this.achievementsErrorMessage = '';
       this.isAchievementsLoading = false;
+      this.cdr.markForCheck();
       return;
     }
 
     this.isAchievementsLoading = true;
     this.achievementsErrorMessage = '';
+    this.cdr.markForCheck();
 
     try {
       const [forecast, achievements] = await Promise.all([
@@ -560,6 +580,7 @@ export class MyGameDetailsPage implements OnInit, OnChanges, OnDestroy {
       this.achievements = achievements;
     } finally {
       if (myGameId === this.myGameId) this.isAchievementsLoading = false;
+      this.cdr.markForCheck();
     }
   }
 
@@ -582,6 +603,7 @@ export class MyGameDetailsPage implements OnInit, OnChanges, OnDestroy {
   private showError(message: string): void {
     this.errorMessage = message;
     this.isLoading = false;
+    this.cdr.markForCheck();
   }
 
   // ---------------------------------------------------------------------------

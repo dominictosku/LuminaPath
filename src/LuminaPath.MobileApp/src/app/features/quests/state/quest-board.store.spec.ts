@@ -1,3 +1,4 @@
+import { SpyObj, createSpyObj } from 'src/app/testing/vitest-helpers';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 
@@ -85,13 +86,13 @@ function makeMutation(quest: Quest, overrides: Partial<QuestMutationResult> = {}
 }
 
 describe('QuestBoardStore', () => {
-  let questBoardService: jasmine.SpyObj<QuestBoardService>;
-  let myGameService: jasmine.SpyObj<MyGameService>;
+  let questBoardService: SpyObj<QuestBoardService>;
+  let myGameService: SpyObj<MyGameService>;
 
   beforeEach(() => {
     localStorage.clear();
 
-    questBoardService = jasmine.createSpyObj<QuestBoardService>('QuestBoardService', [
+    questBoardService = createSpyObj<QuestBoardService>([
       'getBoard',
       'createQuest',
       'updateQuest',
@@ -103,11 +104,11 @@ describe('QuestBoardStore', () => {
       'updateSubtask',
       'deleteSubtask',
     ]);
-    myGameService = jasmine.createSpyObj<MyGameService>('MyGameService', ['getAll']);
+    myGameService = createSpyObj<MyGameService>(['getAll']);
 
-    questBoardService.getBoard.and.resolveTo(makeBoard());
-    questBoardService.createQuest.and.callFake(async (input) => makeMutation(makeQuest({ id: 20, title: input.title })));
-    questBoardService.updateQuest.and.callFake(async (id, input) =>
+    questBoardService.getBoard.mockResolvedValue(makeBoard());
+    questBoardService.createQuest.mockImplementation(async (input) => makeMutation(makeQuest({ id: 20, title: input.title })));
+    questBoardService.updateQuest.mockImplementation(async (id, input) =>
       makeMutation(
         makeQuest({
           id,
@@ -117,14 +118,14 @@ describe('QuestBoardStore', () => {
         }),
       ),
     );
-    questBoardService.deleteQuest.and.resolveTo();
-    questBoardService.reorderQuests.and.resolveTo();
-    questBoardService.saveSkills.and.callFake(async (state) => state);
-    questBoardService.getQuestsForGame.and.resolveTo([]);
-    questBoardService.addSubtask.and.callFake(async (questId, title) =>
+    questBoardService.deleteQuest.mockResolvedValue();
+    questBoardService.reorderQuests.mockResolvedValue();
+    questBoardService.saveSkills.mockImplementation(async (state) => state);
+    questBoardService.getQuestsForGame.mockResolvedValue([]);
+    questBoardService.addSubtask.mockImplementation(async (questId, title) =>
       makeMutation(makeQuest({ id: questId, subtasks: [{ id: 4, title, completed: false, sortOrder: 0 }] })),
     );
-    questBoardService.updateSubtask.and.callFake(async (questId, subtaskId, input) =>
+    questBoardService.updateSubtask.mockImplementation(async (questId, subtaskId, input) =>
       makeMutation(
         makeQuest({
           id: questId,
@@ -132,8 +133,8 @@ describe('QuestBoardStore', () => {
         }),
       ),
     );
-    questBoardService.deleteSubtask.and.resolveTo();
-    myGameService.getAll.and.returnValue(
+    questBoardService.deleteSubtask.mockResolvedValue();
+    myGameService.getAll.mockReturnValue(
       of({ data: [{ id: 42, game: { name: 'Hades' } }], pageIndex: 1, totalPages: 1 } as any),
     );
 
@@ -155,7 +156,7 @@ describe('QuestBoardStore', () => {
   }
 
   it('loads the board and library on init', async () => {
-    questBoardService.getBoard.and.resolveTo(
+    questBoardService.getBoard.mockResolvedValue(
       makeBoard({
         xp: 240,
         currentStreakDays: 3,
@@ -166,7 +167,7 @@ describe('QuestBoardStore', () => {
 
     const store = await load();
 
-    expect(store.isLoading()).toBeFalse();
+    expect(store.isLoading()).toBe(false);
     expect(store.xp()).toBe(240);
     expect(store.stats().level).toBe(2);
     expect(store.quests().map((quest) => quest.title)).toEqual(['Ship tests']);
@@ -176,7 +177,7 @@ describe('QuestBoardStore', () => {
 
   it('filters visible quests by focus lane, search, and tags', async () => {
     const today = new Date();
-    questBoardService.getBoard.and.resolveTo(
+    questBoardService.getBoard.mockResolvedValue(
       makeBoard({
         quests: [
           makeQuest({ id: 1, title: 'Today high', priority: 'high', dueDate: isoDate(today), tags: ['release'] }),
@@ -204,7 +205,7 @@ describe('QuestBoardStore', () => {
   });
 
   it('createQuest sends the submitted options and replaces the optimistic row', async () => {
-    questBoardService.getBoard.and.resolveTo(makeBoard({ skills: [makeSkill({ id: 9, name: 'Programming' })] }));
+    questBoardService.getBoard.mockResolvedValue(makeBoard({ skills: [makeSkill({ id: 9, name: 'Programming' })] }));
     const store = await load();
 
     const savedQuest = makeQuest({
@@ -217,7 +218,7 @@ describe('QuestBoardStore', () => {
       skillId: 9,
       skillName: 'Programming',
     });
-    questBoardService.createQuest.and.resolveTo(makeMutation(savedQuest, { totalXp: 25 }));
+    questBoardService.createQuest.mockResolvedValue(makeMutation(savedQuest, { totalXp: 25 }));
 
     await store.createQuest({
       title: 'Beat boss',
@@ -229,8 +230,8 @@ describe('QuestBoardStore', () => {
       skillId: 9,
     });
 
-    expect(questBoardService.createQuest).toHaveBeenCalledOnceWith(
-      jasmine.objectContaining({ title: 'Beat boss', type: 'main', priority: 'high', myGameId: 42, skillId: 9 }),
+    expect(questBoardService.createQuest).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Beat boss', type: 'main', priority: 'high', myGameId: 42, skillId: 9 }),
     );
     expect(store.quests()).toEqual([savedQuest]);
     expect(store.xp()).toBe(25);
@@ -240,40 +241,40 @@ describe('QuestBoardStore', () => {
 
   it('clearQuestDueDate updates due date and sends clearDueDate', async () => {
     const quest = makeQuest({ id: 5, title: 'Plan', dueDate: isoDate(new Date()) });
-    questBoardService.getBoard.and.resolveTo(makeBoard({ quests: [quest] }));
-    questBoardService.updateQuest.and.resolveTo(makeMutation(makeQuest({ ...quest, dueDate: null })));
+    questBoardService.getBoard.mockResolvedValue(makeBoard({ quests: [quest] }));
+    questBoardService.updateQuest.mockResolvedValue(makeMutation(makeQuest({ ...quest, dueDate: null })));
     const store = await load();
     const feedback = TestBed.inject(QuestBoardFeedbackService);
 
     await store.clearQuestDueDate(store.quests()[0]);
 
-    expect(questBoardService.updateQuest).toHaveBeenCalledOnceWith(5, { dueDate: undefined, clearDueDate: true });
+    expect(questBoardService.updateQuest).toHaveBeenCalledWith(5, { dueDate: undefined, clearDueDate: true });
     expect(store.quests()[0].dueDate).toBeNull();
     expect(feedback.toastMessage()).toBe('Moved to inbox');
   });
 
   it('addSubtask, toggleSubtask, and deleteSubtask use the current subtask API', async () => {
-    questBoardService.getBoard.and.resolveTo(makeBoard({ quests: [makeQuest({ id: 6, title: 'Quest', subtasks: [] })] }));
+    questBoardService.getBoard.mockResolvedValue(makeBoard({ quests: [makeQuest({ id: 6, title: 'Quest', subtasks: [] })] }));
     const store = await load();
     store.setSubtaskDraft(6, '  Prep  ');
 
     await store.addSubtask(store.quests()[0]);
-    expect(questBoardService.addSubtask).toHaveBeenCalledOnceWith(6, 'Prep');
-    expect(store.quests()[0].subtasks[0]).toEqual(jasmine.objectContaining({ id: 4, title: 'Prep' }));
+    expect(questBoardService.addSubtask).toHaveBeenCalledWith(6, 'Prep');
+    expect(store.quests()[0].subtasks[0]).toEqual(expect.objectContaining({ id: 4, title: 'Prep' }));
 
     const subtask = store.quests()[0].subtasks[0];
-    questBoardService.updateSubtask.and.resolveTo(makeMutation(makeQuest({ id: 6, subtasks: [{ ...subtask, completed: true }] })));
+    questBoardService.updateSubtask.mockResolvedValue(makeMutation(makeQuest({ id: 6, subtasks: [{ ...subtask, completed: true }] })));
     await store.toggleSubtask({ quest: store.quests()[0], subtask });
-    expect(questBoardService.updateSubtask).toHaveBeenCalledOnceWith(6, 4, { completed: true });
+    expect(questBoardService.updateSubtask).toHaveBeenCalledWith(6, 4, { completed: true });
 
     await store.deleteSubtask({ quest: store.quests()[0], subtask: store.quests()[0].subtasks[0] });
-    expect(questBoardService.deleteSubtask).toHaveBeenCalledOnceWith(6, 4);
+    expect(questBoardService.deleteSubtask).toHaveBeenCalledWith(6, 4);
     expect(store.quests()[0].subtasks).toEqual([]);
   });
 
   it('saveSkill creates a minimal skill without predefined nodes', async () => {
     const store = await load();
-    questBoardService.saveSkills.and.callFake(async (state) => ({
+    questBoardService.saveSkills.mockImplementation(async (state) => ({
       ...state,
       skills: state.skills.map((skill, index) => ({ ...skill, id: index + 1 })),
     }));
@@ -281,22 +282,22 @@ describe('QuestBoardStore', () => {
     await store.saveSkill({ name: 'Programming', icon: 'code-slash-outline', color: '#2563eb' }, null);
 
     expect(questBoardService.saveSkills).toHaveBeenCalled();
-    const sent = questBoardService.saveSkills.calls.mostRecent().args[0];
-    expect(sent.skills[0]).toEqual(jasmine.objectContaining({ name: 'Programming', nodes: [], unlockedNodes: [] }));
+    const sent = questBoardService.saveSkills.mock.lastCall![0];
+    expect(sent.skills[0]).toEqual(expect.objectContaining({ name: 'Programming', nodes: [], unlockedNodes: [] }));
     expect(store.skills()[0].id).toBe(1);
   });
 
   it('reorderQuests persists reordered ids and updates local order', async () => {
     const first = makeQuest({ id: 1, title: 'First', sortOrder: 0 });
     const second = makeQuest({ id: 2, title: 'Second', sortOrder: 1 });
-    questBoardService.getBoard.and.resolveTo(makeBoard({ quests: [first, second] }));
+    questBoardService.getBoard.mockResolvedValue(makeBoard({ quests: [first, second] }));
     const store = await load();
     store.setFilter('inbox');
 
     await store.reorderQuests(1, 0, store.visibleQuests());
 
     expect(store.quests().map((quest) => quest.id)).toEqual([2, 1]);
-    expect(questBoardService.reorderQuests).toHaveBeenCalledOnceWith([
+    expect(questBoardService.reorderQuests).toHaveBeenCalledWith([
       { id: 2, sortOrder: 0, type: 'sub' },
       { id: 1, sortOrder: 1, type: 'sub' },
     ]);

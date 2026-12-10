@@ -1,5 +1,5 @@
 
-import { Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import {
@@ -21,6 +21,7 @@ type FormState = 'idle' | 'saving' | 'success' | 'error';
   selector: 'app-profile',
   templateUrl: './profile.page.html',
   styleUrls: ['./profile.page.scss'],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     FormsModule,
     RouterLink,
@@ -35,6 +36,7 @@ type FormState = 'idle' | 'saving' | 'success' | 'error';
 export class ProfilePage implements OnInit {
   private authService = inject(AuthService);
   private profileService = inject(ProfileService);
+  private readonly cdr = inject(ChangeDetectorRef);
 
   user = new User();
   isLoading = true;
@@ -54,6 +56,7 @@ export class ProfilePage implements OnInit {
 
   async refresh(event?: CustomEvent): Promise<void> {
     this.isLoading = !event;
+    this.cdr.markForCheck();
 
     try {
       const info = await firstValueFrom(this.authService.getUserInfo());
@@ -66,6 +69,7 @@ export class ProfilePage implements OnInit {
       this.isLoading = false;
       const target = event?.target as HTMLIonRefresherElement | undefined;
       target?.complete();
+      this.cdr.markForCheck();
     }
   }
 
@@ -108,16 +112,20 @@ export class ProfilePage implements OnInit {
 
     this.state = 'saving';
     this.message = '';
+    this.cdr.markForCheck();
 
     try {
       await firstValueFrom(this.profileService.updateProfile(update));
       this.state = 'success';
       this.message = 'Profile saved.';
       this.draft.currentPassword = '';
+      this.cdr.markForCheck();
       await this.refresh();
     } catch (error) {
       this.state = 'error';
       this.message = errorTextFrom(error) ?? 'Could not save profile.';
+    } finally {
+      this.cdr.markForCheck();
     }
   }
 

@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from '@angular/core';
 import { IonLabel, IonSegment, IonSegmentButton } from '@ionic/angular/standalone';
 
 export interface DetailTabOption {
@@ -8,6 +8,7 @@ export interface DetailTabOption {
 }
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-detail-tabs',
   templateUrl: './detail-tabs.component.html',
   styleUrls: ['./detail-tabs.component.scss'],

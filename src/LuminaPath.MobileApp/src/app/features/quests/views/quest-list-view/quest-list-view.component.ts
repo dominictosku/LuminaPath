@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { IonBadge, IonIcon, IonReorderGroup } from '@ionic/angular/standalone';
 
 import { EmptyStateComponent } from 'src/app/shared/components/empty-state/empty-state.component';
@@ -28,6 +28,7 @@ import { QuestFolderPickerComponent } from '../../components/quest-folder-picker
  * the only local state is which compact row currently has its folder picker open.
  */
 @Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-quest-list-view',
   templateUrl: './quest-list-view.component.html',
   styleUrls: ['./quest-list-view.component.scss'],

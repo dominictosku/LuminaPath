@@ -1,3 +1,4 @@
+import { SpyObj, createSpyObj } from 'src/app/testing/vitest-helpers';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { provideRouter, Router } from '@angular/router';
@@ -11,18 +12,18 @@ import { LoginPage } from './login.page';
 describe('LoginPage', () => {
   let component: LoginPage;
   let fixture: ComponentFixture<LoginPage>;
-  let authService: jasmine.SpyObj<AuthService>;
-  let navigateSpy: jasmine.Spy;
+  let authService: SpyObj<AuthService>;
+  let navigateSpy: ReturnType<typeof vi.spyOn>;
 
   beforeEach(async () => {
-    authService = jasmine.createSpyObj<AuthService>('AuthService', [
+    authService = createSpyObj<AuthService>([
       'login',
       'clearSession',
       'getLoginBlockedReason',
     ]);
     // Default: no special block reason — the inactive-account test
     // overrides this. Keeps existing happy-path tests untouched.
-    authService.getLoginBlockedReason.and.returnValue(null);
+    authService.getLoginBlockedReason.mockReturnValue(null);
 
     await TestBed.configureTestingModule({
       imports: [LoginPage],
@@ -40,8 +41,8 @@ describe('LoginPage', () => {
       ],
     }).compileComponents();
 
-    authService.login.and.returnValue(of(loginResult({ authenticated: true })));
-    navigateSpy = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+    authService.login.mockReturnValue(of(loginResult({ authenticated: true })));
+    navigateSpy = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
     fixture = TestBed.createComponent(LoginPage);
     component = fixture.componentInstance;
@@ -53,13 +54,13 @@ describe('LoginPage', () => {
   });
 
   it('keeps the user on the login page when 2FA is required', async () => {
-    authService.login.and.returnValue(of(loginResult({ requiresTwoFactor: true })));
+    authService.login.mockReturnValue(of(loginResult({ requiresTwoFactor: true })));
     component.credentials.email = 'user@example.com';
     component.credentials.password = 'Secret123!';
 
     await component.login();
 
-    expect(component.twoFactorRequired).toBeTrue();
+    expect(component.twoFactorRequired).toBe(true);
     expect(navigateSpy).not.toHaveBeenCalled();
   });
 
@@ -71,7 +72,7 @@ describe('LoginPage', () => {
 
     await component.login();
 
-    const payload = authService.login.calls.mostRecent().args[0] as Credentials;
+    const payload = authService.login.mock.lastCall![0] as Credentials;
     expect(payload.twoFactorCode).toBe('123456');
     expect(payload.twoFactorRecoveryCode).toBeUndefined();
     expect(navigateSpy).toHaveBeenCalledWith(['/home']);
@@ -86,7 +87,7 @@ describe('LoginPage', () => {
 
     await component.login();
 
-    const payload = authService.login.calls.mostRecent().args[0] as Credentials;
+    const payload = authService.login.mock.lastCall![0] as Credentials;
     expect(payload.twoFactorCode).toBeUndefined();
     expect(payload.twoFactorRecoveryCode).toBe('abcdefgh');
   });
@@ -97,8 +98,8 @@ describe('LoginPage', () => {
       statusText: 'Unauthorized',
       headers: new HttpHeaders({ 'X-Login-Blocked-Reason': 'InactiveAccount' }),
     });
-    authService.login.and.returnValue(throwError(() => inactiveError));
-    authService.getLoginBlockedReason.and.returnValue('InactiveAccount');
+    authService.login.mockReturnValue(throwError(() => inactiveError));
+    authService.getLoginBlockedReason.mockReturnValue('InactiveAccount');
 
     component.credentials.email = 'pending@example.com';
     component.credentials.password = 'StrongP@ssw0rd';
@@ -110,8 +111,8 @@ describe('LoginPage', () => {
   });
 
   it('falls back to the generic message when no block reason is signalled', async () => {
-    authService.login.and.returnValue(throwError(() => new HttpErrorResponse({ status: 401 })));
-    authService.getLoginBlockedReason.and.returnValue(null);
+    authService.login.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 401 })));
+    authService.getLoginBlockedReason.mockReturnValue(null);
 
     component.credentials.email = 'someone@example.com';
     component.credentials.password = 'wrong-password';

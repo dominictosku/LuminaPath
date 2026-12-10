@@ -1,4 +1,4 @@
-import { Component, ViewEncapsulation, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, ViewEncapsulation, inject } from '@angular/core';
 import { IonIcon, IonReorder, IonReorderGroup, ItemReorderEventDetail } from '@ionic/angular/standalone';
 import { CdkDrag, CdkDragDrop, CdkDropList } from '@angular/cdk/drag-drop';
 
@@ -24,6 +24,7 @@ type FolderModalState = { mode: 'create' | 'edit'; folder: QuestFolder | null };
   selector: 'app-quest-folders-view',
   templateUrl: './quest-folders-view.component.html',
   styleUrls: ['./quest-folders-view.component.scss'],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     IonIcon,
     IonReorder,
@@ -40,6 +41,7 @@ type FolderModalState = { mode: 'create' | 'edit'; folder: QuestFolder | null };
 })
 export class QuestFoldersViewComponent {
   protected readonly store = inject(QuestBoardStore);
+  private readonly cdr = inject(ChangeDetectorRef);
 
   protected folderModalState: FolderModalState | null = null;
   protected folderSaving = false;
@@ -84,36 +86,42 @@ export class QuestFoldersViewComponent {
   async createFolder(input: QuestFolderCreate): Promise<void> {
     if (this.folderSaving) return;
     this.folderSaving = true;
+    this.cdr.markForCheck();
     try {
       if (await this.store.createFolder(input)) {
         this.folderModalState = null;
       }
     } finally {
       this.folderSaving = false;
+      this.cdr.markForCheck();
     }
   }
 
   async updateFolder(id: number, patch: QuestFolderUpdate): Promise<void> {
     if (this.folderSaving) return;
     this.folderSaving = true;
+    this.cdr.markForCheck();
     try {
       if (await this.store.updateFolder(id, patch)) {
         this.folderModalState = null;
       }
     } finally {
       this.folderSaving = false;
+      this.cdr.markForCheck();
     }
   }
 
   async deleteFolder(folder: QuestFolder): Promise<void> {
     if (this.folderSaving) return;
     this.folderSaving = true;
+    this.cdr.markForCheck();
     try {
       if (await this.store.deleteFolder(folder)) {
         this.folderModalState = null;
       }
     } finally {
       this.folderSaving = false;
+      this.cdr.markForCheck();
     }
   }
 

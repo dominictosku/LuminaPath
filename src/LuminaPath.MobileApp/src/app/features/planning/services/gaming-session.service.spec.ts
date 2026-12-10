@@ -38,7 +38,7 @@ describe('GamingSessionService', () => {
     expect(req.request.params.get('myGameId')).toBe('7');
     expect(req.request.params.get('from')).toBe(from.toISOString());
     expect(req.request.params.get('to')).toBe(to.toISOString());
-    expect(req.request.withCredentials).toBeTrue();
+    expect(req.request.withCredentials).toBe(true);
     req.flush([]);
   });
 
@@ -83,7 +83,7 @@ describe('GamingSessionService', () => {
     expect(req.request.method).toBe('PUT');
     expect(req.request.body.id).toBe(11);
     expect(req.request.body.myGameId).toBeNull();
-    expect(req.request.body.completed).toBeTrue();
+    expect(req.request.body.completed).toBe(true);
     expect(req.request.body.completedAt).toBe('2026-06-10T21:00:00.000Z');
     req.flush({});
   });

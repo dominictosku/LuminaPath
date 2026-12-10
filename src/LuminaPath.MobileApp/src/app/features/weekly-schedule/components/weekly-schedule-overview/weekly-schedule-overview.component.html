@@ -1,0 +1,83 @@
+@if (isLoading() && overviewDays().length === 0) {
+  <section class="schedule-loading schedule-loading--overview">
+    <ion-spinner name="crescent"></ion-spinner>
+  </section>
+} @else {
+  <section class="schedule-overview" [class.schedule-overview--refreshing]="isOverviewLoading()">
+    <header class="overview-toolbar">
+      <div>
+        <span class="schedule-eyebrow">
+          <ion-icon name="calendar-clear-outline"></ion-icon>
+          Timeline
+        </span>
+        <h2>{{ overviewTitle() }}</h2>
+      </div>
+      <div class="overview-actions">
+        <button type="button" class="schedule-icon-button" aria-label="Previous" (click)="shiftOverview.emit(-1)">
+          <ion-icon name="chevron-back-outline"></ion-icon>
+        </button>
+        <ion-segment
+          class="overview-mode-toggle"
+          [ngModel]="overviewMode()"
+          (ngModelChange)="onOverviewModeChange($event)"
+          aria-label="Calendar density">
+          <ion-segment-button value="week">Week</ion-segment-button>
+          <ion-segment-button value="month">Month</ion-segment-button>
+        </ion-segment>
+        @if (isOverviewLoading()) {
+          <ion-spinner class="overview-refresh-spinner" name="crescent"></ion-spinner>
+        }
+        <button type="button" class="schedule-nav__today" (click)="overviewToday.emit()">Today</button>
+        <button type="button" class="schedule-icon-button" aria-label="Next" (click)="shiftOverview.emit(1)">
+          <ion-icon name="chevron-forward-outline"></ion-icon>
+        </button>
+      </div>
+    </header>
+
+    <div class="overview-grid" [class.overview-grid--month]="overviewMode() === 'month'">
+      @for (day of overviewDays(); track trackByOverviewDay($index, day)) {
+        <article
+          class="overview-day"
+          [class.overview-day--today]="day.isToday"
+          [class.overview-day--outside]="!day.isCurrentMonth"
+          tabindex="0"
+          (click)="openPlannerDay.emit(day)"
+          (keydown.enter)="openPlannerDay.emit(day)">
+          <header>
+            <span>{{ day.label }}</span>
+            <strong>{{ day.number }}</strong>
+          </header>
+          @if (day.events.length) {
+            <div class="overview-events">
+              @for (event of day.events; track trackByOverviewEvent($index, event)) {
+                <button
+                  type="button"
+                  class="overview-event"
+                  [class.overview-event--session]="event.kind === 'session'"
+                  [class.overview-event--release]="event.kind === 'release'"
+                  [class.overview-event--quest]="event.kind === 'quest'"
+                  [class.overview-event--projected]="event.projected"
+                  [class.overview-event--done]="event.completed"
+                  (click)="onOverviewEventClick(event, day, $event)">
+                  <ion-icon [name]="overviewEventIcon(event.kind)"></ion-icon>
+                  <div>
+                    <strong>{{ event.title }}</strong>
+                    <span>{{ event.timeLabel }} - {{ event.subtitle }}</span>
+                    @if (hasRecurrence(event.recurrence)) {
+                      <small class="overview-recurrence">
+                        <ion-icon name="sync-outline"></ion-icon>
+                        {{ recurrenceLabel(event.recurrence) }}
+                      </small>
+                    }
+                  </div>
+                </button>
+              }
+            </div>
+          } @else {
+            <span class="overview-empty">Free</span>
+          }
+        </article>
+      }
+    </div>
+  </section>
+}

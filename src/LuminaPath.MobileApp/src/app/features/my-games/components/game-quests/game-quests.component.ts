@@ -1,4 +1,4 @@
-import { Component, OnChanges, SimpleChanges, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnChanges, SimpleChanges, inject, input } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
   IonBadge,
@@ -13,10 +13,12 @@ import { Quest, QuestBoardService, QuestType } from 'src/app/features/quests/ser
 @Component({
   selector: 'app-game-quests',
   templateUrl: './game-quests.component.html',
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [FormsModule, IonBadge, IonButton, IonIcon, IonSelect, IonSelectOption, EmptyStateComponent],
 })
 export class GameQuestsComponent implements OnChanges {
   private readonly questBoardService = inject(QuestBoardService);
+  private readonly cdr = inject(ChangeDetectorRef);
 
   readonly myGameId = input<number | null>(null);
   readonly isInLibrary = input<boolean>(false);
@@ -85,6 +87,7 @@ export class GameQuestsComponent implements OnChanges {
       // silent
     } finally {
       this.isAddingStarter = false;
+      this.cdr.markForCheck();
     }
   }
 
@@ -104,6 +107,8 @@ export class GameQuestsComponent implements OnChanges {
       await this.refresh();
     } catch {
       // silent; user-visible feedback can be added later
+    } finally {
+      this.cdr.markForCheck();
     }
   }
 
@@ -115,6 +120,8 @@ export class GameQuestsComponent implements OnChanges {
       await this.refresh();
     } catch {
       quest.completed = previous;
+    } finally {
+      this.cdr.markForCheck();
     }
   }
 
@@ -125,6 +132,8 @@ export class GameQuestsComponent implements OnChanges {
       await this.questBoardService.deleteQuest(id);
     } catch {
       await this.refresh();
+    } finally {
+      this.cdr.markForCheck();
     }
   }
 
@@ -132,12 +141,15 @@ export class GameQuestsComponent implements OnChanges {
     const id = this.myGameId();
     if (id == null) {
       this.quests = [];
+      this.cdr.markForCheck();
       return;
     }
     try {
       this.quests = await this.questBoardService.getQuestsForGame(id);
     } catch {
       this.quests = [];
+    } finally {
+      this.cdr.markForCheck();
     }
   }
 }

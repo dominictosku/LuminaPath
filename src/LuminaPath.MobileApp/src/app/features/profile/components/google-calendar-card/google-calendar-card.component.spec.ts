@@ -1,3 +1,4 @@
+import { SpyObj, createSpyObj } from 'src/app/testing/vitest-helpers';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { AlertController } from '@ionic/angular/standalone';
@@ -16,26 +17,26 @@ function status(overrides: Partial<GoogleCalendarStatus> = {}): GoogleCalendarSt
 
 describe('GoogleCalendarCardComponent', () => {
   let fixture: ComponentFixture<GoogleCalendarCardComponent>;
-  let service: jasmine.SpyObj<GoogleCalendarService>;
+  let service: SpyObj<GoogleCalendarService>;
 
   beforeAll(() => registerAppIcons());
 
   function setup(initial: GoogleCalendarStatus): void {
-    service = jasmine.createSpyObj<GoogleCalendarService>('GoogleCalendarService', [
+    service = createSpyObj<GoogleCalendarService>([
       'getStatus',
       'sync',
       'disconnect',
       'connectUrl',
     ]);
-    service.getStatus.and.returnValue(of(initial));
-    service.connectUrl.and.returnValue('/api/integrations/google/connect');
+    service.getStatus.mockReturnValue(of(initial));
+    service.connectUrl.mockReturnValue('/api/integrations/google/connect');
 
     TestBed.configureTestingModule({
       imports: [GoogleCalendarCardComponent],
       providers: [
         { provide: GoogleCalendarService, useValue: service },
         { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap({}) } } },
-        { provide: Router, useValue: { navigate: jasmine.createSpy('navigate').and.resolveTo(true) } },
+        { provide: Router, useValue: { navigate: vi.fn().mockResolvedValue(true) } },
         {
           provide: AlertController,
           useValue: { create: () => Promise.resolve({ present: () => Promise.resolve() }) },
@@ -56,7 +57,7 @@ describe('GoogleCalendarCardComponent', () => {
     setup(status({ configured: false }));
     await settle();
 
-    expect(fixture.componentInstance.configured()).toBeFalse();
+    expect(fixture.componentInstance.configured()).toBe(false);
     expect(fixture.nativeElement.querySelector('.google-calendar-card')).toBeNull();
   });
 
@@ -83,7 +84,7 @@ describe('GoogleCalendarCardComponent', () => {
     setup(status({ configured: true, connected: true, email: 'g@e.com' }));
     await settle();
 
-    service.sync.and.returnValue(
+    service.sync.mockReturnValue(
       of({
         releaseEvents: 1,
         questEvents: 2,
@@ -92,8 +93,8 @@ describe('GoogleCalendarCardComponent', () => {
         message: 'Synced 1 release(s), 2 quest(s), and 3 session(s).',
       }),
     );
-    service.getStatus.calls.reset();
-    service.getStatus.and.returnValue(of(status({ configured: true, connected: true, email: 'g@e.com', lastSyncedAt: '2026-06-01T00:00:00Z' })));
+    service.getStatus.mockClear();
+    service.getStatus.mockReturnValue(of(status({ configured: true, connected: true, email: 'g@e.com', lastSyncedAt: '2026-06-01T00:00:00Z' })));
 
     await fixture.componentInstance.syncNow();
 

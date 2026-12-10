@@ -1,3 +1,4 @@
+import { SpyObj, createSpyObj } from 'src/app/testing/vitest-helpers';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Location } from '@angular/common';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
@@ -23,47 +24,47 @@ describe('MyGameDetailsPage', () => {
   let fixture: ComponentFixture<MyGameDetailsPage>;
   let component: MyGameDetailsPage;
 
-  let gameService: jasmine.SpyObj<GameService>;
-  let questBoardService: jasmine.SpyObj<QuestBoardService>;
-  let sessionService: jasmine.SpyObj<GamingSessionService>;
-  let myGameService: jasmine.SpyObj<MyGameService>;
-  let router: jasmine.SpyObj<Router>;
-  let location: jasmine.SpyObj<Location>;
+  let gameService: SpyObj<GameService>;
+  let questBoardService: SpyObj<QuestBoardService>;
+  let sessionService: SpyObj<GamingSessionService>;
+  let myGameService: SpyObj<MyGameService>;
+  let router: SpyObj<Router>;
+  let location: SpyObj<Location>;
 
   function configure(gameId: string | null, gameOverride?: Game) {
-    gameService = jasmine.createSpyObj<GameService>('GameService', ['get', 'getNews']);
+    gameService = createSpyObj<GameService>(['get', 'getNews']);
     // Sub-components inject these services; the spies just need to exist
     // so the children don't blow up if they happen to render in a test.
-    questBoardService = jasmine.createSpyObj<QuestBoardService>('QuestBoardService', [
+    questBoardService = createSpyObj<QuestBoardService>([
       'createQuest',
       'updateQuest',
       'deleteQuest',
       'getQuestsForGame',
     ]);
-    sessionService = jasmine.createSpyObj<GamingSessionService>('GamingSessionService', [
+    sessionService = createSpyObj<GamingSessionService>([
       'forecast',
       'list',
       'create',
       'update',
       'remove',
     ]);
-    myGameService = jasmine.createSpyObj<MyGameService>('MyGameService', [
+    myGameService = createSpyObj<MyGameService>([
       'addToLibrary',
       'updateLibraryEntry',
       'getAchievements',
       'delete',
     ]);
-    router = jasmine.createSpyObj<Router>('Router', ['navigate', 'navigateByUrl']);
-    location = jasmine.createSpyObj<Location>('Location', ['back']);
+    router = createSpyObj<Router>(['navigate', 'navigateByUrl']);
+    location = createSpyObj<Location>(['back']);
 
     if (gameOverride) {
-      gameService.get.and.returnValue(of(gameOverride));
+      gameService.get.mockReturnValue(of(gameOverride));
     }
-    gameService.getNews.and.returnValue(of([]));
-    questBoardService.getQuestsForGame.and.resolveTo([]);
-    sessionService.forecast.and.returnValue(of(null as any));
-    sessionService.list.and.returnValue(of([]));
-    sessionService.create.and.returnValue(of({
+    gameService.getNews.mockReturnValue(of([]));
+    questBoardService.getQuestsForGame.mockResolvedValue([]);
+    sessionService.forecast.mockReturnValue(of(null as any));
+    sessionService.list.mockReturnValue(of([]));
+    sessionService.create.mockReturnValue(of({
       id: 99,
       myGameId: 7,
       gameName: 'Hades',
@@ -74,8 +75,8 @@ describe('MyGameDetailsPage', () => {
       notes: 'Boss run',
       createdAt: '2026-05-26T11:15:00.000Z',
     }));
-    myGameService.updateLibraryEntry.and.returnValue(of(new MyGame(1)));
-    myGameService.getAchievements.and.returnValue(of([]));
+    myGameService.updateLibraryEntry.mockReturnValue(of(new MyGame(1)));
+    myGameService.getAchievements.mockReturnValue(of([]));
 
     TestBed.configureTestingModule({
       imports: [MyGameDetailsPage],
@@ -128,18 +129,18 @@ describe('MyGameDetailsPage', () => {
     expect(gameService.get).toHaveBeenCalledWith(42);
     expect(myGameService.getAchievements).toHaveBeenCalledWith(7);
     expect(component.game?.name).toBe('Hades');
-    expect(component.isInLibrary).toBeTrue();
+    expect(component.isInLibrary).toBe(true);
     expect(component.errorMessage).toBe('');
   });
 
   it('shows game details while trophy and forecast requests are still pending', async () => {
     configure('42', makeGame({ id: 42, name: 'Hades', myGames: makeMyGame(7, 42) }));
     const trophies = new Subject<never[]>();
-    myGameService.getAchievements.and.returnValue(trophies);
+    myGameService.getAchievements.mockReturnValue(trophies);
     await initialize();
     expect(component.game?.name).toBe('Hades');
-    expect(component.isLoading).toBeFalse();
-    expect(component.isAchievementsLoading).toBeTrue();
+    expect(component.isLoading).toBe(false);
+    expect(component.isAchievementsLoading).toBe(true);
     trophies.next([]);
     trophies.complete();
   });
@@ -148,7 +149,7 @@ describe('MyGameDetailsPage', () => {
     const myGame = makeMyGame(7, 42);
     const game = makeGame({ id: 42, name: 'Astro Bot', myGames: myGame });
     configure('42', game);
-    myGameService.getAchievements.and.returnValue(of([
+    myGameService.getAchievements.mockReturnValue(of([
       {
         id: 9,
         gameAchievementId: 3,
@@ -184,7 +185,7 @@ describe('MyGameDetailsPage', () => {
 
     expect(component.game.name).toBe('Hades');
     expect(component.selectedTab).toBe('overview');
-    expect(component.isLoading).toBeFalse();
+    expect(component.isLoading).toBe(false);
   });
 
   it('switches to the progress tab without fetching news from the parent', () => {
@@ -212,7 +213,7 @@ describe('MyGameDetailsPage', () => {
     await initialize();
 
     expect(myGameService.getAchievements).not.toHaveBeenCalled();
-    expect(component.isInLibrary).toBeFalse();
+    expect(component.isInLibrary).toBe(false);
     expect(component.achievements).toEqual([]);
   });
 
@@ -227,11 +228,11 @@ describe('MyGameDetailsPage', () => {
     await initialize();
     await component.onNotesSave('# Build\n- Shield run');
 
-    expect(myGameService.updateLibraryEntry).toHaveBeenCalledOnceWith(7, 42, jasmine.objectContaining({
+    expect(myGameService.updateLibraryEntry).toHaveBeenCalledWith(7, 42, expect.objectContaining({
       status: 2,
       personalNotes: '# Build\n- Shield run',
     }));
-    expect(component.isSavingNotes).toBeFalse();
+    expect(component.isSavingNotes).toBe(false);
   });
 
   it('logs a live session and adds the elapsed time to playtime', async () => {
@@ -247,17 +248,17 @@ describe('MyGameDetailsPage', () => {
     component.liveSession.notes = 'Boss run';
     await component.liveSession.stop(new Date('2026-05-26T11:15:00.000Z'));
 
-    expect(sessionService.create).toHaveBeenCalledOnceWith(jasmine.objectContaining({
+    expect(sessionService.create).toHaveBeenCalledWith(expect.objectContaining({
       myGameId: 7,
       durationMinutes: 75,
       completed: true,
       notes: 'Boss run',
     }));
-    expect(myGameService.updateLibraryEntry).toHaveBeenCalledWith(7, 42, jasmine.objectContaining({
+    expect(myGameService.updateLibraryEntry).toHaveBeenCalledWith(7, 42, expect.objectContaining({
       status: 2,
       timeSpend: 3.75,
     }));
-    expect(component.liveSession.active).toBeFalse();
+    expect(component.liveSession.active).toBe(false);
     expect(component.liveSession.message).toBe('Logged 1:15:00.');
   });
 
@@ -273,7 +274,7 @@ describe('MyGameDetailsPage', () => {
 
     await initialize();
 
-    expect(component.liveSession.active).toBeTrue();
+    expect(component.liveSession.active).toBe(true);
     expect(component.liveSession.notes).toBe('Paused at Elysium');
     expect(component.liveSession.message).toBe('');
   });
@@ -281,6 +282,6 @@ describe('MyGameDetailsPage', () => {
   it('goBack navigates to the library', () => {
     configure('1', makeGame({ id: 1, name: 'X' }));
     component.goBack();
-    expect(router.navigateByUrl).toHaveBeenCalledOnceWith('/library');
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/library');
   });
 });

@@ -1,4 +1,4 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import {
@@ -20,6 +20,7 @@ import {
   selector: 'app-notifications-page',
   templateUrl: './notifications.page.html',
   styleUrls: ['./notifications.page.scss'],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     RouterLink,
     IonBadge,
@@ -32,6 +33,7 @@ import {
 })
 export class NotificationsPage implements OnInit {
   private notificationsService = inject(NotificationsService);
+  private readonly cdr = inject(ChangeDetectorRef);
 
   items: NotificationItem[] = [];
   preferences: NotificationCategoryPreference[] = [];
@@ -58,6 +60,7 @@ export class NotificationsPage implements OnInit {
   async load(event?: CustomEvent): Promise<void> {
     this.isLoading = true;
     this.errorMessage = '';
+    this.cdr.markForCheck();
 
     try {
       this.items = await firstValueFrom(this.notificationsService.loadFeed());
@@ -67,6 +70,7 @@ export class NotificationsPage implements OnInit {
     } finally {
       this.isLoading = false;
       this.completeRefresh(event);
+      this.cdr.markForCheck();
     }
   }
 

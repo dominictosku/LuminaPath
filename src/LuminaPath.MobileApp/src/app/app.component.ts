@@ -1,4 +1,4 @@
-import { Component, DestroyRef, HostBinding, inject, OnInit, Renderer2, effect, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, HostBinding, inject, OnInit, Renderer2, effect, signal } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
 import { IonApp, IonRouterOutlet, Platform, ToastController } from '@ionic/angular/standalone';
 import { App } from '@capacitor/app';
@@ -43,6 +43,7 @@ const ROOT_PAGES: ReadonlySet<string> = new Set([
     selector: 'app-root',
     templateUrl: 'app.component.html',
     styleUrls: ['app.component.scss'],
+    changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [IonApp, IonRouterOutlet, NavBarComponent, AiChatComponent, ErrorBannerComponent, GlobalSearchComponent, OfflineBannerComponent]
 })
 export class AppComponent implements OnInit {

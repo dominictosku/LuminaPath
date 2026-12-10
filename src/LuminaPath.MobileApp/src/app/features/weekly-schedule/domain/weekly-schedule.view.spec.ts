@@ -76,9 +76,9 @@ describe('weekly schedule view helpers', () => {
     const visible = window(new Date(2026, 5, 8), new Date(2026, 5, 15));
     const outside = window(new Date(2026, 4, 25), new Date(2026, 5, 2));
 
-    expect(sessionWindowContains(cached, visible)).toBeTrue();
-    expect(sessionWindowContains(cached, outside)).toBeFalse();
-    expect(sessionWindowContains(null, visible)).toBeFalse();
+    expect(sessionWindowContains(cached, visible)).toBe(true);
+    expect(sessionWindowContains(cached, outside)).toBe(false);
+    expect(sessionWindowContains(null, visible)).toBe(false);
 
     const cloned = cloneSessionWindow(visible);
     expect(cloned).toEqual(visible);
@@ -95,7 +95,7 @@ describe('weekly schedule view helpers', () => {
     const updated = session({ id: 2, scheduledAt: new Date(2026, 5, 11, 18).toISOString() });
     const movedOutside = session({ id: 1, scheduledAt: new Date(2026, 5, 16, 18).toISOString() });
 
-    expect(sessionInWindow(updated, range)).toBeTrue();
+    expect(sessionInWindow(updated, range)).toBe(true);
     expect(upsertSessionInWindow(existing, updated, range).map((item) => item.id)).toEqual([1, 2]);
     expect(upsertSessionInWindow(existing, movedOutside, range).map((item) => item.id)).toEqual([2]);
   });

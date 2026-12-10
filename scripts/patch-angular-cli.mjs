@@ -26,9 +26,14 @@ let modified = false;
 // maintain unclosed MessagePort and child process handles that prevent the Node.js event
 // loop from draining naturally during one-shot `ng build` commands, causing the build to hang
 // indefinitely after printing "Output location: ...".
-// Setting forceExit = true and stopping esbuild cleanly when running `build` ensures
-// graceful teardown and process.exit(exitCode) once bundle generation completes.
-const patchMarker = '/* patched: forceExit for build */';
+// Setting forceExit = true and stopping esbuild cleanly when running one-shot
+// `build` or `test --watch=false` commands ensures graceful teardown and
+// process.exit(exitCode) once work completes.
+const legacyMarker = '/* patched: forceExit for build */';
+const patchMarker = '/* patched: forceExit for build and one-shot test */';
+const shouldForceExitExpr =
+  "(forceExit || process.argv.includes('build') || (process.argv.includes('test') && process.argv.includes('--watch=false')))";
+
 if (!content.includes(patchMarker)) {
   const targetExit = `.then((exitCode = 0) => {
     if (forceExit) {
@@ -37,8 +42,8 @@ if (!content.includes(patchMarker)) {
     process.exitCode = exitCode;
 })`;
 
-  const replacementExit = `.then(async (exitCode = 0) => {
-    ${patchMarker}
+  const legacyExit = `.then(async (exitCode = 0) => {
+    ${legacyMarker}
     if (forceExit || process.argv.includes('build')) {
         try {
             const esbuild = require('esbuild');
@@ -49,13 +54,28 @@ if (!content.includes(patchMarker)) {
     process.exitCode = exitCode;
 })`;
 
-  if (content.includes(targetExit)) {
+  const replacementExit = `.then(async (exitCode = 0) => {
+    ${patchMarker}
+    if (${shouldForceExitExpr}) {
+        try {
+            const esbuild = require('esbuild');
+            await esbuild.stop?.();
+        } catch {}
+        process.exit(exitCode);
+    }
+    process.exitCode = exitCode;
+})`;
+
+  if (content.includes(legacyExit)) {
+    content = content.replace(legacyExit, replacementExit);
+    modified = true;
+  } else if (content.includes(targetExit)) {
     content = content.replace(targetExit, replacementExit);
     modified = true;
   } else {
     // Fallback if target was already slightly altered
     const targetForceExit = 'let forceExit = false;';
-    const replacementForceExit = `let forceExit = ${patchMarker} process.argv.includes("build") || false;`;
+    const replacementForceExit = `let forceExit = ${patchMarker} ${shouldForceExitExpr};`;
     if (content.includes(targetForceExit)) {
       content = content.replace(targetForceExit, replacementForceExit);
       modified = true;

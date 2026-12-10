@@ -164,7 +164,7 @@ describe('quest-board store helpers', () => {
     );
 
     expect(optimistic).toEqual(
-      jasmine.objectContaining({
+      expect.objectContaining({
         id: -1,
         title: 'Beat boss',
         gameName: 'Hades',
@@ -189,7 +189,7 @@ describe('quest-board store helpers', () => {
     };
 
     expect(buildEditedQuest(makeQuest(), draft, ['boss'], null, 'Hades', 'Programming', folder)).toEqual(
-      jasmine.objectContaining({
+      expect.objectContaining({
         title: 'Beat final boss',
         notes: null,
         recurrence: 'weekly',

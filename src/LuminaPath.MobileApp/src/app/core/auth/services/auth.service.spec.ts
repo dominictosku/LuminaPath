@@ -47,7 +47,7 @@ describe('AuthService', () => {
 
     const request = httpMock.expectOne('/api/login?useCookies=true&useSessionCookies=true');
     expect(request.request.method).toBe('POST');
-    expect(request.request.withCredentials).toBeTrue();
+    expect(request.request.withCredentials).toBe(true);
 
     request.flush(
       {
@@ -61,16 +61,16 @@ describe('AuthService', () => {
       }
     );
 
-    expect(authenticated).toBeFalse();
-    expect(requiresTwoFactor).toBeTrue();
-    expect(service.isAuthenticated()).toBeFalse();
+    expect(authenticated).toBe(false);
+    expect(requiresTwoFactor).toBe(true);
+    expect(service.isAuthenticated()).toBe(false);
   });
 
   it('keeps ordinary unauthorized login responses as failures', () => {
     let failed = false;
 
     service.login(createCredentials()).subscribe({
-      next: () => fail('Expected login to fail.'),
+      next: () => expect.fail('Expected login to fail.'),
       error: () => {
         failed = true;
       },
@@ -89,8 +89,8 @@ describe('AuthService', () => {
       }
     );
 
-    expect(failed).toBeTrue();
-    expect(service.isAuthenticated()).toBeFalse();
+    expect(failed).toBe(true);
+    expect(service.isAuthenticated()).toBe(false);
   });
 
   it('authenticates the client only after a completed login response', () => {
@@ -103,7 +103,7 @@ describe('AuthService', () => {
     });
 
     const request = httpMock.expectOne('/api/login?useCookies=true&useSessionCookies=true');
-    expect(request.request.body).toEqual(jasmine.objectContaining({
+    expect(request.request.body).toEqual(expect.objectContaining({
       email: 'user@example.com',
       password: 'Secret123!',
       twoFactorCode: '123456',
@@ -112,9 +112,9 @@ describe('AuthService', () => {
 
     request.flush(null);
 
-    expect(authenticated).toBeTrue();
-    expect(requiresTwoFactor).toBeFalse();
-    expect(service.isAuthenticated()).toBeTrue();
+    expect(authenticated).toBe(true);
+    expect(requiresTwoFactor).toBe(false);
+    expect(service.isAuthenticated()).toBe(true);
   });
 
   it('deduplicates concurrent isLoggedIn checks and caches verified sessions', () => {
@@ -130,18 +130,18 @@ describe('AuthService', () => {
     rolesReq.flush({ roles: ['Editor'] });
 
     expect(results).toEqual([true, true]);
-    expect(service.canEditCatalog()).toBeTrue();
+    expect(service.canEditCatalog()).toBe(true);
 
     // Subsequent navigation within TTL uses cached session with 0 HTTP requests.
     let cachedResult = false;
     service.isLoggedIn().subscribe((value) => {
       cachedResult = value;
     });
-    expect(cachedResult).toBeTrue();
+    expect(cachedResult).toBe(true);
 
     // clearSession forces a fresh verification next time.
     service.clearSession();
-    expect(service.isAuthenticated()).toBeFalse();
+    expect(service.isAuthenticated()).toBe(false);
     service.isLoggedIn().subscribe();
     httpMock.expectOne('/api/manage/info').flush({}, { status: 401, statusText: 'Unauthorized' });
   });

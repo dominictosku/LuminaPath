@@ -1,4 +1,4 @@
-import { Component, effect, input, model, output } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, effect, inject, input, model, output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { IonButton, IonIcon } from '@ionic/angular/standalone';
 
@@ -40,9 +40,12 @@ type QuickPreset = 'none' | 'today' | 'tomorrow';
 @Component({
   selector: 'app-quest-quick-add',
   templateUrl: './quest-quick-add.component.html',
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [FormsModule, IonButton, IonIcon],
 })
 export class QuestQuickAddComponent {
+  private readonly cdr = inject(ChangeDetectorRef);
+
   readonly typeOptions = input<TypeOption[]>([]);
   readonly priorityOptions = input<PriorityOption[]>([]);
   readonly recurrenceOptions = input<RecurrenceOption[]>([]);
@@ -76,6 +79,7 @@ export class QuestQuickAddComponent {
       if (preset.skillId !== undefined) this.quickAddSkillId = preset.skillId;
       if (preset.myGameId !== undefined) this.quickAddGameId = preset.myGameId;
       if (preset.advancedOpen !== undefined) this.quickAddAdvancedOpen = preset.advancedOpen;
+      this.cdr.markForCheck();
     });
   }
 

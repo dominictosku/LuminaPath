@@ -1,9 +1,10 @@
-import { Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { EpisodicMediaDetailsPage } from '../../pages/episodic-media-details/episodic-media-details.page';
 import { animeDetailsProviders } from '../../../animes/pages/anime-details.providers';
 import { seriesDetailsProviders } from '../../../series/pages/series-details.providers';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-anime-details-modal',
   standalone: true,
   imports: [EpisodicMediaDetailsPage],

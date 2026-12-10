@@ -1,3 +1,4 @@
+import { SpyObj, createSpyObj } from 'src/app/testing/vitest-helpers';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { PaginateResult } from 'src/app/core/entities/paginatedResult';
@@ -8,16 +9,16 @@ import { NotificationsService } from './notifications.service';
 
 describe('NotificationsService', () => {
   let service: NotificationsService;
-  let gameService: jasmine.SpyObj<GameService>;
-  let sessionService: jasmine.SpyObj<GamingSessionService>;
+  let gameService: SpyObj<GameService>;
+  let sessionService: SpyObj<GamingSessionService>;
 
   beforeEach(() => {
     window.localStorage.clear();
-    gameService = jasmine.createSpyObj<GameService>('GameService', ['getAll']);
-    sessionService = jasmine.createSpyObj<GamingSessionService>('GamingSessionService', ['list']);
+    gameService = createSpyObj<GameService>(['getAll']);
+    sessionService = createSpyObj<GamingSessionService>(['list']);
 
-    gameService.getAll.and.returnValue(of({ data: [] } as unknown as PaginateResult<Game>));
-    sessionService.list.and.returnValue(of([]));
+    gameService.getAll.mockReturnValue(of({ data: [] } as unknown as PaginateResult<Game>));
+    sessionService.list.mockReturnValue(of([]));
 
     TestBed.configureTestingModule({
       providers: [

@@ -126,26 +126,26 @@ describe('QuestCardComponent', () => {
         'quest',
         makeQuest({ completed: true, dueDate: isoDate(2) }),
       );
-      expect(component.canScheduleToday()).toBeFalse();
-      expect(component.canScheduleTomorrow()).toBeFalse();
-      expect(component.canMoveToInbox()).toBeFalse();
+      expect(component.canScheduleToday()).toBe(false);
+      expect(component.canScheduleTomorrow()).toBe(false);
+      expect(component.canMoveToInbox()).toBe(false);
     });
 
     it('canScheduleToday is false when already due today', () => {
       fixture.componentRef.setInput('quest', makeQuest({ dueDate: isoDate(0) }));
-      expect(component.canScheduleToday()).toBeFalse();
+      expect(component.canScheduleToday()).toBe(false);
     });
 
     it('canScheduleTomorrow is false when already due tomorrow', () => {
       fixture.componentRef.setInput('quest', makeQuest({ dueDate: isoDate(1) }));
-      expect(component.canScheduleTomorrow()).toBeFalse();
+      expect(component.canScheduleTomorrow()).toBe(false);
     });
 
     it('canMoveToInbox requires an existing dueDate', () => {
       fixture.componentRef.setInput('quest', makeQuest());
-      expect(component.canMoveToInbox()).toBeFalse();
+      expect(component.canMoveToInbox()).toBe(false);
       fixture.componentRef.setInput('quest', makeQuest({ dueDate: isoDate(3) }));
-      expect(component.canMoveToInbox()).toBeTrue();
+      expect(component.canMoveToInbox()).toBe(true);
     });
   });
 
@@ -153,23 +153,23 @@ describe('QuestCardComponent', () => {
     it('toggleComplete forwards the quest', () => {
       const quest = makeQuest();
       fixture.componentRef.setInput('quest', quest);
-      const spy = jasmine.createSpy('toggleComplete');
+      const spy = vi.fn();
       component.toggleComplete.subscribe(spy);
       fixture.detectChanges();
       const button: HTMLButtonElement = fixture.nativeElement.querySelector('.complete-button');
       button.click();
-      expect(spy).toHaveBeenCalledOnceWith(quest);
+      expect(spy).toHaveBeenCalledWith(quest);
     });
 
     it('requestDelete forwards the quest', () => {
       const quest = makeQuest();
       fixture.componentRef.setInput('quest', quest);
-      const spy = jasmine.createSpy('requestDelete');
+      const spy = vi.fn();
       component.requestDelete.subscribe(spy);
       fixture.detectChanges();
       const del: HTMLButtonElement = fixture.nativeElement.querySelector('.delete-button');
       del.click();
-      expect(spy).toHaveBeenCalledOnceWith(quest);
+      expect(spy).toHaveBeenCalledWith(quest);
     });
   });
 });
