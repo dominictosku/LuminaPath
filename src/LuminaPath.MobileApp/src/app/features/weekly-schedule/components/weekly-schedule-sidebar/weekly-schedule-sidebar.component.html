@@ -48,7 +48,11 @@
                 [class.sidebar-quest--active]="pendingQuestId() === quest.id"
                 [class.sidebar-item--dragging]="isDraggingItem('quest-' + quest.id)"
                 draggable="true"
+                role="button"
+                tabindex="0"
                 (click)="selectQuest.emit(quest)"
+                (keydown.enter)="selectQuest.emit(quest)"
+                (keydown.space)="$event.preventDefault(); selectQuest.emit(quest)"
                 (dragstart)="startQuestDrag.emit({ event: $event, quest })"
                 (dragend)="endDrag.emit()">
                 <div>
@@ -100,7 +104,11 @@
           [class.sidebar-game--active]="pendingGameId() === game.myGameId"
           [class.sidebar-item--dragging]="isDraggingItem('game-' + game.myGameId)"
           draggable="true"
+          role="button"
+          tabindex="0"
           (click)="selectGame.emit(game)"
+          (keydown.enter)="selectGame.emit(game)"
+          (keydown.space)="$event.preventDefault(); selectGame.emit(game)"
           (dragstart)="startGameDrag.emit({ event: $event, game })"
           (dragend)="endDrag.emit()">
           <ion-icon name="game-controller-outline"></ion-icon>

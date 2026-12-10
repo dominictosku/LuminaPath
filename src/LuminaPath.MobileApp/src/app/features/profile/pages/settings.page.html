@@ -77,16 +77,17 @@
               </div>
             </header>
 
-            <label class="settings-toggle-row">
+            <div class="settings-toggle-row">
               <span>
                 <strong>Dark theme</strong>
                 <small>{{ darkThemeEnabled() ? 'Enabled' : 'Disabled' }}</small>
               </span>
               <ion-toggle
+                aria-label="Dark theme"
                 [checked]="darkThemeEnabled()"
                 (ionChange)="setDarkTheme($any($event).detail.checked)">
               </ion-toggle>
-            </label>
+            </div>
           </section>
 
           <section class="settings-card">

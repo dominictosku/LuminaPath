@@ -1,4 +1,4 @@
-import { SpyObj, createSpyObj } from 'src/app/testing/vitest-helpers';
+import { createSpyObj } from 'src/app/testing/vitest-helpers';
 import { of } from 'rxjs';
 import { DirectMessage } from '../models/friend.model';
 import { DirectMessagesService } from './direct-messages.service';

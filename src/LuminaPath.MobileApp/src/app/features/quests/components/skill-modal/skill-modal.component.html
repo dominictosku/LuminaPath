@@ -1,5 +1,5 @@
-<div class="modal-backdrop" (click)="dismissed.emit()">
-  <section class="quest-modal" (click)="$event.stopPropagation()">
+<div class="modal-backdrop" role="presentation" tabindex="-1" (click)="dismissed.emit()" (keydown.escape)="dismissed.emit()">
+  <section class="quest-modal" role="dialog" aria-modal="true" tabindex="-1" (click)="$event.stopPropagation()" (keydown.escape)="dismissed.emit()">
     <button type="button" class="modal-close" aria-label="Close" (click)="dismissed.emit()">
       <ion-icon name="close-outline"></ion-icon>
     </button>

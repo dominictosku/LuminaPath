@@ -75,7 +75,13 @@
   }
 
   @if (feedback.achievementToast(); as achievementToast) {
-    <div class="achievement-toast" (click)="feedback.closeAchievementToast()">
+    <div
+      class="achievement-toast"
+      role="button"
+      tabindex="0"
+      (click)="feedback.closeAchievementToast()"
+      (keydown.enter)="feedback.closeAchievementToast()"
+      (keydown.space)="$event.preventDefault(); feedback.closeAchievementToast()">
       <div class="achievement-toast__icon">
         <ion-icon [name]="achievementToast.icon"></ion-icon>
       </div>

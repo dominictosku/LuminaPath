@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { Observable, catchError, combineLatest, finalize, map, of, shareReplay, tap } from 'rxjs';
+import { Observable, catchError, combineLatest, finalize, map, of, shareReplay } from 'rxjs';
 import { startOfDay } from 'src/app/shared/utils/date-helpers';
 import { Game } from 'src/app/features/games/models/games.model';
 import { GameService } from 'src/app/features/games/services/game.service';

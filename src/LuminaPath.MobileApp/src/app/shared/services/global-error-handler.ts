@@ -16,7 +16,6 @@ export class GlobalErrorHandler implements ErrorHandler {
 
   handleError(error: unknown): void {
     // Keep the default console.error trail intact for devs and crash reporters.
-    // eslint-disable-next-line no-console
     console.error(error);
 
     // ErrorReporter updates a signal, which schedules Zoneless change detection

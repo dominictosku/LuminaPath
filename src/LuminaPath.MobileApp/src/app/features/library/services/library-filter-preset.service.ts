@@ -22,6 +22,7 @@ export class LibraryFilterPresetService {
     try {
       globalThis.localStorage?.setItem(this.storageKey(mediaModeId), JSON.stringify(presets));
     } catch {
+      /* ignore storage quota or privacy mode errors */
     }
   }
 

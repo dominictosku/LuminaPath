@@ -541,7 +541,7 @@ export class WeeklySchedulePage implements OnInit, AfterViewInit {
     }
   }
 
-  protected async openBlock(event: MouseEvent, block: WeekScheduleBlock): Promise<void> {
+  protected async openBlock(event: Event, block: WeekScheduleBlock): Promise<void> {
     event.stopPropagation();
     if (block.kind === 'quest') {
       await this.openQuest(block);

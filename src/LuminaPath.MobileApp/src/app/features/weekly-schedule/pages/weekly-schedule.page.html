@@ -114,12 +114,16 @@
                             [class.schedule-block--done]="block.completed"
                             [class.schedule-block--dragging]="drag.isDraggingItem(block.id)"
                             draggable="true"
+                            role="button"
+                            tabindex="0"
                             [style.--block-color]="block.color"
                             [style.top.px]="blockTop(block)"
                             [style.height.px]="blockHeight(block)"
                             [style.left]="blockLeft(block)"
                             [style.width]="blockWidth(block)"
                             (click)="openBlock($event, block)"
+                            (keydown.enter)="openBlock($event, block)"
+                            (keydown.space)="$event.preventDefault(); openBlock($event, block)"
                             (dragstart)="drag.dragBlock($event, block)"
                             (dragend)="drag.endDrag()">
                             <strong>{{ block.title }}</strong>

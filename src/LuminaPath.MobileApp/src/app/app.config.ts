@@ -1,5 +1,7 @@
-import { ApplicationConfig, ErrorHandler, inject, provideAppInitializer, provideZonelessChangeDetection } from '@angular/core';
+import { ApplicationConfig, ErrorHandler, inject, isDevMode, provideAppInitializer, provideZonelessChangeDetection } from '@angular/core';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
+import { provideServiceWorker } from '@angular/service-worker';
+import { Capacitor } from '@capacitor/core';
 import {
   RouteReuseStrategy,
   provideRouter,
@@ -47,5 +49,9 @@ export const appConfig: ApplicationConfig = {
     // can paint the last-known good state instantly on a cold launch.
     provideAppInitializer(hydrateRequestCache),
     provideIonicAngular(),
+    provideServiceWorker('ngsw-worker.js', {
+      enabled: !isDevMode() && !Capacitor.isNativePlatform(),
+      registrationStrategy: 'registerWhenStable:30000',
+    }),
   ],
 };

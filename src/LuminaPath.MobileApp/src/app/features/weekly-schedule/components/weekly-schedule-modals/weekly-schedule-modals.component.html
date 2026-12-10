@@ -1,6 +1,6 @@
 @if (draft(); as activeDraft) {
-  <div class="schedule-modal-backdrop" (click)="closeDraft.emit()">
-    <section class="schedule-modal" (click)="$event.stopPropagation()">
+  <div class="schedule-modal-backdrop" role="presentation" tabindex="-1" (click)="closeDraft.emit()" (keydown.escape)="closeDraft.emit()">
+    <section class="schedule-modal" role="dialog" aria-modal="true" tabindex="-1" (click)="$event.stopPropagation()" (keydown.escape)="closeDraft.emit()">
       <header>
         <div>
           <span class="schedule-eyebrow">
@@ -57,7 +57,7 @@
           </select>
         </label>
         @if (canEditQuestSeries(activeDraft)) {
-          <label class="schedule-field schedule-field--wide">
+          <div class="schedule-field schedule-field--wide">
             <span>Edit</span>
             <ion-segment
               class="schedule-scope-toggle"
@@ -67,7 +67,7 @@
               <ion-segment-button value="occurrence">This occurrence</ion-segment-button>
               <ion-segment-button value="series">Series</ion-segment-button>
             </ion-segment>
-          </label>
+          </div>
         }
         @if (hasRecurrence(activeDraft.recurrence)) {
           <div class="schedule-recurrence-preview schedule-field--wide">
@@ -144,8 +144,8 @@
 }
 
 @if (sessionDraft(); as activeSessionDraft) {
-  <div class="schedule-modal-backdrop" (click)="closeSessionDraft.emit()">
-    <section class="schedule-modal" (click)="$event.stopPropagation()">
+  <div class="schedule-modal-backdrop" role="presentation" tabindex="-1" (click)="closeSessionDraft.emit()" (keydown.escape)="closeSessionDraft.emit()">
+    <section class="schedule-modal" role="dialog" aria-modal="true" tabindex="-1" (click)="$event.stopPropagation()" (keydown.escape)="closeSessionDraft.emit()">
       <header>
         <div>
           <span class="schedule-eyebrow">
@@ -215,8 +215,8 @@
 }
 
 @if (slotActionDraft(); as activeSlotDraft) {
-  <div class="schedule-modal-backdrop" (click)="closeSlotActions.emit()">
-    <section class="schedule-modal schedule-modal--compact" (click)="$event.stopPropagation()">
+  <div class="schedule-modal-backdrop" role="presentation" tabindex="-1" (click)="closeSlotActions.emit()" (keydown.escape)="closeSlotActions.emit()">
+    <section class="schedule-modal schedule-modal--compact" role="dialog" aria-modal="true" tabindex="-1" (click)="$event.stopPropagation()" (keydown.escape)="closeSlotActions.emit()">
       <header>
         <div>
           <span class="schedule-eyebrow">

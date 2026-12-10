@@ -1,5 +1,5 @@
-<div class="modal-backdrop folder-backdrop" (click)="onClose()">
-  <form class="quest-modal folder-modal" (click)="$event.stopPropagation()" (ngSubmit)="onSubmit($event)">
+<div class="modal-backdrop folder-backdrop" role="presentation" tabindex="-1" (click)="onClose()" (keydown.escape)="onClose()">
+  <form class="quest-modal folder-modal" role="dialog" aria-modal="true" tabindex="-1" (click)="$event.stopPropagation()" (keydown.escape)="onClose()" (ngSubmit)="onSubmit($event)">
     <button type="button" class="modal-close" aria-label="Close" (click)="onClose()">
       <ion-icon name="close-outline"></ion-icon>
     </button>

@@ -1,4 +1,4 @@
-import { SpyObj, createSpyObj } from 'src/app/testing/vitest-helpers';
+import { createSpyObj } from 'src/app/testing/vitest-helpers';
 import { HttpHandlerFn, HttpRequest } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';

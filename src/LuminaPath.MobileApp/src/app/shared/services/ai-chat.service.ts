@@ -38,7 +38,7 @@ export class AiChatService {
             body: JSON.stringify({ messages }),
             signal: controller.signal,
           });
-        } catch (error) {
+        } catch {
           if (!controller.signal.aborted) {
             subscriber.next({ kind: 'error', message: 'Could not reach the chat service.' });
             subscriber.next({ kind: 'done' });
@@ -90,7 +90,7 @@ export class AiChatService {
           }
           subscriber.next({ kind: 'done' });
           subscriber.complete();
-        } catch (error) {
+        } catch {
           if (!controller.signal.aborted) {
             subscriber.next({ kind: 'error', message: 'Connection lost.' });
             subscriber.next({ kind: 'done' });

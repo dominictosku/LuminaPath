@@ -1,11 +1,13 @@
 @if (isOpen()) {
-  <div class="global-search" (click)="close()">
+  <div class="global-search" role="presentation" tabindex="-1" (click)="close()" (keydown.escape)="close()">
     <section
       class="global-search__panel"
       role="dialog"
       aria-modal="true"
       aria-label="Global search"
-      (click)="$event.stopPropagation()">
+      tabindex="-1"
+      (click)="$event.stopPropagation()"
+      (keydown.escape)="close()">
       <label class="global-search__field">
         <ion-icon name="search-outline"></ion-icon>
         <input

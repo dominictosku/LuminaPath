@@ -21,9 +21,24 @@
     </ion-button>
   }
 
-  <img [src]="imageFor(item)" alt="" loading="lazy" decoding="async" (click)="openOrSelect(item)" />
+  <img
+    [src]="imageFor(item)"
+    alt=""
+    loading="lazy"
+    decoding="async"
+    role="button"
+    tabindex="0"
+    (click)="openOrSelect(item)"
+    (keydown.enter)="openOrSelect(item)"
+    (keydown.space)="$event.preventDefault(); openOrSelect(item)" />
 
-  <div class="list-row__main" (click)="openOrSelect(item)">
+  <div
+    class="list-row__main"
+    role="button"
+    tabindex="0"
+    (click)="openOrSelect(item)"
+    (keydown.enter)="openOrSelect(item)"
+    (keydown.space)="$event.preventDefault(); openOrSelect(item)">
     <div class="badge-row">
       <ion-badge>{{ view.statusLabel(item, mediaMode) }}</ion-badge>
       <span>{{ view.mediaTypeLabel(item, mediaMode) }}</span>
