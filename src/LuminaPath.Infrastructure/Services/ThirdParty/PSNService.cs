@@ -26,9 +26,6 @@ namespace LuminaPath.Infrastructure.Services.ThirdParty
         private readonly GameImportPipeline _importPipeline = importPipeline;
         private readonly PsnOptions _options = options.Value;
         private readonly ILogger<PSNService> _logger = logger;
-        string bearerToken = string.Empty;
-
-        public void SetBearer(string token) => bearerToken = token;
 
         public async Task<string> GetAuthenticationToken(string npsso)
         {
@@ -148,54 +145,54 @@ namespace LuminaPath.Infrastructure.Services.ThirdParty
             return list;
         }
 
-        public Task<ProfileData> GetProfile(string userName)
+        public Task<ProfileData> GetProfile(string userName, string bearerToken)
         {
             string apiUrl = $"{_options.ProfileBaseUrl.TrimEnd('/')}/userProfile/v1/users/{Uri.EscapeDataString(userName)}/profile2?fields=accountId,onlineId,currentOnlineId";
-            return GetJsonAsync<ProfileData>(apiUrl);
+            return GetJsonAsync<ProfileData>(apiUrl, bearerToken);
         }
 
-        public Task<ProfileData> GetMyProfile()
+        public Task<ProfileData> GetMyProfile(string bearerToken)
         {
             string apiUrl = $"{_options.ProfileBaseUrl.TrimEnd('/')}/userProfile/v1/users/me/profile2?fields=accountId,onlineId,currentOnlineId";
-            return GetJsonAsync<ProfileData>(apiUrl);
+            return GetJsonAsync<ProfileData>(apiUrl, bearerToken);
         }
 
-        public Task<GameData> GetTitles(int offset, string accountId)
+        public Task<GameData> GetTitles(int offset, string accountId, string bearerToken)
         {
             var input = $"?limit=200&offset={offset}";
             string apiUrl = $"{_options.ApiBaseUrl.TrimEnd('/')}/gamelist/v2/users/{Uri.EscapeDataString(accountId)}/titles{input}";
-            return GetJsonAsync<GameData>(apiUrl);
+            return GetJsonAsync<GameData>(apiUrl, bearerToken);
         }
 
-        public Task<TrophyProfileData> GetUserProfileTrophy(string accountId)
+        public Task<TrophyProfileData> GetUserProfileTrophy(string accountId, string bearerToken)
         {
             string apiUrl = $"{_options.ApiBaseUrl.TrimEnd('/')}/trophy/v1/users/{Uri.EscapeDataString(accountId)}/trophySummary";
-            return GetJsonAsync<TrophyProfileData>(apiUrl);
+            return GetJsonAsync<TrophyProfileData>(apiUrl, bearerToken);
         }
 
-        public Task<TrophyData> GetUserTrophyTitles(string accountId)
+        public Task<TrophyData> GetUserTrophyTitles(string accountId, string bearerToken)
         {
             string apiUrl = $"{_options.ApiBaseUrl.TrimEnd('/')}/trophy/v1/users/{Uri.EscapeDataString(accountId)}/trophyTitles";
-            return GetJsonAsync<TrophyData>(apiUrl);
+            return GetJsonAsync<TrophyData>(apiUrl, bearerToken);
         }
 
-        public Task<TitleTrophyData> GetTitleTrophies(string npCommunicationId, string? npServiceName = null)
+        public Task<TitleTrophyData> GetTitleTrophies(string npCommunicationId, string bearerToken, string? npServiceName = null)
         {
             var apiUrl = $"{_options.ApiBaseUrl.TrimEnd('/')}/trophy/v1/npCommunicationIds/{Uri.EscapeDataString(npCommunicationId)}/trophyGroups/all/trophies";
             apiUrl = AppendNpServiceName(apiUrl, npServiceName);
-            return GetJsonAsync<TitleTrophyData>(apiUrl);
+            return GetJsonAsync<TitleTrophyData>(apiUrl, bearerToken);
         }
 
-        public Task<UserTrophyData> GetUserTrophiesEarnedForTitle(string accountId, string npCommunicationId, string? npServiceName = null)
+        public Task<UserTrophyData> GetUserTrophiesEarnedForTitle(string accountId, string npCommunicationId, string bearerToken, string? npServiceName = null)
         {
             var apiUrl = $"{_options.ApiBaseUrl.TrimEnd('/')}/trophy/v1/users/{Uri.EscapeDataString(accountId)}/npCommunicationIds/{Uri.EscapeDataString(npCommunicationId)}/trophyGroups/all/trophies";
             apiUrl = AppendNpServiceName(apiUrl, npServiceName);
-            return GetJsonAsync<UserTrophyData>(apiUrl);
+            return GetJsonAsync<UserTrophyData>(apiUrl, bearerToken);
         }
 
-        private async Task<T> GetJsonAsync<T>(string apiUrl) where T : new()
+        private async Task<T> GetJsonAsync<T>(string apiUrl, string bearerToken) where T : new()
         {
-            var responseData = await MakeRequest(apiUrl);
+            var responseData = await MakeRequest(apiUrl, bearerToken);
             if (string.IsNullOrWhiteSpace(responseData))
             {
                 return new T();
@@ -212,8 +209,14 @@ namespace LuminaPath.Infrastructure.Services.ThirdParty
             }
         }
 
-        private async Task<string> MakeRequest(string apiUrl)
+        private async Task<string> MakeRequest(string apiUrl, string bearerToken)
         {
+            if (string.IsNullOrWhiteSpace(bearerToken))
+            {
+                _logger.LogWarning("PlayStation request skipped because no bearer token was provided.");
+                return string.Empty;
+            }
+
             try
             {
                 using var request = new HttpRequestMessage(HttpMethod.Get, apiUrl);

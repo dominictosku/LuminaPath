@@ -19,10 +19,7 @@ public abstract partial class MediaModelService<TMedia, TUserMedia> : GenericMod
             .AsNoTracking()
             .Include(media => media.Image);
 
-        if (!string.IsNullOrWhiteSpace(searchName))
-        {
-            query = query.Where(media => media.Name.Contains(searchName));
-        }
+        query = ApplyNameSearch(query, context.Database.IsNpgsql(), searchName);
 
         return await query
             .OrderBy(media => media.Name)
@@ -40,10 +37,7 @@ public abstract partial class MediaModelService<TMedia, TUserMedia> : GenericMod
             .Include(media => media.Image)
             .Where(parentFilter);
 
-        if (!string.IsNullOrWhiteSpace(searchName))
-        {
-            query = query.Where(media => media.Name.Contains(searchName));
-        }
+        query = ApplyNameSearch(query, context.Database.IsNpgsql(), searchName);
 
         if (excludeId is int id && id > 0)
         {
@@ -85,7 +79,7 @@ public abstract partial class MediaModelService<TMedia, TUserMedia> : GenericMod
 
         var composedFilter = ComposeFilter(mediaFilter, userId, filter);
         entities = PrepareEntity(entities, composedFilter, query => ApplyOrdering(query, mediaFilter, userId), includes);
-        return await CreatePaginatedList(entities, mediaFilter.Paging);
+        return await ExecutePaginatedSearchAsync(entities, context.Database.IsNpgsql(), mediaFilter);
     }
 
     public virtual async Task<PaginatedList<TDto>> GetAndMapEntities<TDto>(
@@ -93,11 +87,19 @@ public abstract partial class MediaModelService<TMedia, TUserMedia> : GenericMod
         IEnumerable<string> includes,
         string? userId)
     {
-        var filter = BuildFilterExpression(mediaFilter, userId);
-
-        PaginatedList<TMedia> entities = userId != null
-            ? await GetAllPaginated(mediaFilter, userId, filter)
-            : await GetAllPaginated<TMedia>(mediaFilter, GetDefaultIncludes(includes), filter, query => ApplyOrdering(query, mediaFilter, userId));
+        PaginatedList<TMedia> entities;
+        if (userId != null)
+        {
+            entities = await GetAllPaginated(mediaFilter, userId);
+        }
+        else
+        {
+            await using var context = await GetDbContextAsync();
+            IQueryable<TMedia> query = GetEntities(context).AsNoTracking();
+            var filter = BuildFilterExpression(mediaFilter, userId: null);
+            query = PrepareEntity(query, filter, q => ApplyOrdering(q, mediaFilter, userId: null), GetDefaultIncludes(includes));
+            entities = await ExecutePaginatedSearchAsync(query, context.Database.IsNpgsql(), mediaFilter);
+        }
 
         var entitiesDto = _mapper.Map<IEnumerable<TMedia>, IEnumerable<TDto>>(entities);
         return PaginationFactory.FromMapped(entities, entitiesDto, mediaFilter.Paging);
@@ -134,15 +136,6 @@ public abstract partial class MediaModelService<TMedia, TUserMedia> : GenericMod
     protected virtual Expression<Func<TMedia, bool>> BuildFilterExpression(MediaFilter mediaFilter, string? userId = null)
     {
         Expression<Func<TMedia, bool>> filter = media => true;
-
-        if (!string.IsNullOrWhiteSpace(mediaFilter.SearchString))
-        {
-            var search = mediaFilter.SearchString;
-            filter = filter.And(media =>
-                media.Name.Contains(search)
-                || (media.Description != null && media.Description.Contains(search))
-                || media.Genres.Any(genre => genre.Contains(search)));
-        }
 
         if (mediaFilter.From != null)
         {
@@ -254,5 +247,64 @@ public abstract partial class MediaModelService<TMedia, TUserMedia> : GenericMod
             .Distinct()
             .Aggregate(query, (current, include) => current.Include(include))
             ?? query;
+    }
+
+    private static IQueryable<TMedia> ApplyNameSearch(IQueryable<TMedia> query, bool isNpgsql, string? searchName)
+    {
+        if (string.IsNullOrWhiteSpace(searchName))
+        {
+            return query;
+        }
+
+        var trimmed = searchName.Trim();
+        if (isNpgsql)
+        {
+            var pattern = BuildEscapedLikePattern(trimmed);
+            return query.Where(media => EF.Functions.ILike(media.Name, pattern, "\\"));
+        }
+
+        var lowered = trimmed.ToLowerInvariant();
+        return query.Where(media => media.Name.ToLower().Contains(lowered));
+    }
+
+    private async Task<PaginatedList<TMedia>> ExecutePaginatedSearchAsync(
+        IQueryable<TMedia> query,
+        bool isNpgsql,
+        MediaFilter mediaFilter)
+    {
+        if (string.IsNullOrWhiteSpace(mediaFilter.SearchString))
+        {
+            return await CreatePaginatedList(query, mediaFilter.Paging);
+        }
+
+        var trimmed = mediaFilter.SearchString.Trim();
+        if (isNpgsql)
+        {
+            var pattern = BuildEscapedLikePattern(trimmed);
+            query = query.Where(media =>
+                EF.Functions.ILike(media.Name, pattern, "\\")
+                || (media.Description != null && EF.Functions.ILike(media.Description, pattern, "\\"))
+                || media.Genres.Any(genre => EF.Functions.ILike(genre, pattern, "\\")));
+            return await CreatePaginatedList(query, mediaFilter.Paging);
+        }
+
+        // EF Core's InMemory provider cannot translate lambdas over primitive
+        // List<string> collections (media.Genres.Any(...)), so filter client-side
+        // on non-Npgsql providers while keeping full SQL ILike translation on PostgreSQL.
+        var candidates = await query.ToListAsync();
+        var matched = candidates.Where(media =>
+            media.Name.Contains(trimmed, StringComparison.OrdinalIgnoreCase)
+            || (media.Description?.Contains(trimmed, StringComparison.OrdinalIgnoreCase) ?? false)
+            || media.Genres.Any(genre => genre.Contains(trimmed, StringComparison.OrdinalIgnoreCase)));
+        return CreatePaginatedList(matched, mediaFilter.Paging);
+    }
+
+    private static string BuildEscapedLikePattern(string value)
+    {
+        var escaped = value
+            .Replace("\\", "\\\\", StringComparison.Ordinal)
+            .Replace("%", "\\%", StringComparison.Ordinal)
+            .Replace("_", "\\_", StringComparison.Ordinal);
+        return $"%{escaped}%";
     }
 }

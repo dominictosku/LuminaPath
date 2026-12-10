@@ -22,11 +22,6 @@
                             <div class="cover-actions">
                                 @if (Model.Image is not null)
                                 {
-                                    <MudIconButton OnClick="@PreviewImage"
-                                                   Icon="@Icons.Material.Filled.Image"
-                                                   aria-label="preview image"
-                                                   Color="Color.Info"
-                                                   Size="Size.Small" />
                                     <MudIconButton OnClick="@(async () => await DeleteImage())"
                                                    Icon="@Icons.Material.Filled.Delete"
                                                    aria-label="delete image"

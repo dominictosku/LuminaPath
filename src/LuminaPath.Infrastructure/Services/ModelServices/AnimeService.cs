@@ -1,6 +1,3 @@
-using LuminaPath.Core.Entities;
-using LuminaPath.Core.Entities.Results;
-using LuminaPath.Core.Extensions;
 using LuminaPath.Core.Mapping;
 using LuminaPath.Core.Models;
 using LuminaPath.Infrastructure.Services.Auditing;
@@ -10,14 +7,17 @@ using System.Linq.Expressions;
 
 namespace LuminaPath.Infrastructure.Services.ModelServices
 {
-    public class AnimeService : MediaModelService<Anime, MyAnime>
+    public class AnimeService : EpisodicMediaService<Anime, MyAnime>
     {
         public override string[] Includes { get; set; } =
         [
             nameof(Anime.MyAnimes),
             nameof(Anime.Image)
         ];
+
         protected override string UserLibraryNavigationName => nameof(Anime.MyAnimes);
+
+        protected override Expression<Func<Anime, bool>> IsTopLevelMedia => anime => anime.ParentAnimeId == null;
 
         public AnimeService(
             IDbContextFactory<LuminaPathDbContext> dbContextFactory,
@@ -38,17 +38,12 @@ namespace LuminaPath.Infrastructure.Services.ModelServices
             return anime => anime.MyAnimes != null && anime.MyAnimes.Any(myAnime => myAnime.LuminaUserId == userId);
         }
 
-        protected override Expression<Func<Anime, bool>> BuildFilterExpression(MediaFilter mediaFilter, string? userId = null)
+        protected override Expression<Func<Anime, bool>> HasParentMedia(int parentId)
         {
-            var filter = base.BuildFilterExpression(mediaFilter, userId);
-
-            if (!mediaFilter.IncludeChildren)
-            {
-                filter = filter.And(anime => anime.ParentAnimeId == null);
-            }
-
-            return filter;
+            return anime => anime.ParentAnimeId == parentId;
         }
+
+        protected override IEnumerable<MyAnime>? GetUserEntries(Anime entity) => entity.MyAnimes;
 
         public Task<List<Anime>> GetDropdownAnimes(string? searchName = null)
         {
@@ -57,37 +52,7 @@ namespace LuminaPath.Infrastructure.Services.ModelServices
 
         public Task<List<Anime>> GetDropdownParentAnimes(string? searchName = null, int? excludeId = null)
         {
-            return GetDropdownParentMedia(anime => anime.ParentAnimeId == null, searchName, excludeId);
-        }
-
-        public override Task<Result<Anime, FailedResult>> PostAsync(Anime entity)
-        {
-            RecalculateUserEntries(entity);
-            return base.PostAsync(entity);
-        }
-
-        public override Task<Result<Anime, FailedResult>> PutAsync(Anime entity)
-        {
-            RecalculateUserEntries(entity);
-            return base.PutAsync(entity);
-        }
-
-        public Task<List<Anime>> GetSeasonsAsync(int parentAnimeId, CancellationToken cancellationToken = default)
-        {
-            return GetChildMediaAsync(anime => anime.ParentAnimeId == parentAnimeId, cancellationToken);
-        }
-
-        private static void RecalculateUserEntries(Anime anime)
-        {
-            if (anime.MyAnimes is null)
-            {
-                return;
-            }
-
-            foreach (var myAnime in anime.MyAnimes)
-            {
-                myAnime.RecalculateWatchTime(anime);
-            }
+            return GetDropdownTopLevelMediaAsync(searchName, excludeId);
         }
     }
 }

@@ -30,11 +30,6 @@ namespace LuminaPath.Pages.Media.Components
 
         public bool _uploading;
 
-        public async Task PreviewImage()
-        {
-
-        }
-
         public virtual async Task Submit()
         {
             await EventCallBack(Model);

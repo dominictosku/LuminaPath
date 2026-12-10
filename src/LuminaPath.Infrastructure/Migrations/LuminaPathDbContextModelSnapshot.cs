@@ -18,7 +18,7 @@ namespace LuminaPath.Infrastructure.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.5")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -211,6 +211,12 @@ namespace LuminaPath.Infrastructure.Migrations
                     b.Property<int>("Status")
                         .HasColumnType("integer");
 
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
                     b.HasKey("Id");
 
                     b.HasIndex("CreatedAt");
@@ -284,8 +290,8 @@ namespace LuminaPath.Infrastructure.Migrations
 
                     b.Property<string>("Discriminator")
                         .IsRequired()
-                        .HasMaxLength(8)
-                        .HasColumnType("character varying(8)");
+                        .HasMaxLength(13)
+                        .HasColumnType("character varying(13)");
 
                     b.PrimitiveCollection<List<string>>("Genres")
                         .IsRequired()
@@ -302,6 +308,12 @@ namespace LuminaPath.Infrastructure.Migrations
                     b.Property<string>("Source")
                         .IsRequired()
                         .HasColumnType("text");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
 
                     b.HasKey("Id");
 
@@ -628,6 +640,12 @@ namespace LuminaPath.Infrastructure.Migrations
                     b.Property<double?>("TimeSpend")
                         .HasColumnType("double precision");
 
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
                     b.HasKey("Id");
 
                     b.HasIndex("AnimeId");
@@ -674,6 +692,12 @@ namespace LuminaPath.Infrastructure.Migrations
                     b.Property<double?>("TimeSpend")
                         .HasColumnType("double precision");
 
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
                     b.HasKey("Id");
 
                     b.HasIndex("GameId");
@@ -719,6 +743,12 @@ namespace LuminaPath.Infrastructure.Migrations
 
                     b.Property<double?>("TimeSpend")
                         .HasColumnType("double precision");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
 
                     b.HasKey("Id");
 
@@ -768,6 +798,12 @@ namespace LuminaPath.Infrastructure.Migrations
 
                     b.Property<double?>("TimeSpend")
                         .HasColumnType("double precision");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
 
                     b.HasKey("Id");
 
@@ -860,6 +896,12 @@ namespace LuminaPath.Infrastructure.Migrations
 
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
 
                     b.HasKey("Id");
 
@@ -957,6 +999,12 @@ namespace LuminaPath.Infrastructure.Migrations
 
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
 
                     b.HasKey("Id");
 
@@ -1550,7 +1598,7 @@ namespace LuminaPath.Infrastructure.Migrations
                     b.HasDiscriminator().HasValue("UserDocument");
                 });
 
-            modelBuilder.Entity("LuminaPath.Core.Models.Anime", b =>
+            modelBuilder.Entity("LuminaPath.Core.Models.Base.EpisodicMedia", b =>
                 {
                     b.HasBaseType("LuminaPath.Core.Models.Base.Media");
 
@@ -1560,12 +1608,7 @@ namespace LuminaPath.Infrastructure.Migrations
                     b.Property<int?>("ExpectedWatchTimePerEpisodeMinutes")
                         .HasColumnType("integer");
 
-                    b.Property<int?>("ParentAnimeId")
-                        .HasColumnType("integer");
-
-                    b.HasIndex("ParentAnimeId");
-
-                    b.HasDiscriminator().HasValue("Anime");
+                    b.HasDiscriminator().HasValue("EpisodicMedia");
                 });
 
             modelBuilder.Entity("LuminaPath.Core.Models.Game", b =>
@@ -1596,29 +1639,26 @@ namespace LuminaPath.Infrastructure.Migrations
                     b.HasDiscriminator().HasValue("Movie");
                 });
 
+            modelBuilder.Entity("LuminaPath.Core.Models.Anime", b =>
+                {
+                    b.HasBaseType("LuminaPath.Core.Models.Base.EpisodicMedia");
+
+                    b.Property<int?>("ParentAnimeId")
+                        .HasColumnType("integer");
+
+                    b.HasIndex("ParentAnimeId");
+
+                    b.HasDiscriminator().HasValue("Anime");
+                });
+
             modelBuilder.Entity("LuminaPath.Core.Models.Series", b =>
                 {
-                    b.HasBaseType("LuminaPath.Core.Models.Base.Media");
-
-                    b.Property<int?>("EpisodeCount")
-                        .HasColumnType("integer");
-
-                    b.Property<int?>("ExpectedWatchTimePerEpisodeMinutes")
-                        .HasColumnType("integer");
+                    b.HasBaseType("LuminaPath.Core.Models.Base.EpisodicMedia");
 
                     b.Property<int?>("ParentSeriesId")
                         .HasColumnType("integer");
 
                     b.HasIndex("ParentSeriesId");
-
-                    b.ToTable("Media", t =>
-                        {
-                            t.Property("EpisodeCount")
-                                .HasColumnName("Series_EpisodeCount");
-
-                            t.Property("ExpectedWatchTimePerEpisodeMinutes")
-                                .HasColumnName("Series_ExpectedWatchTimePerEpisodeMinutes");
-                        });
 
                     b.HasDiscriminator().HasValue("Series");
                 });
@@ -1997,16 +2037,6 @@ namespace LuminaPath.Infrastructure.Migrations
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("LuminaPath.Core.Models.Anime", b =>
-                {
-                    b.HasOne("LuminaPath.Core.Models.Anime", "ParentAnime")
-                        .WithMany("Seasons")
-                        .HasForeignKey("ParentAnimeId")
-                        .OnDelete(DeleteBehavior.Cascade);
-
-                    b.Navigation("ParentAnime");
-                });
-
             modelBuilder.Entity("LuminaPath.Core.Models.Game", b =>
                 {
                     b.HasOne("LuminaPath.Core.Models.Game", "ParentGame")
@@ -2015,6 +2045,16 @@ namespace LuminaPath.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade);
 
                     b.Navigation("ParentGame");
+                });
+
+            modelBuilder.Entity("LuminaPath.Core.Models.Anime", b =>
+                {
+                    b.HasOne("LuminaPath.Core.Models.Anime", "ParentAnime")
+                        .WithMany("Seasons")
+                        .HasForeignKey("ParentAnimeId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.Navigation("ParentAnime");
                 });
 
             modelBuilder.Entity("LuminaPath.Core.Models.Series", b =>
@@ -2079,13 +2119,6 @@ namespace LuminaPath.Infrastructure.Migrations
                     b.Navigation("MyGames");
                 });
 
-            modelBuilder.Entity("LuminaPath.Core.Models.Anime", b =>
-                {
-                    b.Navigation("MyAnimes");
-
-                    b.Navigation("Seasons");
-                });
-
             modelBuilder.Entity("LuminaPath.Core.Models.Game", b =>
                 {
                     b.Navigation("Achievements");
@@ -2098,6 +2131,13 @@ namespace LuminaPath.Infrastructure.Migrations
             modelBuilder.Entity("LuminaPath.Core.Models.Movie", b =>
                 {
                     b.Navigation("MyMovies");
+                });
+
+            modelBuilder.Entity("LuminaPath.Core.Models.Anime", b =>
+                {
+                    b.Navigation("MyAnimes");
+
+                    b.Navigation("Seasons");
                 });
 
             modelBuilder.Entity("LuminaPath.Core.Models.Series", b =>

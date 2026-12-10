@@ -25,5 +25,8 @@ public class BackgroundJobRecordConfiguration : IEntityTypeConfiguration<Backgro
         builder.HasIndex(job => job.Status);
         builder.HasIndex(job => job.CreatedAt);
         builder.HasIndex(job => new { job.JobType, job.CreatedAt });
+
+        builder.Property<uint>("xmin")
+            .IsRowVersion();
     }
 }

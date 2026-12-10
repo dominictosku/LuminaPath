@@ -55,7 +55,7 @@ public partial class QuestService
 
         if (folder == null)
         {
-            return new FailedResult("Folder not found");
+            return FailedResult.NotFound("Folder not found");
         }
 
         if (dto.Name is not null)
@@ -140,7 +140,7 @@ public partial class QuestService
 
         if (folder == null)
         {
-            return new FailedResult("Folder not found");
+            return FailedResult.NotFound("Folder not found");
         }
 
         dbContext.QuestFolders.Remove(folder);

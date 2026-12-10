@@ -31,7 +31,13 @@
 					</div>
 				</MudItem>
 				<MudItem xs="12">
-					<MudSelect @bind-Value="Model.GameId" Label="Game" Clearable="true" Variant="Variant.Outlined">
+					<MudSelect @bind-Value="Model.GameId"
+							   Label="Game"
+							   Clearable="true"
+							   Required="true"
+							   RequiredError="Please select a game"
+							   Validation="@((int id) => id > 0 ? null : "Please select a game")"
+							   Variant="Variant.Outlined">
 						@foreach (var game in GameSelect)
 						{
 							<MudSelectItem Value="game.Id">@game.Name</MudSelectItem>
@@ -132,6 +138,20 @@
 		{
 			Model.Priority = 3;
 		}
+	}
+
+	public override async Task Submit()
+	{
+		if (_form is not null)
+		{
+			await _form.ValidateAsync();
+			if (!_form.IsValid)
+			{
+				return;
+			}
+		}
+
+		await base.Submit();
 	}
 
 	private static string FormatHours(double hours)

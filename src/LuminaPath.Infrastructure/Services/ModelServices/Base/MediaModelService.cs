@@ -40,60 +40,87 @@ public abstract partial class MediaModelService<TMedia, TUserMedia> : GenericMod
 
     public override async Task<Result<TMedia, FailedResult>> PostAsync(TMedia entity)
     {
-        var conflict = await EnsureNameUnique(entity);
+        await using var dbContext = await GetDbContextAsync();
+        var conflict = await EnsureNameUniqueAsync(dbContext, entity);
         if (conflict is not null)
         {
             await AuditMediaAsync(AuditActions.MediaCreated, AuditOutcomes.Failure, entity, errorMessage: FailureMessage(conflict));
             return conflict;
         }
 
-        var result = await base.PostAsync(entity);
-        await result.Match(
-            async media =>
-            {
-                await AuditMediaAsync(AuditActions.MediaCreated, AuditOutcomes.Success, media);
-                return true;
-            },
-            async failure =>
-            {
-                await AuditMediaAsync(AuditActions.MediaCreated, AuditOutcomes.Failure, entity, errorMessage: FailureMessage(failure));
-                return false;
-            });
-        return result;
+        await dbContext.Set<TMedia>().AddAsync(entity);
+        await dbContext.SaveChangesAsync();
+        await AuditMediaAsync(AuditActions.MediaCreated, AuditOutcomes.Success, entity);
+        return entity;
     }
 
     public override async Task<Result<TMedia, FailedResult>> PutAsync(TMedia entity)
     {
-        var conflict = await EnsureNameUnique(entity);
+        await using var dbContext = await GetDbContextAsync();
+        var conflict = await EnsureNameUniqueAsync(dbContext, entity);
         if (conflict is not null)
         {
             await AuditMediaAsync(AuditActions.MediaUpdated, AuditOutcomes.Failure, entity, errorMessage: FailureMessage(conflict));
             return conflict;
         }
 
-        var existing = await GetMediaSnapshotAsync(entity.Id);
-        var result = await base.PutAsync(entity);
-        await result.Match(
-            async media =>
-            {
-                await AuditMediaAsync(
-                    AuditActions.MediaUpdated,
-                    AuditOutcomes.Success,
-                    media,
-                    changes: existing is null ? null : MediaChanges(existing, media));
-                return true;
-            },
-            async failure =>
-            {
-                await AuditMediaAsync(AuditActions.MediaUpdated, AuditOutcomes.Failure, entity, errorMessage: FailureMessage(failure));
-                return false;
-            });
-        return result;
+        var existing = await PrepareTrackedEntityForUpdate(dbContext.Set<TMedia>())
+            .FirstOrDefaultAsync(media => media.Id == entity.Id);
+        if (existing is null)
+        {
+            var notFound = FailedResult.NotFound("Entity not found");
+            await AuditMediaAsync(AuditActions.MediaUpdated, AuditOutcomes.Failure, entity, errorMessage: FailureMessage(notFound));
+            return notFound;
+        }
+
+        var before = CaptureAuditSnapshot(existing);
+        dbContext.Entry(existing).CurrentValues.SetValues(entity);
+        await ApplyTrackedUpdatesAsync(dbContext, existing, entity);
+
+        try
+        {
+            await dbContext.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            var failure = !await EntityExistsAsync(entity.Id, dbContext)
+                ? FailedResult.NotFound("Entity not found")
+                : FailedResult.Conflict("The record was modified by another request. Please reload and try again.");
+            await AuditMediaAsync(AuditActions.MediaUpdated, AuditOutcomes.Failure, entity, errorMessage: FailureMessage(failure));
+            return failure;
+        }
+
+        await AuditMediaAsync(
+            AuditActions.MediaUpdated,
+            AuditOutcomes.Success,
+            existing,
+            changes: MediaChanges(before, existing));
+        return existing;
     }
 
-    private async Task<ValidationFailed?> EnsureNameUnique(TMedia entity)
+    protected override IQueryable<TMedia> PrepareTrackedEntityForUpdate(IQueryable<TMedia> entities)
     {
-        await using var context = await GetDbContextAsync();
+        return entities.Include(media => media.Image);
+    }
+
+    protected override Task ApplyTrackedUpdatesAsync(LuminaPathDbContext dbContext, TMedia existing, TMedia incoming)
+    {
+        existing.Genres = incoming.Genres is null
+            ? new List<string>()
+            : new List<string>(incoming.Genres);
+
+        // Attach a freshly uploaded cover image (Id == 0) while preserving any
+        // existing linked image when the incoming DTO omits Image.
+        if (incoming.Image is { Id: 0 } uploadedImage)
+        {
+            existing.Image = uploadedImage;
+        }
+
+        return Task.CompletedTask;
+    }
+
+    private static async Task<ValidationFailed?> EnsureNameUniqueAsync(LuminaPathDbContext context, TMedia entity)
+    {
         var exists = await context.Set<TMedia>()
             .AsNoTracking()
             .AnyAsync(media => media.Id != entity.Id && media.Name == entity.Name);
@@ -113,7 +140,7 @@ public abstract partial class MediaModelService<TMedia, TUserMedia> : GenericMod
                 targetId: null,
                 targetName: null,
                 errorMessage: "Entry not found");
-            return new FailedResult("Entry not found");
+            return FailedResult.NotFound("Entry not found");
         }
 
         await using var context = await GetDbContextAsync();
@@ -129,23 +156,40 @@ public abstract partial class MediaModelService<TMedia, TUserMedia> : GenericMod
                 targetId: id.Value.ToString(),
                 targetName: null,
                 errorMessage: "Entry not found");
-            return new FailedResult("Entry not found");
+            return FailedResult.NotFound("Entry not found");
         }
 
-        await _documentService.DeleteMediaDocument(existing, context);
-        var result = await base.DeleteAsync(id);
-        await result.Match(
-            async deletedId =>
-            {
-                await AuditMediaAsync(AuditActions.MediaDeleted, AuditOutcomes.Success, existing);
-                return true;
-            },
-            async failure =>
-            {
-                await AuditMediaAsync(AuditActions.MediaDeleted, AuditOutcomes.Failure, existing, errorMessage: FailureMessage(failure));
-                return false;
-            });
-        return result;
+        var detachedImage = existing.Image;
+        if (detachedImage is not null)
+        {
+            existing.Image = null;
+            context.MediaDocuments.Remove(detachedImage);
+        }
+
+        context.Set<TMedia>().Remove(existing);
+
+        try
+        {
+            await context.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            var failure = !await EntityExistsAsync(id.Value, context)
+                ? FailedResult.NotFound("Entry not found")
+                : FailedResult.Conflict("The record was modified by another request. Please reload and try again.");
+            await AuditMediaAsync(AuditActions.MediaDeleted, AuditOutcomes.Failure, existing, errorMessage: FailureMessage(failure));
+            return failure;
+        }
+
+        // Only remove the stored file after the database deletion commits so a
+        // failed or rolled-back delete never leaves a dangling MediaDocument pointer.
+        if (detachedImage is not null)
+        {
+            await _documentService.DeleteStoredFileAfterCommitAsync(detachedImage);
+        }
+
+        await AuditMediaAsync(AuditActions.MediaDeleted, AuditOutcomes.Success, existing);
+        return id.Value;
     }
 
 }

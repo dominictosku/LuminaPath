@@ -94,55 +94,74 @@ namespace LuminaPath.Infrastructure.Services.ModelServices.Base
         {
             var id = entity.Id;
 
-            await using (var dbContext = await GetDbContextAsync())
+            await using var dbContext = await GetDbContextAsync();
+            var entities = GetEntities(dbContext);
+            var existing = await PrepareTrackedEntityForUpdate(entities).FirstOrDefaultAsync(e => e.Id == id);
+            if (existing is null)
             {
-                var entities = GetEntities(dbContext);
-                if (!await entities.AsNoTracking().AnyAsync(e => e.Id == id))
-                {
-                    return new FailedResult("Entity not found");
-                }
-
-                dbContext.Update(entity);
-
-                try
-                {
-                    await dbContext.SaveChangesAsync();
-                }
-                catch (DbUpdateConcurrencyException)
-                {
-                    if (!await EntityExistsAsync(id, dbContext))
-                    {
-                        return new FailedResult("Entity could not be saved");
-                    }
-                    else
-                    {
-                        throw;
-                    }
-                }
-
-                return entity;
+                return FailedResult.NotFound("Entity not found");
             }
+
+            dbContext.Entry(existing).CurrentValues.SetValues(entity);
+            await ApplyTrackedUpdatesAsync(dbContext, existing, entity);
+
+            try
+            {
+                await dbContext.SaveChangesAsync();
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                if (!await EntityExistsAsync(id, dbContext))
+                {
+                    return FailedResult.NotFound("Entity not found");
+                }
+
+                return FailedResult.Conflict("The record was modified by another request. Please reload and try again.");
+            }
+
+            return existing;
+        }
+
+        protected virtual IQueryable<TEntity> PrepareTrackedEntityForUpdate(IQueryable<TEntity> entities)
+        {
+            return entities;
+        }
+
+        protected virtual Task ApplyTrackedUpdatesAsync(LuminaPathDbContext dbContext, TEntity existing, TEntity incoming)
+        {
+            return Task.CompletedTask;
         }
 
         public virtual async Task<Result<int, FailedResult>> DeleteAsync(int? id)
         {
             if (id == null)
-                return new FailedResult("Entry not found");
+                return FailedResult.NotFound("Entry not found");
 
-            await using (var dbContext = await GetDbContextAsync())
+            await using var dbContext = await GetDbContextAsync();
+            var entities = GetEntities(dbContext);
+            var entity = await entities.FirstOrDefaultAsync(entity => entity.Id == id.Value);
+            if (entity == null)
             {
-                var entities = GetEntities(dbContext);
-                var entity = await entities.FirstOrDefaultAsync(entity => entity.Id == id.Value);
-                if (entity == null)
+                return FailedResult.NotFound("Entry not found");
+            }
+
+            entities.Remove(entity);
+
+            try
+            {
+                await dbContext.SaveChangesAsync();
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                if (!await EntityExistsAsync(id.Value, dbContext))
                 {
-                    return new FailedResult("Entry not found");
+                    return FailedResult.NotFound("Entry not found");
                 }
 
-                entities.Remove(entity);
-                await dbContext.SaveChangesAsync();
-
-                return id.Value;
+                return FailedResult.Conflict("The record was modified by another request. Please reload and try again.");
             }
+
+            return id.Value;
         }
 
         protected virtual async Task<PaginatedList<TEntity>> CreatePaginatedList(IQueryable<TEntity> entities, Paging paging)

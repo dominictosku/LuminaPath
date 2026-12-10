@@ -15,6 +15,9 @@ namespace LuminaPath.Infrastructure.ModelConfiguration
 
             builder.HasIndex(myAnime => new { myAnime.LuminaUserId, myAnime.AnimeId })
                 .IsUnique();
+
+            builder.Property<uint>("xmin")
+                .IsRowVersion();
         }
     }
 }

@@ -30,9 +30,8 @@ namespace LuminaPath.Infrastructure.Services.ModelServices
             return myAnime => myAnime.AnimeId == mediaId;
         }
 
-        protected override async Task PrepareForSave(MyAnime viewModel, ILuminaUser user)
+        protected override async Task PrepareForSaveAsync(LuminaPathDbContext dbContext, MyAnime viewModel, ILuminaUser user)
         {
-            await using var dbContext = await GetDbContextAsync();
             var anime = viewModel.Anime ?? await dbContext.Animes
                 .AsNoTracking()
                 .FirstOrDefaultAsync(x => x.Id == viewModel.AnimeId);

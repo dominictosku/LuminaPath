@@ -15,6 +15,9 @@ namespace LuminaPath.Infrastructure.ModelConfiguration
 
             builder.HasIndex(myMovie => new { myMovie.LuminaUserId, myMovie.MovieId })
                 .IsUnique();
+
+            builder.Property<uint>("xmin")
+                .IsRowVersion();
         }
     }
 }

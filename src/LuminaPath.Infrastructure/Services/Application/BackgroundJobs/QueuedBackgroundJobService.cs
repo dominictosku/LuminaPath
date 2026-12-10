@@ -83,72 +83,104 @@ public sealed class QueuedBackgroundJobService : BackgroundService
         var cancellationRegistry = scope.ServiceProvider.GetRequiredService<IBackgroundJobCancellationRegistry>();
         var auditLog = scope.ServiceProvider.GetService<AuditLogService>();
 
-        await using var context = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-        var job = await context.BackgroundJobs.FirstOrDefaultAsync(item => item.Id == jobId, cancellationToken);
-        if (job is null)
+        IBackgroundJobRunner? runner;
+        string? payload;
+        Core.Models.BackgroundJobRecord startedSnapshot;
+
+        // Keep the DbContext short-lived: claim the job and release the
+        // connection BEFORE running potentially long-running job work.
+        await using (var startContext = await dbContextFactory.CreateDbContextAsync(cancellationToken))
         {
-            _logger.LogWarning("Background job {JobId} was queued but no longer exists.", jobId);
-            return;
+            var job = await startContext.BackgroundJobs.FirstOrDefaultAsync(item => item.Id == jobId, cancellationToken);
+            if (job is null)
+            {
+                _logger.LogWarning("Background job {JobId} was queued but no longer exists.", jobId);
+                return;
+            }
+
+            if (job.Status != BackgroundJobStatus.Pending)
+            {
+                return;
+            }
+
+            var runners = scope.ServiceProvider.GetServices<IBackgroundJobRunner>();
+            runner = runners.FirstOrDefault(item => string.Equals(item.JobType, job.JobType, StringComparison.OrdinalIgnoreCase));
+            if (runner is null)
+            {
+                await MarkFailedAsync(startContext, job, $"No runner registered for job type {job.JobType}.", cancellationToken);
+                await RecordJobAuditAsync(
+                    auditLog,
+                    AuditActions.BackgroundJobStarted,
+                    AuditOutcomes.Failure,
+                    job,
+                    "No runner registered for this job type.",
+                    cancellationToken);
+                return;
+            }
+
+            job.Status = BackgroundJobStatus.Running;
+            job.StartedAt = DateTime.UtcNow;
+            try
+            {
+                await startContext.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                _logger.LogInformation("Background job {JobId} was modified concurrently before starting; skipping duplicate execution.", jobId);
+                return;
+            }
+
+            payload = job.Payload;
+            startedSnapshot = job;
         }
 
-        if (job.Status != BackgroundJobStatus.Pending)
-        {
-            return;
-        }
-
-        var runners = scope.ServiceProvider.GetServices<IBackgroundJobRunner>();
-        var runner = runners.FirstOrDefault(item => string.Equals(item.JobType, job.JobType, StringComparison.OrdinalIgnoreCase));
-        if (runner is null)
-        {
-            await MarkFailedAsync(context, job, $"No runner registered for job type {job.JobType}.", cancellationToken);
-            await RecordJobAuditAsync(
-                auditLog,
-                AuditActions.BackgroundJobStarted,
-                AuditOutcomes.Failure,
-                job,
-                "No runner registered for this job type.",
-                cancellationToken);
-            return;
-        }
-
-        job.Status = BackgroundJobStatus.Running;
-        job.StartedAt = DateTime.UtcNow;
-        await context.SaveChangesAsync(cancellationToken);
         await RecordJobAuditAsync(
             auditLog,
             AuditActions.BackgroundJobStarted,
             AuditOutcomes.Success,
-            job,
+            startedSnapshot,
             cancellationToken: cancellationToken);
 
+        BackgroundJobStatus finalStatus;
+        string? resultMessage = null;
+        string? errorMessage = null;
+
         using var jobCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        using var registration = cancellationRegistry.Register(job.Id, jobCancellation);
+        using var registration = cancellationRegistry.Register(jobId, jobCancellation);
 
         try
         {
-            var message = await runner.RunAsync(job.Payload, jobCancellation.Token);
-            job.Status = BackgroundJobStatus.Succeeded;
-            job.CompletedAt = DateTime.UtcNow;
-            job.ResultMessage = Truncate(message, 1024);
-            job.ErrorMessage = null;
+            var message = await runner.RunAsync(payload, jobCancellation.Token);
+            finalStatus = BackgroundJobStatus.Succeeded;
+            resultMessage = Truncate(message, 1024);
         }
         catch (OperationCanceledException) when (jobCancellation.IsCancellationRequested)
         {
-            job.Status = BackgroundJobStatus.Canceled;
-            job.CompletedAt = DateTime.UtcNow;
-            job.ErrorMessage = cancellationToken.IsCancellationRequested
+            finalStatus = BackgroundJobStatus.Canceled;
+            errorMessage = cancellationToken.IsCancellationRequested
                 ? "Application shutdown canceled the job."
                 : "Canceled by administrator.";
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Background job {JobId} failed.", job.Id);
-            job.Status = BackgroundJobStatus.Failed;
-            job.CompletedAt = DateTime.UtcNow;
-            job.ErrorMessage = Truncate(ex.Message, 4000);
+            _logger.LogWarning(ex, "Background job {JobId} failed.", jobId);
+            finalStatus = BackgroundJobStatus.Failed;
+            errorMessage = Truncate(ex.Message, 4000);
         }
 
-        await context.SaveChangesAsync(CancellationToken.None);
+        await using var finishContext = await dbContextFactory.CreateDbContextAsync(CancellationToken.None);
+        var jobToFinish = await finishContext.BackgroundJobs.FirstOrDefaultAsync(item => item.Id == jobId, CancellationToken.None);
+        if (jobToFinish is null)
+        {
+            _logger.LogWarning("Background job {JobId} disappeared before its completion status ({Status}) could be recorded.", jobId, finalStatus);
+            return;
+        }
+
+        jobToFinish.Status = finalStatus;
+        jobToFinish.CompletedAt = DateTime.UtcNow;
+        jobToFinish.ResultMessage = resultMessage;
+        jobToFinish.ErrorMessage = errorMessage;
+        await finishContext.SaveChangesAsync(CancellationToken.None);
     }
 
     private static async Task MarkFailedAsync(LuminaPathDbContext context, Core.Models.BackgroundJobRecord job, string error, CancellationToken cancellationToken)

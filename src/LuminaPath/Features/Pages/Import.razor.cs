@@ -64,6 +64,8 @@ public partial class Import
     IEnumerable<string> ExcelErrors => (_excelPreview?.Errors ?? Enumerable.Empty<string>())
         .Concat(_excelResult?.Errors ?? Enumerable.Empty<string>());
 
+    private string _psnBearerToken = string.Empty;
+
     protected override async Task OnInitializedAsync()
     {
         await base.OnInitializedAsync();
@@ -78,8 +80,7 @@ public partial class Import
         steamIdentifier = model.SteamId;
         steamConfigured = await steamService.IsConfiguredAsync();
 
-        var bearer = await applicationSettingsService.GetPsnBearerTokenAsync();
-        psnService.SetBearer(bearer);
+        _psnBearerToken = await applicationSettingsService.GetPsnBearerTokenAsync();
     }
 
     async Task ImportProfile()
@@ -92,9 +93,9 @@ public partial class Import
 
         try
         {
-            var profile = await psnService.GetProfile(model.PSNOnlineId);
+            var profile = await psnService.GetProfile(model.PSNOnlineId, _psnBearerToken);
             model.PSNAccountId = profile.Profile.AccountId;
-            var trophies = await psnService.GetUserProfileTrophy(model.PSNAccountId);
+            var trophies = await psnService.GetUserProfileTrophy(model.PSNAccountId, _psnBearerToken);
             model.PSNTrophyLevel = trophies.TrophyLevel;
             model.PSNPlatinum = trophies.EarnedTrophies.Platinum;
             model.PSNGold = trophies.EarnedTrophies.Gold;
@@ -362,7 +363,7 @@ public partial class Import
             if (currentIteration >= 5)
                 break;
             int offSet = currentIteration * 200;
-            var result = await psnService.GetTitles(offSet, model.PSNAccountId!);
+            var result = await psnService.GetTitles(offSet, model.PSNAccountId!, _psnBearerToken);
             gameData.Titles.AddRange(result.Titles);
 
             if (result.NextOffset == null || result.NextOffset <= 0)

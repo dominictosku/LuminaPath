@@ -2,7 +2,6 @@ using LuminaPath.Core.Entities.Results;
 using LuminaPath.Core.Interfaces;
 using LuminaPath.Core.Models.Base;
 using LuminaPath.Infrastructure.Services.Auditing;
-using Microsoft.EntityFrameworkCore;
 
 namespace LuminaPath.Infrastructure.Services.ModelServices.Base;
 
@@ -10,22 +9,31 @@ public abstract partial class MediaModelService<TMedia, TUserMedia> : GenericMod
     where TMedia : Media
     where TUserMedia : MyMedia, IMyMedia
 {
-    private async Task<TMedia?> GetMediaSnapshotAsync(int id)
+    private sealed record MediaAuditSnapshot(
+        string Name,
+        string? Description,
+        DateTime? ReleaseDate,
+        string Source,
+        string Genres);
+
+    private static MediaAuditSnapshot CaptureAuditSnapshot(TMedia media)
     {
-        await using var context = await GetDbContextAsync();
-        return await context.Set<TMedia>()
-            .AsNoTracking()
-            .FirstOrDefaultAsync(media => media.Id == id);
+        return new MediaAuditSnapshot(
+            media.Name,
+            media.Description,
+            media.ReleaseDate,
+            media.Source,
+            FormatGenres(media.Genres));
     }
 
-    private static Dictionary<string, object?> MediaChanges(TMedia existing, TMedia updated)
+    private static Dictionary<string, object?> MediaChanges(MediaAuditSnapshot existing, TMedia updated)
     {
         return AuditLogService.Changes(
             ("Name", existing.Name, updated.Name),
             ("Description", existing.Description, updated.Description),
             ("ReleaseDate", existing.ReleaseDate, updated.ReleaseDate),
             ("Source", existing.Source, updated.Source),
-            ("Genres", FormatGenres(existing.Genres), FormatGenres(updated.Genres)));
+            ("Genres", existing.Genres, FormatGenres(updated.Genres)));
     }
 
     private static string FormatGenres(IEnumerable<string>? genres)

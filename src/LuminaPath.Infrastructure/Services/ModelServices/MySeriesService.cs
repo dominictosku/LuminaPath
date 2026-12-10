@@ -29,9 +29,8 @@ namespace LuminaPath.Infrastructure.Services.ModelServices
             return mySeries => mySeries.SeriesId == mediaId;
         }
 
-        protected override async Task PrepareForSave(MySeries viewModel, ILuminaUser user)
+        protected override async Task PrepareForSaveAsync(LuminaPathDbContext dbContext, MySeries viewModel, ILuminaUser user)
         {
-            await using var dbContext = await GetDbContextAsync();
             var series = viewModel.Series ?? await dbContext.Series
                 .AsNoTracking()
                 .FirstOrDefaultAsync(x => x.Id == viewModel.SeriesId);

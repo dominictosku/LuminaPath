@@ -1,6 +1,8 @@
 @using LuminaPath.Core.Dtos
 @using LuminaPath.Core.Entities
+@using LuminaPath.Core.Models
 @using LuminaPath.Infrastructure.Services.ModelServices
+@implements IDisposable
 @inject GlobalSearchService GlobalSearchService
 @inject GameService GameService
 @inject MovieService MovieService
@@ -10,8 +12,8 @@
 
 @if (IsOpen)
 {
-    <div class="lumina-modal-backdrop" @onclick="Close">
-        <div class="search-card" role="dialog" aria-modal="true" aria-label="Search your universe" @onclick:stopPropagation="true">
+    <div class="lumina-modal-backdrop" @onclick="Close" @onkeydown="HandleKeyDown">
+        <div class="search-card" role="dialog" aria-modal="true" aria-label="Search your universe" tabindex="-1" @onclick:stopPropagation="true">
             <div class="search-input-row">
                 <input class="input"
                        type="search"
@@ -19,6 +21,7 @@
                        aria-label="Search your universe"
                        value="@_query"
                        @oninput="HandleInput"
+                       @onkeydown="HandleKeyDown"
                        autofocus />
                 <button class="btn btn-ghost" type="button" @onclick="Close">Esc</button>
             </div>
@@ -62,6 +65,7 @@
     private bool _loading;
     private bool _wasOpen;
     private List<SearchEntry> _entries = [];
+    private CancellationTokenSource? _searchCts;
 
     private sealed record SearchEntry(string Icon, string Title, string Subtitle, string RightLabel, string TargetUrl);
 
@@ -71,55 +75,74 @@
         {
             _wasOpen = true;
             _query = string.Empty;
-            await LoadSuggestionsAsync();
+            var ct = ResetSearchCancellation();
+            await LoadSuggestionsAsync(ct);
         }
         else if (!IsOpen && _wasOpen)
         {
             _wasOpen = false;
+            CancelPendingSearch();
+        }
+    }
+
+    private async Task HandleKeyDown(KeyboardEventArgs e)
+    {
+        if (string.Equals(e.Key, "Escape", StringComparison.OrdinalIgnoreCase))
+        {
+            await Close();
         }
     }
 
     private async Task HandleInput(ChangeEventArgs e)
     {
         _query = e.Value?.ToString() ?? string.Empty;
-        if (string.IsNullOrWhiteSpace(_query) || _query.Trim().Length < 2)
+        var ct = ResetSearchCancellation();
+
+        var term = _query.Trim();
+        if (term.Length < 2)
         {
-            await LoadSuggestionsAsync();
+            await LoadSuggestionsAsync(ct);
             return;
         }
 
         _loading = true;
         try
         {
-            var term = _query.Trim();
+            await Task.Delay(220, ct);
+
             var list = new List<SearchEntry>();
-
-            if (!string.IsNullOrWhiteSpace(UserId))
-            {
-                var userResults = await GlobalSearchService.SearchAsync(UserId, term, 8);
-                foreach (var hit in userResults)
-                {
-                    var (icon, targetUrl) = hit.MediaKind switch
-                    {
-                        "games" => ("⌘", $"/library?type=game&q={Uri.EscapeDataString(hit.Title)}"),
-                        "movies" => ("▻", $"/library?type=movie&q={Uri.EscapeDataString(hit.Title)}"),
-                        "series" => ("▤", $"/library?type=series&q={Uri.EscapeDataString(hit.Title)}"),
-                        "animes" => ("▤", $"/library?type=anime&q={Uri.EscapeDataString(hit.Title)}"),
-                        "quests" => ("⚔", "/quests"),
-                        _ => ("✧", "/library")
-                    };
-                    list.Add(new SearchEntry(icon, hit.Title, hit.Subtitle, hit.Kind == "quest" ? "Quest" : "Library", targetUrl));
-                }
-            }
-
             var filter = new MediaFilter
             {
                 SearchString = term,
                 Paging = new Paging(1, 4)
             };
 
-            var games = await GameService.GetAllPaginated(filter, GameService.Includes);
-            foreach (var g in games)
+            var userResultsTask = !string.IsNullOrWhiteSpace(UserId)
+                ? GlobalSearchService.SearchAsync(UserId, term, 8, ct)
+                : Task.FromResult<IReadOnlyList<GlobalSearchResultDto>>([]);
+            var gamesTask = GameService.GetAndMapEntities<Game>(filter, [], userId: null);
+            var moviesTask = MovieService.GetAndMapEntities<Movie>(filter, [], userId: null);
+            var seriesTask = SeriesService.GetAndMapEntities<Series>(filter, [], userId: null);
+            var animesTask = AnimeService.GetAndMapEntities<Anime>(filter, [], userId: null);
+
+            await Task.WhenAll(userResultsTask, gamesTask, moviesTask, seriesTask, animesTask);
+            ct.ThrowIfCancellationRequested();
+
+            foreach (var hit in await userResultsTask)
+            {
+                var (icon, targetUrl) = hit.MediaKind switch
+                {
+                    "games" => ("⌘", $"/library?type=game&q={Uri.EscapeDataString(hit.Title)}"),
+                    "movies" => ("▻", $"/library?type=movie&q={Uri.EscapeDataString(hit.Title)}"),
+                    "series" => ("▤", $"/library?type=series&q={Uri.EscapeDataString(hit.Title)}"),
+                    "animes" => ("▤", $"/library?type=anime&q={Uri.EscapeDataString(hit.Title)}"),
+                    "quests" => ("⚔", "/quests"),
+                    _ => ("✧", "/library")
+                };
+                list.Add(new SearchEntry(icon, hit.Title, hit.Subtitle, hit.Kind == "quest" ? "Quest" : "Library", targetUrl));
+            }
+
+            foreach (var g in await gamesTask)
             {
                 if (list.All(x => !string.Equals(x.Title, g.Name, StringComparison.OrdinalIgnoreCase)))
                 {
@@ -127,8 +150,7 @@
                 }
             }
 
-            var movies = await MovieService.GetAllPaginated(filter, MovieService.Includes);
-            foreach (var m in movies)
+            foreach (var m in await moviesTask)
             {
                 if (list.All(x => !string.Equals(x.Title, m.Name, StringComparison.OrdinalIgnoreCase)))
                 {
@@ -136,8 +158,7 @@
                 }
             }
 
-            var series = await SeriesService.GetAllPaginated(filter, SeriesService.Includes);
-            foreach (var s in series)
+            foreach (var s in await seriesTask)
             {
                 if (list.All(x => !string.Equals(x.Title, s.Name, StringComparison.OrdinalIgnoreCase)))
                 {
@@ -145,8 +166,7 @@
                 }
             }
 
-            var animes = await AnimeService.GetAllPaginated(filter, AnimeService.Includes);
-            foreach (var a in animes)
+            foreach (var a in await animesTask)
             {
                 if (list.All(x => !string.Equals(x.Title, a.Name, StringComparison.OrdinalIgnoreCase)))
                 {
@@ -156,13 +176,20 @@
 
             _entries = list.Take(10).ToList();
         }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
         finally
         {
-            _loading = false;
+            if (!ct.IsCancellationRequested)
+            {
+                _loading = false;
+            }
         }
     }
 
-    private async Task LoadSuggestionsAsync()
+    private async Task LoadSuggestionsAsync(CancellationToken ct)
     {
         _loading = true;
         try
@@ -170,36 +197,66 @@
             var list = new List<SearchEntry>();
             var filter = new MediaFilter { Paging = new Paging(1, 3) };
 
-            var games = await GameService.GetAllPaginated(filter, GameService.Includes);
-            foreach (var g in games)
+            var gamesTask = GameService.GetAndMapEntities<Game>(filter, [], userId: null);
+            var animesTask = AnimeService.GetAndMapEntities<Anime>(filter, [], userId: null);
+            var moviesTask = MovieService.GetAndMapEntities<Movie>(filter, [], userId: null);
+            var seriesTask = SeriesService.GetAndMapEntities<Series>(filter, [], userId: null);
+
+            await Task.WhenAll(gamesTask, animesTask, moviesTask, seriesTask);
+            ct.ThrowIfCancellationRequested();
+
+            foreach (var g in await gamesTask)
             {
                 list.Add(new SearchEntry("⌘", g.Name, $"Game · {(g.Genres.FirstOrDefault() ?? "Catalog")}", g.Source, $"/catalog?type=game&q={Uri.EscapeDataString(g.Name)}"));
             }
 
-            var animes = await AnimeService.GetAllPaginated(filter, AnimeService.Includes);
-            foreach (var a in animes)
+            foreach (var a in await animesTask)
             {
                 list.Add(new SearchEntry("▤", a.Name, $"Anime · {(a.Genres.FirstOrDefault() ?? "Catalog")}", a.Source, $"/catalog?type=anime&q={Uri.EscapeDataString(a.Name)}"));
             }
 
-            var movies = await MovieService.GetAllPaginated(filter, MovieService.Includes);
-            foreach (var m in movies)
+            foreach (var m in await moviesTask)
             {
                 list.Add(new SearchEntry("▻", m.Name, $"Movie · {(m.Genres.FirstOrDefault() ?? "Catalog")}", m.Source, $"/catalog?type=movie&q={Uri.EscapeDataString(m.Name)}"));
             }
 
-            var series = await SeriesService.GetAllPaginated(filter, SeriesService.Includes);
-            foreach (var s in series)
+            foreach (var s in await seriesTask)
             {
                 list.Add(new SearchEntry("▤", s.Name, $"Series · {(s.Genres.FirstOrDefault() ?? "Catalog")}", s.Source, $"/catalog?type=series&q={Uri.EscapeDataString(s.Name)}"));
             }
 
             _entries = list.Take(8).ToList();
         }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
         finally
         {
-            _loading = false;
+            if (!ct.IsCancellationRequested)
+            {
+                _loading = false;
+            }
         }
+    }
+
+    private CancellationToken ResetSearchCancellation()
+    {
+        CancelPendingSearch();
+        _searchCts = new CancellationTokenSource();
+        return _searchCts.Token;
+    }
+
+    private void CancelPendingSearch()
+    {
+        if (_searchCts is null)
+        {
+            return;
+        }
+
+        _searchCts.Cancel();
+        _searchCts.Dispose();
+        _searchCts = null;
     }
 
     private async Task SelectEntry(SearchEntry entry)
@@ -210,7 +267,13 @@
 
     private async Task Close()
     {
+        CancelPendingSearch();
         IsOpen = false;
         await IsOpenChanged.InvokeAsync(false);
+    }
+
+    public void Dispose()
+    {
+        CancelPendingSearch();
     }
 }

@@ -143,7 +143,7 @@ namespace LuminaPath.Infrastructure.Services.ModelServices
 
             if (source == null)
             {
-                return new FailedResult("Quest not found");
+                return FailedResult.NotFound("Quest not found");
             }
 
             if (source.QuestSeriesId is null && source.QuestSeries is null && source.Recurrence == QuestRecurrence.None)
@@ -240,7 +240,7 @@ namespace LuminaPath.Infrastructure.Services.ModelServices
 
             if (quest == null)
             {
-                return new FailedResult("Quest not found");
+                return FailedResult.NotFound("Quest not found");
             }
 
             var now = UtcNow;
@@ -428,7 +428,15 @@ namespace LuminaPath.Infrastructure.Services.ModelServices
             quest.UpdatedAt = now;
             profile.UpdatedAt = now;
 
-            await dbContext.SaveChangesAsync();
+            try
+            {
+                await dbContext.SaveChangesAsync();
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                return FailedResult.Conflict("The quest was modified by another request. Please reload and try again.");
+            }
+
             var result = await BuildMutationResultAsync(dbContext, userId, quest.Id, spawned?.Id);
             result.AwardedSkillXp = awardedSkillXp;
             result.AwardedSkillId = awardedSkillId;
@@ -540,7 +548,15 @@ namespace LuminaPath.Infrastructure.Services.ModelServices
             ApplySeriesToQuest(quest, series);
             quest.UpdatedAt = now;
 
-            await dbContext.SaveChangesAsync();
+            try
+            {
+                await dbContext.SaveChangesAsync();
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                return FailedResult.Conflict("The quest was modified by another request. Please reload and try again.");
+            }
+
             return await BuildMutationResultAsync(dbContext, userId, quest.Id);
         }
 
@@ -589,7 +605,7 @@ namespace LuminaPath.Infrastructure.Services.ModelServices
 
             if (quest == null)
             {
-                return new FailedResult("Quest not found");
+                return FailedResult.NotFound("Quest not found");
             }
 
             dbContext.Quests.Remove(quest);

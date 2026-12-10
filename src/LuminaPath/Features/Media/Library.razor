@@ -15,6 +15,9 @@
 
 <PageTitle>LuminaPath — My Library</PageTitle>
 
+@{
+    var filteredItems = GetFilteredItems();
+}
 <section class="view active">
     <PageIntro Eyebrow="YOUR LIBRARY"
                Title="Every world, in one place."
@@ -32,22 +35,22 @@
     <section class="stats" aria-label="Library summary">
         <div class="stat">
             <span>Showing in view</span>
-            <strong>@FilteredItems.Count</strong>
-            <small class="up">@FilteredItems.Count(i => i.IsActiveJourney) active right now</small>
+            <strong>@filteredItems.Count</strong>
+            <small class="up">@filteredItems.Count(i => i.IsActiveJourney) active right now</small>
         </div>
         <div class="stat">
             <span>Manual time logged</span>
-            <strong>@($"{Math.Round(FilteredItems.Sum(i => i.ManualHours), 1)}h")</strong>
+            <strong>@($"{Math.Round(filteredItems.Sum(i => i.ManualHours), 1)}h")</strong>
             <small>Personal sessions &amp; episodes</small>
         </div>
         <div class="stat">
             <span>Imported playtime</span>
-            <strong>@($"{Math.Round(FilteredItems.Sum(i => i.TrackedHours), 1)}h")</strong>
+            <strong>@($"{Math.Round(filteredItems.Sum(i => i.TrackedHours), 1)}h")</strong>
             <small class="up">Steam &amp; PlayStation sync</small>
         </div>
         <div class="stat">
             <span>Completed stories</span>
-            <strong>@FilteredItems.Count(i => i.IsCompleted)</strong>
+            <strong>@filteredItems.Count(i => i.IsCompleted)</strong>
             <small>Finished in this view</small>
         </div>
     </section>
@@ -66,7 +69,7 @@
                     ShowHoursSort="true"
                     EnableAdvancedFilters="true"
                     TabsAriaLabel="Library media type"
-                    TabCounts="@TabCounts" />
+                    TabCounts="@_tabCounts" />
 
     @if (_loading)
     {
@@ -75,7 +78,7 @@
             <span>Fetching your games, movies, series, and anime.</span>
         </div>
     }
-    else if (FilteredItems.Count == 0)
+    else if (filteredItems.Count == 0)
     {
         <div class="empty-state">
             <strong>No library entries match your current filter</strong>
@@ -90,7 +93,7 @@
     }
     else if (_viewMode == "table")
     {
-        <MediaTable Items="@FilteredItems"
+        <MediaTable Items="@filteredItems"
                     IsLibrary="true"
                     CanUserEdit="@CanUserEdit"
                     OnSelect="OpenDetail" />
@@ -98,7 +101,7 @@
     else
     {
         <div class="browse-grid">
-            @foreach (var item in FilteredItems)
+            @foreach (var item in filteredItems)
             {
                 <MediaCard Item="item" OnSelect="OpenDetail" />
             }
@@ -145,6 +148,10 @@
     private int? _toYear;
 
     private List<UnifiedMediaItem> _allItems = [];
+    private IReadOnlyDictionary<string, int> _tabCounts = new Dictionary<string, int>
+    {
+        ["all"] = 0, ["game"] = 0, ["movie"] = 0, ["series"] = 0, ["anime"] = 0
+    };
 
     private string AddButtonKindLabel => _selectedKind switch
     {
@@ -155,76 +162,64 @@
         _ => "media"
     };
 
-    private IReadOnlyDictionary<string, int> TabCounts => new Dictionary<string, int>
+    private List<UnifiedMediaItem> GetFilteredItems()
     {
-        ["all"] = _allItems.Count,
-        ["game"] = _allItems.Count(i => i.Kind == "game"),
-        ["movie"] = _allItems.Count(i => i.Kind == "movie"),
-        ["series"] = _allItems.Count(i => i.Kind == "series"),
-        ["anime"] = _allItems.Count(i => i.Kind == "anime")
-    };
+        IEnumerable<UnifiedMediaItem> query = _allItems;
 
-    private List<UnifiedMediaItem> FilteredItems
-    {
-        get
+        if (_selectedKind != "all")
         {
-            IEnumerable<UnifiedMediaItem> query = _allItems;
-
-            if (_selectedKind != "all")
-            {
-                query = query.Where(i => string.Equals(i.Kind, _selectedKind, StringComparison.OrdinalIgnoreCase));
-            }
-
-            if (_selectedStatus != "all")
-            {
-                query = query.Where(i => string.Equals(i.NormalizedStatus, _selectedStatus, StringComparison.OrdinalIgnoreCase));
-            }
-
-            if (!string.IsNullOrWhiteSpace(_searchQuery))
-            {
-                var q = _searchQuery.Trim();
-                query = query.Where(i =>
-                    i.Title.Contains(q, StringComparison.OrdinalIgnoreCase)
-                    || i.Platform.Contains(q, StringComparison.OrdinalIgnoreCase)
-                    || i.Source.Contains(q, StringComparison.OrdinalIgnoreCase)
-                    || i.Genres.Any(g => g.Contains(q, StringComparison.OrdinalIgnoreCase)));
-            }
-
-            if (!string.IsNullOrWhiteSpace(_genreFilter))
-            {
-                var gf = _genreFilter.Trim();
-                query = query.Where(i => i.Genres.Any(g => g.Contains(gf, StringComparison.OrdinalIgnoreCase)));
-            }
-
-            if (!string.IsNullOrWhiteSpace(_sourceFilter))
-            {
-                var sf = _sourceFilter.Trim();
-                query = query.Where(i =>
-                    i.Source.Contains(sf, StringComparison.OrdinalIgnoreCase)
-                    || i.Platform.Contains(sf, StringComparison.OrdinalIgnoreCase));
-            }
-
-            if (_fromYear.HasValue)
-            {
-                query = query.Where(i => i.Year.HasValue && i.Year.Value >= _fromYear.Value);
-            }
-
-            if (_toYear.HasValue)
-            {
-                query = query.Where(i => i.Year.HasValue && i.Year.Value <= _toYear.Value);
-            }
-
-            query = _selectedSort switch
-            {
-                "title" => query.OrderBy(i => i.Title),
-                "rating" => query.OrderByDescending(i => i.Rating ?? 0).ThenBy(i => i.Title),
-                "hours" => query.OrderByDescending(i => i.TotalHours).ThenBy(i => i.Title),
-                "release" => query.OrderByDescending(i => i.ReleaseDate).ThenBy(i => i.Title),
-                _ => query.OrderByDescending(i => i.UserMediaId ?? 0)
-            };
-
-            return query.ToList();
+            query = query.Where(i => string.Equals(i.Kind, _selectedKind, StringComparison.OrdinalIgnoreCase));
         }
+
+        if (_selectedStatus != "all")
+        {
+            query = query.Where(i => string.Equals(i.NormalizedStatus, _selectedStatus, StringComparison.OrdinalIgnoreCase));
+        }
+
+        if (!string.IsNullOrWhiteSpace(_searchQuery))
+        {
+            var q = _searchQuery.Trim();
+            query = query.Where(i =>
+                i.Title.Contains(q, StringComparison.OrdinalIgnoreCase)
+                || i.Platform.Contains(q, StringComparison.OrdinalIgnoreCase)
+                || i.Source.Contains(q, StringComparison.OrdinalIgnoreCase)
+                || i.Genres.Any(g => g.Contains(q, StringComparison.OrdinalIgnoreCase)));
+        }
+
+        if (!string.IsNullOrWhiteSpace(_genreFilter))
+        {
+            var gf = _genreFilter.Trim();
+            query = query.Where(i => i.Genres.Any(g => g.Contains(gf, StringComparison.OrdinalIgnoreCase)));
+        }
+
+        if (!string.IsNullOrWhiteSpace(_sourceFilter))
+        {
+            var sf = _sourceFilter.Trim();
+            query = query.Where(i =>
+                i.Source.Contains(sf, StringComparison.OrdinalIgnoreCase)
+                || i.Platform.Contains(sf, StringComparison.OrdinalIgnoreCase));
+        }
+
+        if (_fromYear.HasValue)
+        {
+            query = query.Where(i => i.Year.HasValue && i.Year.Value >= _fromYear.Value);
+        }
+
+        if (_toYear.HasValue)
+        {
+            query = query.Where(i => i.Year.HasValue && i.Year.Value <= _toYear.Value);
+        }
+
+        query = _selectedSort switch
+        {
+            "title" => query.OrderBy(i => i.Title),
+            "rating" => query.OrderByDescending(i => i.Rating ?? 0).ThenBy(i => i.Title),
+            "hours" => query.OrderByDescending(i => i.TotalHours).ThenBy(i => i.Title),
+            "release" => query.OrderByDescending(i => i.ReleaseDate).ThenBy(i => i.Title),
+            _ => query.OrderByDescending(i => i.UserMediaId ?? 0)
+        };
+
+        return query.ToList();
     }
 
     protected override async Task OnInitializedAsync()
@@ -343,10 +338,17 @@
         _loading = true;
         try
         {
-            var myGames = await MyGameService.GetMyMedia(UserId);
-            var myMovies = await MyMovieService.GetMyMedia(UserId);
-            var mySeries = await MySeriesService.GetMyMedia(UserId);
-            var myAnimes = await MyAnimeService.GetMyMedia(UserId);
+            var myGamesTask = MyGameService.GetMyMedia(UserId);
+            var myMoviesTask = MyMovieService.GetMyMedia(UserId);
+            var mySeriesTask = MySeriesService.GetMyMedia(UserId);
+            var myAnimesTask = MyAnimeService.GetMyMedia(UserId);
+
+            await Task.WhenAll(myGamesTask, myMoviesTask, mySeriesTask, myAnimesTask);
+
+            var myGames = await myGamesTask;
+            var myMovies = await myMoviesTask;
+            var mySeries = await mySeriesTask;
+            var myAnimes = await myAnimesTask;
 
             var list = new List<UnifiedMediaItem>(myGames.Count + myMovies.Count + mySeries.Count + myAnimes.Count);
             list.AddRange(myGames.Select(UnifiedMediaItem.FromMyGame));
@@ -355,6 +357,14 @@
             list.AddRange(myAnimes.Select(UnifiedMediaItem.FromMyAnime));
 
             _allItems = list;
+            _tabCounts = new Dictionary<string, int>
+            {
+                ["all"] = list.Count,
+                ["game"] = myGames.Count,
+                ["movie"] = myMovies.Count,
+                ["series"] = mySeries.Count,
+                ["anime"] = myAnimes.Count
+            };
         }
         finally
         {

@@ -21,7 +21,7 @@ public partial class QuestService
             .FirstOrDefaultAsync(q => q.Id == questId && q.LuminaUserId == userId);
         if (quest == null)
         {
-            return new FailedResult("Quest not found");
+            return FailedResult.NotFound("Quest not found");
         }
 
         var nextSort = quest.Subtasks.Count == 0 ? 0 : quest.Subtasks.Max(s => s.SortOrder) + 1;
@@ -52,13 +52,13 @@ public partial class QuestService
             .FirstOrDefaultAsync(q => q.Id == questId && q.LuminaUserId == userId);
         if (quest == null)
         {
-            return new FailedResult("Quest not found");
+            return FailedResult.NotFound("Quest not found");
         }
 
         var subtask = quest.Subtasks.FirstOrDefault(s => s.Id == subtaskId);
         if (subtask == null)
         {
-            return new FailedResult("Subtask not found");
+            return FailedResult.NotFound("Subtask not found");
         }
 
         if (dto.Title is not null)
@@ -106,7 +106,7 @@ public partial class QuestService
             .FirstOrDefaultAsync(s => s.Id == subtaskId && s.QuestId == questId && s.Quest!.LuminaUserId == userId);
         if (subtask == null)
         {
-            return new FailedResult("Subtask not found");
+            return FailedResult.NotFound("Subtask not found");
         }
 
         dbContext.QuestSubtasks.Remove(subtask);

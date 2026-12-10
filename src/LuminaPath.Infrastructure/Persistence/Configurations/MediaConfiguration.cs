@@ -14,6 +14,9 @@ namespace LuminaPath.Infrastructure.ModelConfiguration
             builder.HasIndex("Discriminator", nameof(Media.Name))
                 .IsUnique()
                 .HasDatabaseName("IX_Media_Discriminator_Name");
+
+            builder.Property<uint>("xmin")
+                .IsRowVersion();
         }
     }
 }

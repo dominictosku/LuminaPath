@@ -15,6 +15,9 @@ namespace LuminaPath.Infrastructure.ModelConfiguration
 
             builder.HasIndex(myGame => new { myGame.LuminaUserId, myGame.GameId })
                 .IsUnique();
+
+            builder.Property<uint>("xmin")
+                .IsRowVersion();
         }
     }
 }

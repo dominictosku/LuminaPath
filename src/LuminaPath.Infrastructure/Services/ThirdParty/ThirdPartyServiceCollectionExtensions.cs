@@ -15,7 +15,7 @@ internal static class ThirdPartyServiceCollectionExtensions
             .Validate(PsnOptions.HasRequiredOAuthSettings, "PSN OAuth settings are incomplete.")
             .ValidateOnStart();
         services.AddHttpClient<PSNService>(client => client.Timeout = TimeSpan.FromSeconds(20));
-        services.AddScoped<IPsnTrophyClient>(sp => sp.GetRequiredService<PSNService>());
+        services.AddTransient<IPsnTrophyClient>(sp => sp.GetRequiredService<PSNService>());
 
         services.AddOptions<GameNewsOptions>()
             .Bind(config.GetSection(GameNewsOptions.SectionName))

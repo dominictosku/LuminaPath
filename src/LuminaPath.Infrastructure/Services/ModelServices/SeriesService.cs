@@ -1,6 +1,3 @@
-using LuminaPath.Core.Entities;
-using LuminaPath.Core.Entities.Results;
-using LuminaPath.Core.Extensions;
 using LuminaPath.Core.Mapping;
 using LuminaPath.Core.Models;
 using LuminaPath.Infrastructure.Services.Auditing;
@@ -10,7 +7,7 @@ using System.Linq.Expressions;
 
 namespace LuminaPath.Infrastructure.Services.ModelServices
 {
-    public class SeriesService : MediaModelService<Series, MySeries>
+    public class SeriesService : EpisodicMediaService<Series, MySeries>
     {
         public override string[] Includes { get; set; } =
         [
@@ -19,6 +16,8 @@ namespace LuminaPath.Infrastructure.Services.ModelServices
         ];
 
         protected override string UserLibraryNavigationName => nameof(Series.MySeries);
+
+        protected override Expression<Func<Series, bool>> IsTopLevelMedia => series => series.ParentSeriesId == null;
 
         public SeriesService(
             IDbContextFactory<LuminaPathDbContext> dbContextFactory,
@@ -39,17 +38,12 @@ namespace LuminaPath.Infrastructure.Services.ModelServices
             return series => series.MySeries != null && series.MySeries.Any(mySeries => mySeries.LuminaUserId == userId);
         }
 
-        protected override Expression<Func<Series, bool>> BuildFilterExpression(MediaFilter mediaFilter, string? userId = null)
+        protected override Expression<Func<Series, bool>> HasParentMedia(int parentId)
         {
-            var filter = base.BuildFilterExpression(mediaFilter, userId);
-
-            if (!mediaFilter.IncludeChildren)
-            {
-                filter = filter.And(series => series.ParentSeriesId == null);
-            }
-
-            return filter;
+            return series => series.ParentSeriesId == parentId;
         }
+
+        protected override IEnumerable<MySeries>? GetUserEntries(Series entity) => entity.MySeries;
 
         public Task<List<Series>> GetDropdownSeries(string? searchName = null)
         {
@@ -58,37 +52,7 @@ namespace LuminaPath.Infrastructure.Services.ModelServices
 
         public Task<List<Series>> GetDropdownParentSeries(string? searchName = null, int? excludeId = null)
         {
-            return GetDropdownParentMedia(series => series.ParentSeriesId == null, searchName, excludeId);
-        }
-
-        public override Task<Result<Series, FailedResult>> PostAsync(Series entity)
-        {
-            RecalculateUserEntries(entity);
-            return base.PostAsync(entity);
-        }
-
-        public override Task<Result<Series, FailedResult>> PutAsync(Series entity)
-        {
-            RecalculateUserEntries(entity);
-            return base.PutAsync(entity);
-        }
-
-        public Task<List<Series>> GetSeasonsAsync(int parentSeriesId, CancellationToken cancellationToken = default)
-        {
-            return GetChildMediaAsync(series => series.ParentSeriesId == parentSeriesId, cancellationToken);
-        }
-
-        private static void RecalculateUserEntries(Series series)
-        {
-            if (series.MySeries is null)
-            {
-                return;
-            }
-
-            foreach (var mySeries in series.MySeries)
-            {
-                mySeries.RecalculateWatchTime(series);
-            }
+            return GetDropdownTopLevelMediaAsync(searchName, excludeId);
         }
     }
 }

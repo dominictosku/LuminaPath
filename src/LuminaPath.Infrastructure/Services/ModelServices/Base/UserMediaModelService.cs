@@ -21,10 +21,9 @@ public abstract class UserMediaModelService<TUserMedia, TMedia> : GenericMyModel
 
     protected abstract Expression<Func<TUserMedia, bool>> HasMediaId(int mediaId);
 
-    protected override async Task<bool> IsMediaAlreadyAdded(int mediaId, int userMediaId, string userId)
+    protected override Task<bool> IsMediaAlreadyAddedAsync(LuminaPathDbContext context, int mediaId, int userMediaId, string userId)
     {
-        await using var context = await GetDbContextAsync();
-        return await GetEntities(context)
+        return GetEntities(context)
             .AsNoTracking()
             .Where(item => item.Id != userMediaId && item.LuminaUserId == userId)
             .AnyAsync(HasMediaId(mediaId));

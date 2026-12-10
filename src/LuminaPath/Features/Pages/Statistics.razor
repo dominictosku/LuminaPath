@@ -512,98 +512,127 @@
 @code {
     private readonly string _placeholderCover = "/Images/Placeholder.png";
     private readonly string[] DayNames = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+    private static readonly IReadOnlyList<Game> EmptyReleases = [];
+
     private List<MyGame> _myGames = [];
     private List<Game> _games = [];
     private DateTime CalendarMonth = new(DateTime.Today.Year, DateTime.Today.Month, 1);
     private bool _loading = true;
 
-    private double ManualPlayedHours => _myGames.Sum(ManualHours);
-    private double ThirdPartyPlayedHours => _myGames.Sum(ThirdPartyHours);
-    private double TotalPlayedHours => _myGames.Sum(TotalHours);
-    private double RemainingHours => _myGames
-        .Where(game => !IsCompleted(game))
-        .Sum(RemainingFor);
-
-    private List<MyGame> CompletedGames => _myGames
-        .Where(game => IsCompleted(game) && game.EndDate.HasValue)
-        .OrderByDescending(game => game.EndDate)
-        .ToList();
-
-    private List<CompletionWeek> CompletionWeeks => CompletedGames
-        .GroupBy(game => StartOfWeek(game.EndDate!.Value))
-        .Select(group => new CompletionWeek(group.Key, group.Count()))
-        .OrderBy(week => week.Start)
-        .TakeLast(12)
-        .ToList();
-
-    private double AverageCompletedPerWeek => CompletionWeeks.Count == 0
-        ? 0
-        : CompletionWeeks.Average(week => week.Count);
-
-    private List<MyGame> BacklogGames => _myGames
-        .Where(game => !IsCompleted(game) && RemainingFor(game) > 0)
-        .OrderByDescending(RemainingFor)
-        .ToList();
-
-    private List<DateTime?> CalendarDays
-    {
-        get
-        {
-            var days = new List<DateTime?>();
-            var offset = ((int)CalendarMonth.DayOfWeek + 6) % 7;
-            days.AddRange(Enumerable.Repeat<DateTime?>(null, offset));
-            days.AddRange(Enumerable.Range(1, DateTime.DaysInMonth(CalendarMonth.Year, CalendarMonth.Month))
-                .Select(day => (DateTime?)new DateTime(CalendarMonth.Year, CalendarMonth.Month, day)));
-
-            while (days.Count % 7 != 0)
-            {
-                days.Add(null);
-            }
-
-            return days;
-        }
-    }
+    private double TotalPlayedHours;
+    private double ManualPlayedHours;
+    private double ThirdPartyPlayedHours;
+    private double RemainingHours;
+    private List<MyGame> CompletedGames = [];
+    private List<CompletionWeek> CompletionWeeks = [];
+    private int _maxCompletionsPerWeek = 1;
+    private double AverageCompletedPerWeek;
+    private List<MyGame> BacklogGames = [];
+    private Dictionary<DateTime, List<Game>> _releasesByDate = [];
+    private List<DateTime?> CalendarDays = [];
 
     protected override async Task OnInitializedAsync()
     {
         await base.OnInitializedAsync();
 
-        _games = await GameService.GetAll();
-        if (!string.IsNullOrWhiteSpace(UserId))
+        var gamesTask = GameService.GetAll();
+        var myGamesTask = !string.IsNullOrWhiteSpace(UserId)
+            ? MyGameService.GetMyMedia(UserId)
+            : Task.FromResult<List<MyGame>>([]);
+
+        await Task.WhenAll(gamesTask, myGamesTask);
+        _games = await gamesTask;
+        _myGames = await myGamesTask;
+
+        RebuildStatistics();
+        RebuildCalendarDays();
+        _loading = false;
+    }
+
+    private void RebuildStatistics()
+    {
+        ManualPlayedHours = _myGames.Sum(ManualHours);
+        ThirdPartyPlayedHours = _myGames.Sum(ThirdPartyHours);
+        TotalPlayedHours = ManualPlayedHours + ThirdPartyPlayedHours;
+        RemainingHours = _myGames
+            .Where(game => !IsCompleted(game))
+            .Sum(RemainingFor);
+
+        CompletedGames = _myGames
+            .Where(game => IsCompleted(game) && game.EndDate.HasValue)
+            .OrderByDescending(game => game.EndDate)
+            .ToList();
+
+        CompletionWeeks = CompletedGames
+            .GroupBy(game => StartOfWeek(game.EndDate!.Value))
+            .Select(group => new CompletionWeek(group.Key, group.Count()))
+            .OrderBy(week => week.Start)
+            .TakeLast(12)
+            .ToList();
+
+        _maxCompletionsPerWeek = CompletionWeeks.Count == 0
+            ? 1
+            : CompletionWeeks.Max(week => week.Count);
+
+        AverageCompletedPerWeek = CompletionWeeks.Count == 0
+            ? 0
+            : CompletionWeeks.Average(week => week.Count);
+
+        BacklogGames = _myGames
+            .Where(game => !IsCompleted(game) && RemainingFor(game) > 0)
+            .OrderByDescending(RemainingFor)
+            .ToList();
+
+        _releasesByDate = _games
+            .Where(game => game.ReleaseDate.HasValue)
+            .GroupBy(game => game.ReleaseDate!.Value.Date)
+            .ToDictionary(
+                group => group.Key,
+                group => group.OrderBy(game => game.Name).ToList());
+    }
+
+    private void RebuildCalendarDays()
+    {
+        var days = new List<DateTime?>();
+        var offset = ((int)CalendarMonth.DayOfWeek + 6) % 7;
+        days.AddRange(Enumerable.Repeat<DateTime?>(null, offset));
+        days.AddRange(Enumerable.Range(1, DateTime.DaysInMonth(CalendarMonth.Year, CalendarMonth.Month))
+            .Select(day => (DateTime?)new DateTime(CalendarMonth.Year, CalendarMonth.Month, day)));
+
+        while (days.Count % 7 != 0)
         {
-            _myGames = await MyGameService.GetMyMedia(UserId);
+            days.Add(null);
         }
 
-        _loading = false;
+        CalendarDays = days;
     }
 
     private void PreviousMonth()
     {
         CalendarMonth = CalendarMonth.AddMonths(-1);
+        RebuildCalendarDays();
     }
 
     private void CurrentMonth()
     {
         CalendarMonth = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+        RebuildCalendarDays();
     }
 
     private void NextMonth()
     {
         CalendarMonth = CalendarMonth.AddMonths(1);
+        RebuildCalendarDays();
     }
 
-    private List<Game> ReleasesFor(DateTime day)
+    private IReadOnlyList<Game> ReleasesFor(DateTime day)
     {
-        return _games
-            .Where(game => game.ReleaseDate?.Date == day.Date)
-            .OrderBy(game => game.Name)
-            .ToList();
+        return _releasesByDate.TryGetValue(day.Date, out var games) ? games : EmptyReleases;
     }
 
     private double WeekWidth(int count)
     {
-        var max = CompletionWeeks.Count == 0 ? 1 : CompletionWeeks.Max(week => week.Count);
-        return Math.Max(8, (double)count / max * 100);
+        return Math.Max(8, (double)count / _maxCompletionsPerWeek * 100);
     }
 
     private string Cover(Game? game)

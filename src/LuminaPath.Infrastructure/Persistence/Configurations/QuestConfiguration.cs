@@ -47,6 +47,9 @@ namespace LuminaPath.Infrastructure.ModelConfiguration
             builder.HasIndex(quest => new { quest.LuminaUserId, quest.ScheduledStartAt });
             builder.HasIndex(quest => new { quest.LuminaUserId, quest.QuestSeriesId, quest.SeriesOccurrenceDate });
             builder.HasIndex(quest => new { quest.LuminaUserId, quest.SortOrder });
+
+            builder.Property<uint>("xmin")
+                .IsRowVersion();
         }
 
         private static List<string> DeserializeTags(string? json)

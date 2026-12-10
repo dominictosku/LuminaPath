@@ -129,9 +129,7 @@ public sealed partial class AchievementSyncService
             return result;
         }
 
-        _psnTrophies.SetBearer(bearerToken);
-
-        var trophyTitles = await _psnTrophies.GetUserTrophyTitles(accountId);
+        var trophyTitles = await _psnTrophies.GetUserTrophyTitles(accountId, bearerToken);
         if (trophyTitles.TrophyTitles.Count == 0)
         {
             result.Warnings.Add("No PSN trophy titles were returned.");
@@ -150,13 +148,13 @@ public sealed partial class AchievementSyncService
             }
 
             result.GamesScanned++;
-            var definitions = await _psnTrophies.GetTitleTrophies(title.NpCommunicationId, title.NpServiceName);
+            var definitions = await _psnTrophies.GetTitleTrophies(title.NpCommunicationId, bearerToken, title.NpServiceName);
             if (definitions.Trophies.Count == 0)
             {
                 continue;
             }
 
-            var earned = (await _psnTrophies.GetUserTrophiesEarnedForTitle(accountId, title.NpCommunicationId, title.NpServiceName))
+            var earned = (await _psnTrophies.GetUserTrophiesEarnedForTitle(accountId, title.NpCommunicationId, bearerToken, title.NpServiceName))
                 .Trophies
                 .Where(trophy => trophy.Earned)
                 .ToDictionary(trophy => PsnSourceId(trophy.TrophyId, trophy.TrophyGroupId), StringComparer.OrdinalIgnoreCase);

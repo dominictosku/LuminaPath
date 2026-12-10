@@ -15,6 +15,9 @@ namespace LuminaPath.Infrastructure.ModelConfiguration
 
             builder.HasIndex(mySeries => new { mySeries.LuminaUserId, mySeries.SeriesId })
                 .IsUnique();
+
+            builder.Property<uint>("xmin")
+                .IsRowVersion();
         }
     }
 }

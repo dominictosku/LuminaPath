@@ -77,7 +77,7 @@ namespace LuminaPath.Infrastructure.Controllers.Base
             var result = await _service.DeleteAsync(id);
             return result.Match<IActionResult>(
                 m => Ok(),
-                f => NotFound(f));
+                FailureToActionResult);
         }
 
         protected ActionResult FailureToActionResult(FailedResult failure)

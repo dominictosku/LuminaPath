@@ -123,8 +123,6 @@ public partial class DocumentService
             return;
         }
 
-        var storageDeleteStatus = await DeleteStoredFileIfUnreferenced(context, existingDocument);
-
         if (existingDocument.MediaId != null)
         {
             var media = await context.Set<Media>()
@@ -138,6 +136,8 @@ public partial class DocumentService
 
         context.Documents.Remove(existingDocument);
         await context.SaveChangesAsync();
+
+        var storageDeleteStatus = await DeleteStoredFileIfUnreferenced(context, existingDocument);
         await AuditDocumentAsync(
             AuditActions.DocumentDeleted,
             existingDocument,
@@ -146,6 +146,32 @@ public partial class DocumentService
                 source = "DocumentService",
                 storageDeleteStatus
             });
+    }
+
+    internal async Task DeleteStoredFileAfterCommitAsync(MediaDocument document)
+    {
+        try
+        {
+            await using var context = await GetDbContextAsync();
+            var storageDeleteStatus = await DeleteStoredFileIfUnreferenced(context, document);
+            await AuditDocumentAsync(
+                AuditActions.DocumentDeleted,
+                document,
+                metadata: new
+                {
+                    source = "DocumentService",
+                    storageDeleteStatus
+                });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Could not delete stored file {FileName} after database commit", document.Name);
+            await AuditDocumentAsync(
+                AuditActions.DocumentDeleted,
+                document,
+                AuditOutcomes.Failure,
+                errorMessage: ex.Message);
+        }
     }
 
     private async Task<string> DeleteStoredFileIfUnreferenced(LuminaPathDbContext context, MediaDocument document)

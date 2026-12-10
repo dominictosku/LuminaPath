@@ -98,19 +98,6 @@ namespace LuminaPath.Infrastructure.Controllers.Base
                 return LoginRequired();
             }
 
-            try
-            {
-                _ = await _service.GetById(id, user.Id);
-            }
-            catch (KeyNotFoundException)
-            {
-                return NotFound();
-            }
-            catch (ArgumentNullException)
-            {
-                return NotFound();
-            }
-
             var entity = Mapper.Map<TEntity>(viewModel);
             var result = await _service.PutAsync(entity, user);
             return result.Match<IActionResult>(
@@ -130,7 +117,7 @@ namespace LuminaPath.Infrastructure.Controllers.Base
             var result = await _service.DeleteAsync(id, user);
             return result.Match<IActionResult>(
                 m => Ok(),
-                f => NotFound(f));
+                FailureToActionResult);
         }
 
         protected ActionResult FailureToActionResult(FailedResult failure)
@@ -145,7 +132,13 @@ namespace LuminaPath.Infrastructure.Controllers.Base
                 return ValidationProblem(modelState);
             }
 
-            return BadRequest(failure);
+            return failure.Kind switch
+            {
+                FailureKind.NotFound => NotFound(failure),
+                FailureKind.Conflict => Conflict(failure),
+                FailureKind.Forbidden => Forbid(),
+                _ => BadRequest(failure)
+            };
         }
     }
 }

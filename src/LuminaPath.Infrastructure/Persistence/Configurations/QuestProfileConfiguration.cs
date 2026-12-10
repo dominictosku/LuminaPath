@@ -10,6 +10,9 @@ namespace LuminaPath.Infrastructure.ModelConfiguration
         {
             builder.HasIndex(profile => profile.LuminaUserId)
                 .IsUnique();
+
+            builder.Property<uint>("xmin")
+                .IsRowVersion();
         }
     }
 }

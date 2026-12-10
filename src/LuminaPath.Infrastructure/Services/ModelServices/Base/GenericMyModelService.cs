@@ -107,30 +107,66 @@ namespace LuminaPath.Infrastructure.Services.ModelServices.Base
         {
             if (user == null)
                 return new FailedResult("User not found, please login");
-            if (await IsMediaAlreadyAdded(viewModel.MediaId, viewModel.Id, user.Id))
+
+            await using var dbContext = await GetDbContextAsync();
+            if (await IsMediaAlreadyAddedAsync(dbContext, viewModel.MediaId, viewModel.Id, user.Id))
             {
                 return new FailedResult(DuplicateMediaMessage);
             }
-            viewModel.LuminaUserId = user.Id;
-            await PrepareForSave(viewModel, user);
 
-            return await PostAsync(viewModel);
+            viewModel.LuminaUserId = user.Id;
+            await PrepareForSaveAsync(dbContext, viewModel, user);
+
+            var entities = GetEntities(dbContext);
+            await entities.AddAsync(viewModel);
+            await dbContext.SaveChangesAsync();
+            return viewModel;
         }
 
         public async Task<Result<TEntity, FailedResult>> PutAsync(TEntity viewModel, ILuminaUser? user)
         {
             if (user == null)
                 return new FailedResult("User not found, please login");
-            if (await IsMediaAlreadyAdded(viewModel.MediaId, viewModel.Id, user.Id))
+
+            var id = viewModel.Id;
+            await using var dbContext = await GetDbContextAsync();
+            var entities = GetEntities(dbContext);
+            var existing = await entities.FirstOrDefaultAsync(e => e.Id == id && e.LuminaUserId == user.Id);
+            if (existing is null)
+            {
+                return FailedResult.NotFound("Entity not found");
+            }
+
+            if (await IsMediaAlreadyAddedAsync(dbContext, viewModel.MediaId, id, user.Id))
             {
                 return new FailedResult(DuplicateMediaMessage);
             }
-            viewModel.LuminaUserId = user.Id;
-            await PrepareForSave(viewModel, user);
-            return await PutAsync(viewModel, user.Id);
+
+            // Always preserve server-owned user ownership and copy only scalar
+            // values onto the tracked entity so detached navigations cannot be
+            // overposted or clobbered.
+            viewModel.LuminaUserId = existing.LuminaUserId;
+            await PrepareForSaveAsync(dbContext, viewModel, user);
+            dbContext.Entry(existing).CurrentValues.SetValues(viewModel);
+
+            try
+            {
+                await dbContext.SaveChangesAsync();
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                if (!await EntityExistsAsync(id, dbContext))
+                {
+                    return FailedResult.NotFound("Entity not found");
+                }
+
+                return FailedResult.Conflict("The record was modified by another request. Please reload and try again.");
+            }
+
+            return existing;
         }
 
-        protected virtual Task PrepareForSave(TEntity viewModel, ILuminaUser user)
+        protected virtual Task PrepareForSaveAsync(LuminaPathDbContext dbContext, TEntity viewModel, ILuminaUser user)
         {
             return Task.CompletedTask;
         }
@@ -149,70 +185,38 @@ namespace LuminaPath.Infrastructure.Services.ModelServices.Base
             await context.SaveChangesAsync();
         }
 
-        private async Task<Result<TEntity, FailedResult>> PostAsync(TEntity entity)
-        {
-            await using var dbContext = await GetDbContextAsync();
-            var entities = GetEntities(dbContext);
-            await entities.AddAsync(entity);
-            await dbContext.SaveChangesAsync();
-            return entity;
-        }
-
-        private async Task<Result<TEntity, FailedResult>> PutAsync(TEntity entity, string userId)
-        {
-            var id = entity.Id;
-
-            await using (var dbContext = await GetDbContextAsync())
-            {
-                var entities = GetEntities(dbContext);
-                if (!await entities.AsNoTracking().AnyAsync(e => e.Id == id && e.LuminaUserId == userId))
-                {
-                    return new FailedResult("Entity not found");
-                }
-
-                dbContext.Update(entity);
-
-                try
-                {
-                    await dbContext.SaveChangesAsync();
-                }
-                catch (DbUpdateConcurrencyException)
-                {
-                    if (!await EntityExistsAsync(id, dbContext))
-                    {
-                        return new FailedResult("Entity could not be saved");
-                    }
-                    else
-                    {
-                        throw;
-                    }
-                }
-
-                return entity;
-            }
-        }
-
         public virtual async Task<Result<int, FailedResult>> DeleteAsync(int? id, ILuminaUser? user)
         {
             if (id == null)
-                return new FailedResult("Entry not found");
+                return FailedResult.NotFound("Entry not found");
             if (user == null)
                 return new FailedResult("User not found, please login");
 
-            await using (var dbContext = await GetDbContextAsync())
+            await using var dbContext = await GetDbContextAsync();
+            var entities = GetEntities(dbContext);
+            var entity = await entities.FirstOrDefaultAsync(entity => entity.Id == id.Value && entity.LuminaUserId == user.Id);
+            if (entity == null)
             {
-                var entities = GetEntities(dbContext);
-                var entity = await entities.FirstOrDefaultAsync(entity => entity.Id == id.Value && entity.LuminaUserId == user.Id);
-                if (entity == null)
+                return FailedResult.NotFound("Entry not found");
+            }
+
+            entities.Remove(entity);
+
+            try
+            {
+                await dbContext.SaveChangesAsync();
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                if (!await EntityExistsAsync(id.Value, dbContext))
                 {
-                    return new FailedResult("Entry not found");
+                    return FailedResult.NotFound("Entry not found");
                 }
 
-                entities.Remove(entity);
-                await dbContext.SaveChangesAsync();
-
-                return id.Value;
+                return FailedResult.Conflict("The record was modified by another request. Please reload and try again.");
             }
+
+            return id.Value;
         }
 
         protected virtual async Task<PaginatedList<TEntity>> CreatePaginatedList(IQueryable<TEntity> entities, Paging paging)
@@ -239,13 +243,7 @@ namespace LuminaPath.Infrastructure.Services.ModelServices.Base
             return Includes.Aggregate(query, (current, include) => current.Include(include));
         }
 
-        protected virtual async Task<bool> IsMediaAlreadyAdded(int id, int myId, string userId)
-        {
-            await using var context = await GetDbContextAsync();
-            return await GetEntities(context)
-                .AsNoTracking()
-                .AnyAsync(e => e.Id != myId && e.LuminaUserId == userId && e.MediaId == id);
-        }
+        protected abstract Task<bool> IsMediaAlreadyAddedAsync(LuminaPathDbContext context, int mediaId, int myId, string userId);
 
         protected Task<bool> EntityExistsAsync(int id, LuminaPathDbContext dbContext)
         {
