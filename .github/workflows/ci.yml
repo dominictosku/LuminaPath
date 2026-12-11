@@ -38,6 +38,9 @@ jobs:
         run: dotnet build LuminaPath.sln --configuration Release --no-restore
 
       - name: Test
+        env:
+          # Fail instead of silently skipping the real PostgreSQL Testcontainers suite.
+          LUMINAPATH_REQUIRE_DOCKER_TESTS: "true"
         run: dotnet test LuminaPath.sln --configuration Release --no-build --logger trx --results-directory TestResults
 
       - name: Check backend license inventory
