@@ -222,7 +222,9 @@ jobs:
           cache: gradle
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        run: |
+          sdkmanager --version
+          sdkmanager --list_installed
 
       - name: Compute Android version properties
         id: android_version
