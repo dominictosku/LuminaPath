@@ -81,6 +81,12 @@ export class GlobalSearchComponent {
 
   @HostListener('document:keydown', ['$event'])
   handleKeydown(event: KeyboardEvent): void {
+    // Android WebView / browser autofill dispatches synthetic `keydown` events
+    // where `event.key` is undefined.
+    if (typeof event.key !== 'string') {
+      return;
+    }
+
     const key = event.key.toLowerCase();
     if ((event.metaKey || event.ctrlKey) && key === 'k') {
       event.preventDefault();

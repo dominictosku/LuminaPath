@@ -78,6 +78,18 @@ LUMINAPATH_ADMIN_PASSWORD=your-strong-admin-password
 | `Cors__AllowedOrigins__0` | empty | Allowed CORS origin (e.g. `https://my-app.example.com`). Leave empty when proxied same-origin. |
 | `LUMINAPATH_CORS_ORIGINS` | empty | Comma- or semicolon-separated alternative for CORS origins. |
 
+### Mobile App (Android / iOS Capacitor)
+
+Unlike the same-origin Docker web UI, the Capacitor mobile apps send credentialed cross-origin requests from `https://localhost` (Android) or `capacitor://localhost` (iOS). To allow mobile logins against a self-hosted instance, add the following to your `.env` and restart the `api` container:
+
+```env
+LUMINAPATH_CORS_ORIGINS=https://localhost,capacitor://localhost
+Auth__CookieSameSite=None
+Auth__CookieSecurePolicy=Always
+```
+
+The backend must be served over valid HTTPS (Android WebView rejects self-signed certificates by default), and any reverse proxy in front of the `api` container must forward `X-Forwarded-Proto: https`.
+
 ---
 
 ## Reverse Proxy & Forwarded Headers
