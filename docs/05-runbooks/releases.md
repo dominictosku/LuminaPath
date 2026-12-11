@@ -2,7 +2,8 @@
 
 A version tag produces Docker Hub images, an Android APK and a GitHub release
 containing the exact source snapshot, license notices and SHA-256 checksums.
-GHCR and Azure publishing is a separate, manual workflow.
+GHCR and Azure publishing is preserved in
+`.github/workflows-disabled/azure_release.yml` and is currently disabled.
 
 ## Before the first public release
 
@@ -19,6 +20,58 @@ GHCR and Azure publishing is a separate, manual workflow.
 Android releases use a debug signing key unless all four signing secrets are set:
 `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and
 `ANDROID_KEY_PASSWORD`. Keep the same release key for future app updates.
+
+## GitHub configuration
+
+Under **Settings → Actions → General**, enable GitHub Actions and allow the
+actions used by `publish.yml`: `actions/*`, `docker/*`,
+`android-actions/setup-android` and `softprops/action-gh-release`. If your
+organization restricts actions, its policy must allow these too.
+
+The workflow already requests `contents: write` to publish the GitHub release.
+GitHub supplies `GITHUB_TOKEN` automatically; no personal access token or broad
+default write permission is needed. No GitHub Environment is configured in this
+workflow, so add secrets under **Settings → Secrets and variables → Actions →
+Repository secrets**, rather than environment-only secrets.
+
+| Repository secret | Value |
+| --- | --- |
+| `DOCKERHUB_USERNAME` | Docker Hub account name; also used as the image namespace. |
+| `DOCKERHUB_TOKEN` | Docker Hub access token with read/write access to both image repositories. |
+| `ANDROID_KEYSTORE_BASE64` | Base64-encoded binary release keystore. |
+| `ANDROID_KEYSTORE_PASSWORD` | Keystore password. |
+| `ANDROID_KEY_ALIAS` | Signing key alias inside that keystore. |
+| `ANDROID_KEY_PASSWORD` | Password for that signing key. |
+
+Create `luminapath-api` and `luminapath-frontend` in the Docker Hub account used
+above. The workflow does not currently support a separate organization namespace.
+No Azure credentials, GHCR credentials or repository variables are required.
+
+Set all four Android secrets for distributable releases. If any one is absent,
+the workflow publishes a debug APK instead. Fresh runners generate fresh debug
+keys, so those APKs are not suitable for reliable upgrades over earlier releases.
+The APK is attached to the GitHub release; this workflow does not publish to
+Google Play.
+
+Push a tag such as `v1.2.3` to GitHub to trigger the release. For manual runs,
+`publish.yml` must be present on the default branch; select **Actions → Release →
+Run workflow** and supply an existing tag. The tag must include the intended
+source and CI fixes because build jobs check out the tagged commit.
+
+### Current release limitations
+
+- Docker metadata defaults to automatically adding `latest` for stable semantic
+  versions. A manual run for an older stable tag can therefore move `latest`
+  backward, despite the explicit raw tag being limited to push events.
+- Pushed prerelease tags also receive the explicit Docker `latest` tag, and the
+  GitHub release step does not set `prerelease: true` for them.
+- Android version codes use `major * 10000 + minor * 100 + patch`. Prereleases
+  share a code with the final release, and unrestricted components can collide
+  (for example, `1.2.100` and `1.3.0`).
+
+These behaviors should be addressed before using prerelease tags or republishing
+older releases. Both Docker and Android jobs must succeed before a GitHub release
+is created; Docker images may already have been pushed if the Android job fails.
 
 ## Refreshing dependency notices
 
@@ -106,7 +159,10 @@ checkout; an upstream link alone does not describe unpublished modifications.
 
 ## Manual GHCR / Azure publishing
 
-Use **Actions → Manual GHCR and Azure Release → Run workflow** on the desired ref.
+This workflow is disabled. To restore it, move
+`.github/workflows-disabled/azure_release.yml` back to `.github/workflows/` and
+push that change. Then use **Actions → Manual GHCR and Azure Release → Run
+workflow** on the desired ref.
 GHCR uses the workflow's `GITHUB_TOKEN` with package write permission. Azure
 deployment additionally requires `AZURE_WEBAPP_NAME` and `AZURE_CREDENTIALS`.
 If `AZURE_WEBAPP_NAME` is unset, the workflow only publishes images. Set GHCR
