@@ -67,6 +67,12 @@ python3 scripts/check-compose.py
 python3 -m unittest discover -s scripts -p 'test_*.py'
 ```
 
+The backend integration tests require a running Docker daemon to start an isolated
+PostgreSQL container. Container startup and migration failures fail the tests.
+For a local run without Docker, explicitly exclude them with
+`dotnet test LuminaPath.sln --configuration Release --no-build --filter 'Category!=Integration'`.
+CI should run the full suite with Docker available.
+
 For the frontend:
 
 ```sh
