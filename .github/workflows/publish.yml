@@ -221,6 +221,29 @@ jobs:
           java-version: 21
           cache: gradle
 
+      - name: Configure Maven Central mirror
+        run: |
+          init_dir="${GRADLE_USER_HOME:-$HOME/.gradle}/init.d"
+          mkdir -p "$init_dir"
+          cat > "$init_dir/maven-central-mirror.gradle" <<'GRADLE'
+          import org.gradle.api.artifacts.repositories.MavenArtifactRepository
+
+          // Maven Central can rate-limit the shared release runner IPs.
+          // Include buildscript repositories because AGP and Capacitor resolve plugins there.
+          def mirrorMavenCentral = { repositories ->
+              repositories.withType(MavenArtifactRepository).configureEach { repository ->
+                  if (repository.url?.toString()?.replaceFirst('/$', '') == 'https://repo.maven.apache.org/maven2') {
+                      repository.setUrl('https://maven-central.storage-download.googleapis.com/maven2/')
+                  }
+              }
+          }
+
+          gradle.beforeProject { project ->
+              mirrorMavenCentral(project.buildscript.repositories)
+              mirrorMavenCentral(project.repositories)
+          }
+          GRADLE
+
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
