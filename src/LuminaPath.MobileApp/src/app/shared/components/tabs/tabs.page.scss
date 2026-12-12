@@ -1,6 +1,6 @@
 .app-tabs {
   ion-tab-bar.floating-tab-bar {
-    --background: var(--app-surface);
+    --background: var(--app-nav-gradient, var(--app-surface));
     --border: 1px solid var(--app-border);
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -20,7 +20,7 @@
 
     &.tab-selected {
       border-top-color: var(--app-theme-accent);
-      background: var(--app-theme-accent-soft);
+      background: var(--app-nav-active-gradient);
     }
   }
 

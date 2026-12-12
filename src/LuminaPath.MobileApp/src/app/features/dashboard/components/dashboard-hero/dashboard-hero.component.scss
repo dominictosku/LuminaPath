@@ -4,6 +4,7 @@
 }
 
 .hero {
+  position: relative;
   display: grid;
   height: 100%;
   min-height: 264px;
@@ -15,13 +16,27 @@
 }
 
 .hero--with-art {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 46%);
+  --hero-muted: #d7e0eb;
+  --hero-action: #afcaff;
+  --hero-action-text: #142643;
+  --hero-action-hover: #c7daff;
+  min-height: clamp(340px, 30vw, 440px);
+  isolation: isolate;
+  background: #101722;
+  color: #fff;
 }
 
 .hero__media {
-  position: relative;
-  overflow: hidden;
-  background: var(--surface-strong);
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+
+  &::after {
+    position: absolute;
+    inset: 0;
+    content: '';
+    background: linear-gradient(90deg, rgb(10 16 24 / 96%) 4%, rgb(10 16 24 / 81%) 42%, rgb(10 16 24 / 16%) 84%);
+  }
 }
 
 .hero__media img {
@@ -29,7 +44,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: center top;
+  object-position: center 32%;
 }
 
 .hero__content {
@@ -40,9 +55,14 @@
   padding: clamp(20px, 3vw, 40px);
 }
 
+.hero--with-art .hero__content {
+  width: min(57%, 34rem);
+  min-width: 0;
+}
+
 .hero__label,
 .hero__progress {
-  color: var(--muted);
+  color: var(--hero-muted, var(--muted));
   font-size: 0.82rem;
 }
 
@@ -62,9 +82,13 @@
   font-size: clamp(1.35rem, 2.3vw, 1.75rem);
 }
 
+.hero--with-art h2 {
+  font-size: clamp(2rem, 4vw, 3.5rem);
+}
+
 .hero p {
   margin: 0;
-  color: var(--muted);
+  color: var(--hero-muted, var(--muted));
   font-size: 0.9rem;
   line-height: 1.5;
 }
@@ -79,7 +103,7 @@
 .hero__progress progress {
   width: 100%;
   height: 6px;
-  accent-color: var(--accent);
+  accent-color: var(--hero-action, var(--accent));
 }
 
 .hero__empty-icon {
@@ -96,24 +120,34 @@
   margin-top: 20px;
   padding-inline: 14px;
   border-radius: var(--app-radius);
-  background: var(--app-primary);
-  color: var(--app-on-primary);
+  background: var(--hero-action, var(--app-primary));
+  color: var(--hero-action-text, var(--app-on-primary));
   font-size: 0.875rem;
   font-weight: 750;
   text-decoration: none;
 }
 
 .hero__button:hover {
-  background: var(--ion-color-primary-tint);
+  background: var(--hero-action-hover, var(--ion-color-primary-tint));
+}
+
+.hero--with-art .hero__button:focus-visible {
+  outline-color: #fff;
 }
 
 @media (max-width: 520px) {
   .hero--with-art {
-    grid-template-columns: 1fr;
+    min-height: clamp(340px, 96vw, 390px);
   }
 
-  .hero__media {
-    grid-row: 1;
-    height: clamp(138px, 41vw, 195px);
+  .hero__media::after {
+    display: none;
+  }
+
+  .hero--with-art .hero__content {
+    align-self: end;
+    width: 100%;
+    padding-top: 68px;
+    background: linear-gradient(180deg, transparent, rgb(10 16 24 / 88%) 60px, #0a1018);
   }
 }

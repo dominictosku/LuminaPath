@@ -4,7 +4,7 @@
   z-index: 900;
   padding-top: env(safe-area-inset-top);
   border-bottom: 1px solid var(--app-border);
-  background: var(--app-surface);
+  background: var(--app-nav-gradient, var(--app-surface));
   box-shadow: none;
 
   &::after {
@@ -124,6 +124,10 @@
     color: var(--app-theme-accent);
     background: var(--app-theme-accent-soft);
   }
+}
+
+.nav-links a.active {
+  background: var(--app-nav-active-gradient);
 }
 
 .profile-button,

@@ -102,6 +102,8 @@ body {
   --app-theme-accent-2: var(--app-theme-accent);
   --app-theme-accent-soft: color-mix(in srgb, var(--app-theme-accent) 12%, transparent);
   --app-theme-accent-border: color-mix(in srgb, var(--app-theme-accent) 35%, var(--app-border));
+  --app-nav-gradient: linear-gradient(115deg, color-mix(in srgb, var(--app-theme-accent) 13%, var(--app-surface)), var(--app-surface) 76%);
+  --app-nav-active-gradient: linear-gradient(145deg, color-mix(in srgb, var(--app-theme-accent) 17%, transparent), var(--app-theme-accent-soft));
   --app-chrome-bg: var(--app-surface);
   --app-chrome-bg-strong: var(--app-surface-raised);
   --app-chrome-border: var(--app-border);
