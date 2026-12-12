@@ -30,15 +30,18 @@ namespace LuminaPath.Api.Controllers
         private readonly IStorageService Storage;
         private readonly AuditLogService? _auditLog;
         private readonly IDbContextFactory<LuminaPathDbContext>? _dbContextFactory;
+        private readonly IAuthorizationService? _authorization;
 
         public FilesController(
             IStorageService azureStorage,
             AuditLogService? auditLog = null,
-            IDbContextFactory<LuminaPathDbContext>? dbContextFactory = null)
+            IDbContextFactory<LuminaPathDbContext>? dbContextFactory = null,
+            IAuthorizationService? authorization = null)
         {
             Storage = azureStorage;
             _auditLog = auditLog;
             _dbContextFactory = dbContextFactory;
+            _authorization = authorization;
         }
 
         /// <summary>
@@ -168,8 +171,9 @@ namespace LuminaPath.Api.Controllers
                 if (!string.IsNullOrEmpty(userDocumentOwnerId))
                 {
                     var callerUserId = User?.FindFirstValue(ClaimTypes.NameIdentifier);
-                    var isAdmin = User?.IsInRole("Administrator") == true;
-                    if (!isAdmin && !string.Equals(callerUserId, userDocumentOwnerId, StringComparison.Ordinal))
+                    if (!string.Equals(callerUserId, userDocumentOwnerId, StringComparison.Ordinal)
+                        && (_authorization is null || User is null
+                            || !(await _authorization.AuthorizeAsync(User, AuthorizationPolicies.Administrators)).Succeeded))
                     {
                         await AuditFileAsync(
                             AuditActions.DocumentDownloaded,

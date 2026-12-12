@@ -143,8 +143,8 @@ public class RouteAndDependencyInjectionTests
 
         Assert.True(RequiresAuthorization(endpoint));
         Assert.True(
-            RequiresRole(endpoint, "Administrator"),
-            $"Expected {DescribeEndpoint(endpoint)} to require the Administrator role.");
+            RequiresPolicy(endpoint, AuthorizationPolicies.Administrators),
+            $"Expected {DescribeEndpoint(endpoint)} to require current administrator privileges.");
     }
 
     [Fact]
@@ -259,7 +259,7 @@ public class RouteAndDependencyInjectionTests
             "Documents",
             "Index.razor"));
 
-        Assert.Contains("@attribute [Authorize(Roles = \"Administrator, Editor\")]", source);
+        Assert.Contains("@attribute [Authorize(Policy = AuthorizationPolicies.CatalogEditors)]", source);
     }
 
     [Fact]
@@ -467,28 +467,6 @@ public class RouteAndDependencyInjectionTests
         return endpoint.Metadata
             .GetOrderedMetadata<EnableRateLimitingAttribute>()
             .Any(data => string.Equals(data.PolicyName, policy, StringComparison.OrdinalIgnoreCase));
-    }
-
-    private static bool RequiresRole(Endpoint endpoint, string role)
-    {
-        var rolesFromAuthorizeAttributes = endpoint.Metadata
-            .GetOrderedMetadata<IAuthorizeData>()
-            .SelectMany(data => SplitRoles(data.Roles));
-
-        if (rolesFromAuthorizeAttributes.Contains(role, StringComparer.OrdinalIgnoreCase))
-        {
-            return true;
-        }
-
-        return endpoint.Metadata.GetMetadata<AuthorizationPolicy>()?.Requirements
-            .OfType<RolesAuthorizationRequirement>()
-            .Any(requirement => requirement.AllowedRoles.Contains(role, StringComparer.OrdinalIgnoreCase)) == true;
-    }
-
-    private static IEnumerable<string> SplitRoles(string? roles)
-    {
-        return roles?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            ?? [];
     }
 
     private static string DescribeEndpoint(RouteEndpoint endpoint)

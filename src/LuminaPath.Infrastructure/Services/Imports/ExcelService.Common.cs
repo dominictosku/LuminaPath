@@ -17,11 +17,11 @@ public partial class ExcelService
         ExternalMediaProvider.Tmdb
     ];
 
-    private static void ValidateWorkbookSize(Stream stream)
+    private static void ValidateWorkbookSize(long bytes)
     {
-        if (stream.CanSeek && stream.Length > MaxWorkbookBytes)
+        if (bytes > MaxWorkbookBytes)
         {
-            throw new InvalidOperationException($"Workbook is too large. Maximum allowed size is {MaxWorkbookBytes / (1024 * 1024)} MiB.");
+            throw new WorkbookValidationException($"Workbook is too large. Maximum allowed size is {MaxWorkbookBytes / (1024 * 1024)} MiB.");
         }
     }
 
@@ -29,7 +29,7 @@ public partial class ExcelService
     {
         if (dataRows > MaxImportRows)
         {
-            throw new InvalidOperationException($"Workbook contains too many rows. Maximum allowed rows: {MaxImportRows}.");
+            throw new WorkbookValidationException($"Workbook contains too many rows. Maximum allowed rows: {MaxImportRows}.");
         }
     }
 

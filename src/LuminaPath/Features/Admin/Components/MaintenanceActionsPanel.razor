@@ -1,6 +1,8 @@
 @using LuminaPath.Core.Models
 @using LuminaPath.Infrastructure.Services.Application
 @using LuminaPath.Infrastructure.Services.Application.BackgroundJobs
+@using LuminaPath.Features.Auth
+@inject PrivilegedActionAuthorization PrivilegedActions
 @inject BackgroundJobService BackgroundJobService
 @inject BackgroundJobMaintenanceService MaintenanceService
 @inject OrphanedBlobCleanupService OrphanedBlobCleanupService
@@ -531,6 +533,11 @@
 
 	private async Task QueueMaintenanceCleanup()
 	{
+		if (!await PrivilegedActions.CheckAsync(AuthorizationPolicies.Administrators))
+		{
+			return;
+		}
+
 		queueingMaintenance = true;
 		try
 		{
@@ -550,6 +557,11 @@
 
 	private async Task QueueOrphanedBlobCleanup()
 	{
+		if (!await PrivilegedActions.CheckAsync(AuthorizationPolicies.Administrators))
+		{
+			return;
+		}
+
 		queueingOrphanedBlobCleanup = true;
 		try
 		{
@@ -569,6 +581,11 @@
 
 	private async Task QueueMetadataRefresh(string mediaType)
 	{
+		if (!await PrivilegedActions.CheckAsync(AuthorizationPolicies.Administrators))
+		{
+			return;
+		}
+
 		queueingMetadataRefresh = true;
 		try
 		{

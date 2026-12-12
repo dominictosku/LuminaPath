@@ -4,12 +4,78 @@ using LuminaPath.Infrastructure;
 using LuminaPath.Infrastructure.Services.Auditing;
 using LuminaPath.Infrastructure.Services.Application.BackgroundJobs;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using Moq;
 using Test.Utilities;
 
 namespace Test.Services;
 
 public class BackgroundJobServiceTests
 {
+    [Fact]
+    public async Task ExpiredWorker_CannotOverwriteTheReclaimedJob()
+    {
+        var options = Utilities.DbContext.TestDbContextOptions();
+        await using (var seed = new LuminaPathDbContext(options))
+        {
+            seed.BackgroundJobs.Add(new BackgroundJobRecord { Id = 1, JobType = "test", DisplayName = "Test" });
+            await seed.SaveChangesAsync();
+        }
+
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var firstResult = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var runner = new Mock<IBackgroundJobRunner>();
+        runner.SetupGet(item => item.JobType).Returns("test");
+        runner.SetupSequence(item => item.RunAsync(null, It.IsAny<CancellationToken>()))
+            .Returns(() =>
+            {
+                started.SetResult();
+                return firstResult.Task;
+            })
+            .ReturnsAsync("replacement result");
+
+        var services = new ServiceCollection();
+        services.AddSingleton<IDbContextFactory<LuminaPathDbContext>>(new TestDbContextFactory(options));
+        services.AddSingleton<IBackgroundJobCancellationRegistry, BackgroundJobCancellationRegistry>();
+        services.AddSingleton(runner.Object);
+        await using var provider = services.BuildServiceProvider();
+        var clock = new JobTestClock();
+        var scopeFactory = provider.GetRequiredService<IServiceScopeFactory>();
+        using var original = new QueuedBackgroundJobService(new BackgroundJobQueue(), scopeFactory,
+            NullLogger<QueuedBackgroundJobService>.Instance, clock);
+        using var replacement = new QueuedBackgroundJobService(new BackgroundJobQueue(), scopeFactory,
+            NullLogger<QueuedBackgroundJobService>.Instance, clock);
+
+        var firstAttempt = original.ProcessAsync(1, CancellationToken.None);
+        try
+        {
+            await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            clock.Advance(QueuedBackgroundJobService.DefaultLeaseDuration.Add(TimeSpan.FromSeconds(1)));
+            await replacement.ProcessAsync(1, CancellationToken.None);
+        }
+        finally
+        {
+            firstResult.TrySetResult("expired worker result");
+            await firstAttempt;
+        }
+
+        await using var context = new LuminaPathDbContext(options);
+        var job = await context.BackgroundJobs.SingleAsync();
+        Assert.Equal(2, job.AttemptCount);
+        Assert.Equal(BackgroundJobStatus.Succeeded, job.Status);
+        Assert.Equal("replacement result", job.ResultMessage);
+    }
+
+    private sealed class JobTestClock : TimeProvider
+    {
+        private long _utcTicks = DateTimeOffset.UtcNow.UtcTicks;
+
+        public override DateTimeOffset GetUtcNow() => new(Interlocked.Read(ref _utcTicks), TimeSpan.Zero);
+
+        public void Advance(TimeSpan duration) => Interlocked.Add(ref _utcTicks, duration.Ticks);
+    }
+
     [Fact]
     public async Task EnqueueDatabaseBackupAsync_PersistsPendingJobAndQueuesId()
     {

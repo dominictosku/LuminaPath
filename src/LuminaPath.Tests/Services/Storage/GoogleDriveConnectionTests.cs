@@ -4,6 +4,7 @@ using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
 using LuminaPath.Api.Controllers;
+using LuminaPath.Infrastructure.Identity;
 using LuminaPath.Infrastructure.Services.Storage;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authorization;
@@ -129,7 +130,7 @@ public sealed class GoogleDriveConnectionTests
     {
         using var f = new Fixture();
         var authorization = (AuthorizeAttribute)Attribute.GetCustomAttribute(typeof(GoogleDriveController), typeof(AuthorizeAttribute))!;
-        Assert.Equal("Administrator", authorization.Roles);
+        Assert.Equal(AuthorizationPolicies.Administrators, authorization.Policy);
         var antiforgery = new Mock<IAntiforgery>();
         antiforgery.Setup(x => x.ValidateRequestAsync(It.IsAny<HttpContext>()))
             .ThrowsAsync(new AntiforgeryValidationException("missing"));

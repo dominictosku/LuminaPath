@@ -9,7 +9,9 @@
 @using LuminaPath.Features.Media.Components
 @using LuminaPath.Pages.Media.Components
 @using Microsoft.AspNetCore.Authorization
-@attribute [Authorize(Roles = "Administrator, Editor")]
+@attribute [Authorize(Policy = AuthorizationPolicies.CatalogEditors)]
+@using LuminaPath.Features.Auth
+@inject PrivilegedActionAuthorization PrivilegedActions
 @inject DocumentPageService DocumentPageService
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
@@ -483,6 +485,11 @@
             return;
         }
 
+        if (!await PrivilegedActions.CheckAsync(AuthorizationPolicies.CatalogEditors))
+        {
+            return;
+        }
+
         loading = true;
         try
         {
@@ -507,6 +514,11 @@
     #region CRUD Actions
     async Task Create(MediaDocument entity)
     {
+        if (!await PrivilegedActions.CheckAsync(AuthorizationPolicies.CatalogEditors))
+        {
+            return;
+        }
+
         loading = true;
         try
         {
@@ -525,6 +537,11 @@
 
     async Task Update(MediaDocument entity)
     {
+        if (!await PrivilegedActions.CheckAsync(AuthorizationPolicies.CatalogEditors))
+        {
+            return;
+        }
+
         loading = true;
         try
         {
@@ -544,6 +561,11 @@
     public async Task Delete(MediaDocument entity)
     {
         if (!await ConfirmDelete($"Delete {GetDisplayName(entity)}? This cannot be undone."))
+        {
+            return;
+        }
+
+        if (!await PrivilegedActions.CheckAsync(AuthorizationPolicies.CatalogEditors))
         {
             return;
         }

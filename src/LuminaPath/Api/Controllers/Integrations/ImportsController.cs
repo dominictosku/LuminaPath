@@ -40,7 +40,7 @@ public sealed class ImportsController : AuthorizedControllerBase
 
     [HttpPost("excel/preview")]
     [EnableRateLimiting(RateLimitPolicies.Imports)]
-    [RequestSizeLimit(ExcelService.MaxWorkbookBytes)]
+    [RequestSizeLimit(ExcelService.MaxWorkbookBytes + 64 * 1024)]
     [ProducesResponseType(typeof(ExcelService.LibraryExcelPreviewResult), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<ExcelService.LibraryExcelPreviewResult>> PreviewExcel(IFormFile? file)
@@ -58,13 +58,19 @@ public sealed class ImportsController : AuthorizedControllerBase
         }
 
         await using var stream = file!.OpenReadStream();
-        var preview = await _excelImportService.PreviewLibraryWorkbookAsync(stream, user);
-        return Ok(preview);
+        try
+        {
+            return Ok(await _excelImportService.PreviewLibraryWorkbookAsync(stream, user));
+        }
+        catch (WorkbookValidationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
     }
 
     [HttpPost("excel/import")]
     [EnableRateLimiting(RateLimitPolicies.Imports)]
-    [RequestSizeLimit(ExcelService.MaxWorkbookBytes)]
+    [RequestSizeLimit(ExcelService.MaxWorkbookBytes + 64 * 1024)]
     [ProducesResponseType(typeof(ExcelService.LibraryExcelImportResult), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<ExcelService.LibraryExcelImportResult>> ImportExcel(IFormFile? file)
@@ -82,8 +88,14 @@ public sealed class ImportsController : AuthorizedControllerBase
         }
 
         await using var stream = file!.OpenReadStream();
-        var result = await _excelImportService.ImportLibraryWorkbookAsync(stream, user);
-        return Ok(result);
+        try
+        {
+            return Ok(await _excelImportService.ImportLibraryWorkbookAsync(stream, user));
+        }
+        catch (WorkbookValidationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
     }
 
     [HttpGet("psn/status")]

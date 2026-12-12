@@ -33,7 +33,7 @@ public static class ServerEndpointRouteBuilderExtensions
             .RequireAuthorization();
 
         app.MapGet("/api/admin/database-backups/{fileName}/download", DownloadDatabaseBackupAsync)
-            .RequireAuthorization(policy => policy.RequireRole("Administrator"));
+            .RequireAuthorization(AuthorizationPolicies.Administrators);
 
         // Returns the role names for the currently signed-in user. The
         // mobile app calls this once after a successful session check so

@@ -1,6 +1,8 @@
 @using LuminaPath.Core.Enums
 @using LuminaPath.Core.Models
 @using LuminaPath.Infrastructure.Services.Application.BackgroundJobs
+@using LuminaPath.Features.Auth
+@inject PrivilegedActionAuthorization PrivilegedActions
 @inject BackgroundJobService BackgroundJobService
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
@@ -447,6 +449,11 @@
 
 	private async Task RetryJob(BackgroundJobRecord job)
 	{
+		if (!await PrivilegedActions.CheckAsync(AuthorizationPolicies.Administrators))
+		{
+			return;
+		}
+
 		var result = await BackgroundJobService.RetryAsync(job.Id);
 		result.Match(
 			success =>
@@ -464,6 +471,11 @@
 
 	private async Task CancelJob(BackgroundJobRecord job)
 	{
+		if (!await PrivilegedActions.CheckAsync(AuthorizationPolicies.Administrators))
+		{
+			return;
+		}
+
 		var result = await BackgroundJobService.CancelAsync(job.Id);
 		result.Match(
 			success =>

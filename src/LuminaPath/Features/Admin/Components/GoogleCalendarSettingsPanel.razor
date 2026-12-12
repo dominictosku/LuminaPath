@@ -2,6 +2,8 @@
 @using LuminaPath.Infrastructure.Services.Application
 @using LuminaPath.Infrastructure.Services.ThirdParty.GoogleCalendar
 @using Microsoft.Extensions.Options
+@using LuminaPath.Features.Auth
+@inject PrivilegedActionAuthorization PrivilegedActions
 @inject ApplicationSettingsService ApplicationSettingsService
 @inject IOptions<GoogleCalendarOptions> Options
 @inject IntegrationConnectionTestService ConnectionTestService
@@ -108,6 +110,11 @@
 
 	private async Task Save()
 	{
+		if (!await PrivilegedActions.CheckAsync(AuthorizationPolicies.Administrators))
+		{
+			return;
+		}
+
 		saving = true;
 		try
 		{
@@ -122,6 +129,11 @@
 
 	private async Task TestConnection()
 	{
+		if (!await PrivilegedActions.CheckAsync(AuthorizationPolicies.Administrators))
+		{
+			return;
+		}
+
 		testingConnection = true;
 		connectionResult = null;
 		try

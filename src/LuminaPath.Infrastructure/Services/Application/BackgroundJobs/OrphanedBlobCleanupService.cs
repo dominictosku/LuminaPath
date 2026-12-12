@@ -7,8 +7,8 @@ namespace LuminaPath.Infrastructure.Services.Application.BackgroundJobs;
 
 /// <summary>
 /// Periodic janitor that removes blobs from the configured storage backend
-/// that are not referenced by any <see cref="LuminaPath.Core.Models.Base.Document"/>
-/// row. Per-entity deletes already prune their own cover via
+/// that are not referenced by a document or uploaded video.
+/// Per-entity deletes already prune their own cover via
 /// <see cref="ModelServices.DocumentService.DeleteMediaDocument"/> — this
 /// service exists to clean up historical orphans (files left behind by
 /// past bugs, aborted uploads, etc.) and to backstop any future leaks.
@@ -142,6 +142,11 @@ public sealed class OrphanedBlobCleanupService
             if (!string.IsNullOrWhiteSpace(doc.StorageName)) names.Add(doc.StorageName);
             if (!string.IsNullOrWhiteSpace(doc.Name)) names.Add(doc.Name);
         }
+
+        var videoNames = await context.MediaVideos.AsNoTracking()
+            .Select(video => video.StorageName)
+            .ToListAsync(cancellationToken);
+        names.UnionWith(videoNames);
 
         return names;
     }

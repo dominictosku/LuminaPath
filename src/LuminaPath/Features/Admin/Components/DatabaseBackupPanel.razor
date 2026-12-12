@@ -1,5 +1,7 @@
 @using LuminaPath.Infrastructure.Services.Application
 @using LuminaPath.Infrastructure.Services.Application.BackgroundJobs
+@using LuminaPath.Features.Auth
+@inject PrivilegedActionAuthorization PrivilegedActions
 @inject BackgroundJobService BackgroundJobService
 @inject DatabaseBackupService DatabaseBackupService
 @inject ISnackbar Snackbar
@@ -154,6 +156,11 @@
 
 	private async Task CreateBackup()
 	{
+		if (!await PrivilegedActions.CheckAsync(AuthorizationPolicies.Administrators))
+		{
+			return;
+		}
+
 		creating = true;
 		try
 		{

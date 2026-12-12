@@ -1,5 +1,7 @@
 @using LuminaPath.Infrastructure.Services
 @using LuminaPath.Infrastructure.Services.Application
+@using LuminaPath.Features.Auth
+@inject PrivilegedActionAuthorization PrivilegedActions
 @inject ApplicationSettingsService ApplicationSettingsService
 @inject IntegrationConnectionTestService ConnectionTestService
 @inject ISnackbar Snackbar
@@ -81,6 +83,11 @@
 
 	private async Task SaveSteamApiKey()
 	{
+		if (!await PrivilegedActions.CheckAsync(AuthorizationPolicies.Administrators))
+		{
+			return;
+		}
+
 		if (string.IsNullOrWhiteSpace(steamApiKey))
 		{
 			Snackbar.Add("No Steam API key to save", Severity.Info);
@@ -102,6 +109,11 @@
 
 	private async Task TestSteamConnection()
 	{
+		if (!await PrivilegedActions.CheckAsync(AuthorizationPolicies.Administrators))
+		{
+			return;
+		}
+
 		testingConnection = true;
 		connectionResult = null;
 		try

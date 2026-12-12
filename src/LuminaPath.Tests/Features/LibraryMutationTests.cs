@@ -1,0 +1,124 @@
+using LuminaPath.Components.Dialogs;
+using LuminaPath.Core.Enums;
+using LuminaPath.Core.Mapping;
+using LuminaPath.Core.Models;
+using LuminaPath.Features.Media;
+using LuminaPath.Features.Media.Models;
+using LuminaPath.Infrastructure;
+using LuminaPath.Infrastructure.Identity;
+using LuminaPath.Infrastructure.Services.ModelServices;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Moq;
+using MudBlazor;
+using Test.Utilities;
+
+namespace LuminaPath.Tests.Features;
+
+public sealed class LibraryMutationTests
+{
+    [Theory]
+    [InlineData("rating")]
+    [InlineData("status")]
+    [InlineData("session")]
+    [InlineData("remove")]
+    public async Task LibraryWriteConflict_LeavesTheDisplayedItemUnchanged(string action)
+    {
+        var interceptor = new RejectWritesInterceptor();
+        var options = new DbContextOptionsBuilder<LuminaPathDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .AddInterceptors(interceptor)
+            .Options;
+        var user = new LuminaUser { Id = "viewer" };
+        var movie = new MyMovie
+        {
+            LuminaUserId = user.Id,
+            Movie = new Movie { Name = "Film" },
+            Rating = 4,
+            Status = MediaStatus.Planned,
+            TimeSpend = 1,
+            CurrentWatchTimeMinutes = 60
+        };
+        await using (var db = new LuminaPathDbContext(options))
+        {
+            db.MyMovies.Add(movie);
+            await db.SaveChangesAsync();
+        }
+
+        interceptor.RejectWrites = true;
+        var item = new UnifiedMediaItem
+        {
+            Kind = "movie",
+            UserMediaId = movie.Id,
+            Rating = 4,
+            MediaStatus = MediaStatus.Planned,
+            ManualHours = 1,
+            CurrentWatchTimeMinutes = 60
+        };
+        var snackbar = new Mock<ISnackbar>();
+        var confirmation = new Mock<IDialogReference>();
+        confirmation.SetupGet(dialog => dialog.Result).Returns(Task.FromResult<DialogResult?>(DialogResult.Ok(true)));
+        var dialogs = new Mock<IDialogService>();
+        dialogs.Setup(service => service.ShowAsync<ConfirmationDialog>(
+                It.IsAny<string>(), It.IsAny<DialogParameters>(), It.IsAny<DialogOptions>()))
+            .ReturnsAsync(confirmation.Object);
+        var service = new MyMovieService(new TestDbContextFactory(options), new ObjectMapper());
+        var page = new TestLibraryPage(user, service, snackbar.Object, dialogs.Object);
+
+        await page.ApplyAsync(action, item);
+
+        Assert.Equal<short?>(4, item.Rating);
+        Assert.Equal(MediaStatus.Planned, item.MediaStatus);
+        Assert.Equal(1, item.ManualHours);
+        Assert.Equal(60, item.CurrentWatchTimeMinutes);
+        Assert.Equal(movie.Id, item.UserMediaId);
+        Assert.Equal(0, page.RefreshCount);
+        Assert.Contains(snackbar.Invocations, call => call.Arguments.Contains(Severity.Error));
+        Assert.DoesNotContain(snackbar.Invocations, call => call.Arguments.Contains(Severity.Success));
+    }
+
+    private sealed class TestLibraryPage : UnifiedMediaPageBase
+    {
+        public TestLibraryPage(LuminaUser user, MyMovieService movies, ISnackbar snackbar, IDialogService dialogs)
+        {
+            User = user;
+            UserId = user.Id;
+            MyMovieService = movies;
+            Snackbar = snackbar;
+            DialogService = dialogs;
+        }
+
+        public int RefreshCount { get; private set; }
+
+        public Task ApplyAsync(string action, UnifiedMediaItem item) => action switch
+        {
+            "rating" => HandleUpdateRatingAsync((item, 9)),
+            "status" => HandleUpdateMediaStatusAsync((item, MediaStatus.Completed)),
+            "session" => HandleLogSessionAsync((item, 1.5)),
+            "remove" => HandleRemoveFromLibraryAsync(item),
+            _ => throw new ArgumentOutOfRangeException(nameof(action))
+        };
+
+        protected override Task OnMediaDataMutatedAsync()
+        {
+            RefreshCount++;
+            return Task.CompletedTask;
+        }
+    }
+
+    private sealed class RejectWritesInterceptor : SaveChangesInterceptor
+    {
+        public bool RejectWrites { get; set; }
+
+        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            if (RejectWrites)
+            {
+                throw new DbUpdateConcurrencyException("Record changed during the update.");
+            }
+
+            return base.SavingChangesAsync(eventData, result, cancellationToken);
+        }
+    }
+}

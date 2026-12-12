@@ -8,6 +8,7 @@ using LuminaPath.Infrastructure.Configuration;
 using LuminaPath.Api.Controllers;
 using LuminaPath.Infrastructure.Identity;
 using LuminaPath.Infrastructure.Services.Auditing;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -54,7 +55,7 @@ public sealed class SecurityAndSchemaRegressionTests
             ], "TestAuth"))
         };
 
-        var userManager = CreateUserManager(requireAdminApproval: true, httpContext: adminContext);
+        var userManager = CreateUserManager(requireAdminApproval: true, httpContext: adminContext, currentAdmin: true);
         var newUser = new LuminaUser { UserName = "approved@example.test", Email = "approved@example.test", IsActive = true };
 
         var result = await userManager.CreateAsync(newUser);
@@ -100,8 +101,11 @@ public sealed class SecurityAndSchemaRegressionTests
         var ownerController = CreateFilesController(storage.Object, dbFactory, "owner-1", role: null);
         Assert.IsType<FileStreamResult>(await ownerController.GetImage("private-secret.png"));
 
-        var adminController = CreateFilesController(storage.Object, dbFactory, "admin-1", role: "Administrator");
+        var adminController = CreateFilesController(storage.Object, dbFactory, "admin-1", role: "Administrator", currentAdmin: true);
         Assert.IsType<FileStreamResult>(await adminController.GetImage("private-secret.png"));
+
+        var formerAdmin = CreateFilesController(storage.Object, dbFactory, "admin-1", role: "Administrator");
+        Assert.IsType<ForbidResult>(await formerAdmin.GetImage("private-secret.png"));
     }
 
     [Fact]
@@ -137,7 +141,8 @@ public sealed class SecurityAndSchemaRegressionTests
         IStorageService storage,
         TestDbContextFactory dbFactory,
         string userId,
-        string? role)
+        string? role,
+        bool currentAdmin = false)
     {
         var claims = new List<Claim> { new(ClaimTypes.NameIdentifier, userId) };
         if (!string.IsNullOrWhiteSpace(role))
@@ -145,7 +150,7 @@ public sealed class SecurityAndSchemaRegressionTests
             claims.Add(new Claim(ClaimTypes.Role, role));
         }
 
-        return new FilesController(storage, new AuditLogService(dbFactory), dbFactory)
+        return new FilesController(storage, new AuditLogService(dbFactory), dbFactory, AdministratorAuthorization(currentAdmin))
         {
             ControllerContext = new ControllerContext
             {
@@ -157,7 +162,7 @@ public sealed class SecurityAndSchemaRegressionTests
         };
     }
 
-    private static LuminaUserManager CreateUserManager(bool requireAdminApproval, HttpContext? httpContext)
+    private static LuminaUserManager CreateUserManager(bool requireAdminApproval, HttpContext? httpContext, bool currentAdmin = false)
     {
         var store = new Mock<IUserStore<LuminaUser>>();
         store
@@ -192,6 +197,15 @@ public sealed class SecurityAndSchemaRegressionTests
             new Mock<IServiceProvider>().Object,
             NullLogger<UserManager<LuminaUser>>.Instance,
             httpContextAccessor.Object,
-            registrationMonitor.Object);
+            registrationMonitor.Object,
+            AdministratorAuthorization(currentAdmin));
+    }
+
+    private static IAuthorizationService AdministratorAuthorization(bool currentAdmin)
+    {
+        var authorization = new Mock<IAuthorizationService>();
+        authorization.Setup(service => service.AuthorizeAsync(It.IsAny<ClaimsPrincipal>(), null, AuthorizationPolicies.Administrators))
+            .ReturnsAsync(currentAdmin ? AuthorizationResult.Success() : AuthorizationResult.Failed());
+        return authorization.Object;
     }
 }

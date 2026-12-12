@@ -1,6 +1,8 @@
 @using LuminaPath.Infrastructure.Services
 @using LuminaPath.Infrastructure.Services.Application.BackgroundJobs
 @using Microsoft.Extensions.Options
+@using LuminaPath.Features.Auth
+@inject PrivilegedActionAuthorization PrivilegedActions
 @inject ApplicationSettingsService ApplicationSettingsService
 @inject IOptions<BackgroundJobOptions> Options
 @inject ISnackbar Snackbar
@@ -197,6 +199,11 @@
 
 	private async Task Save()
 	{
+		if (!await PrivilegedActions.CheckAsync(AuthorizationPolicies.Administrators))
+		{
+			return;
+		}
+
 		saving = true;
 		try
 		{

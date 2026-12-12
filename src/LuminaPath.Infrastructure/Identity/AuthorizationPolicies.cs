@@ -12,4 +12,5 @@ public static class AuthorizationPolicies
     /// mutate the shared catalog (Games / Animes / Series / Movies).
     /// </summary>
     public const string CatalogEditors = "CatalogEditors";
+    public const string Administrators = "Administrators";
 }

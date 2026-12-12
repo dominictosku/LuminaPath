@@ -26,6 +26,9 @@ public sealed class StorageReconciliationService
     {
         await using var context = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
         var documents = await context.Documents.AsNoTracking().ToListAsync(cancellationToken);
+        var videos = await context.MediaVideos.AsNoTracking()
+            .Select(video => new { video.Id, video.Title, video.StorageName, video.SizeBytes })
+            .ToListAsync(cancellationToken);
         var blobs = await _storage.ListAsync();
 
         var blobMap = new Dictionary<string, BlobDto>(StringComparer.Ordinal);
@@ -59,6 +62,17 @@ public sealed class StorageReconciliationService
             }
         }
 
+        var missingVideos = new List<MissingVideoInfo>();
+        foreach (var video in videos)
+        {
+            totalDatabaseBytes += video.SizeBytes;
+            referencedNames.Add(video.StorageName);
+            if (!blobMap.ContainsKey(video.StorageName))
+            {
+                missingVideos.Add(new MissingVideoInfo(video.Id, video.Title, video.StorageName));
+            }
+        }
+
         var orphans = new List<OrphanBlobInfo>();
         var now = DateTimeOffset.UtcNow;
         foreach (var blob in blobs)
@@ -81,7 +95,11 @@ public sealed class StorageReconciliationService
             totalStorageBytes,
             ghosts,
             orphans,
-            now);
+            now)
+        {
+            TotalDatabaseVideos = videos.Count,
+            MissingVideos = missingVideos
+        };
     }
 }
 
@@ -96,10 +114,13 @@ public sealed record StorageReconciliationReport(
     IReadOnlyList<OrphanBlobInfo> OrphanBlobs,
     DateTimeOffset ScannedAt)
 {
-    public bool IsHealthy => GhostDocuments.Count == 0 && OrphanBlobs.Count == 0;
+    public int TotalDatabaseVideos { get; init; }
+    public IReadOnlyList<MissingVideoInfo> MissingVideos { get; init; } = [];
+    public bool IsHealthy => GhostDocuments.Count == 0 && MissingVideos.Count == 0 && OrphanBlobs.Count == 0;
     public int EligibleOrphanCount => OrphanBlobs.Count(o => !o.InGracePeriod);
     public int GracePeriodOrphanCount => OrphanBlobs.Count(o => o.InGracePeriod);
 }
 
 public sealed record GhostDocumentInfo(int DocumentId, string Name, string StorageName);
+public sealed record MissingVideoInfo(int VideoId, string Title, string StorageName);
 public sealed record OrphanBlobInfo(string Name, long? SizeBytes, DateTimeOffset? LastModified, bool InGracePeriod);

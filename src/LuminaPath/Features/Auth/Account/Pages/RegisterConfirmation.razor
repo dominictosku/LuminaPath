@@ -3,12 +3,16 @@
 @using System.Text
 @using Microsoft.AspNetCore.Identity
 @using Microsoft.AspNetCore.WebUtilities
+@using Microsoft.Extensions.Hosting
+@using Microsoft.Extensions.Options
 
 
 @inject UserManager<LuminaUser> UserManager
 @inject IEmailSender<LuminaUser> EmailSender
 @inject NavigationManager NavigationManager
 @inject IdentityRedirectManager RedirectManager
+@inject IHostEnvironment HostEnvironment
+@inject IOptionsMonitor<AuthRegistrationOptions> RegistrationOptions
 
 <PageTitle>Register confirmation</PageTitle>
 
@@ -16,7 +20,7 @@
 
 <StatusMessage Message="@statusMessage" />
 
-@if (PendingApproval)
+@if (RegistrationOptions.CurrentValue.RequireAdminApproval)
 {
     <p>
         Thanks for signing up! Your account is awaiting administrator approval —
@@ -31,9 +35,13 @@ else if (emailConfirmationLink is not null)
         Normally this would be emailed: <a href="@emailConfirmationLink">Click here to confirm your account</a>
     </p>
 }
-else
+else if (EmailSender is not IdentityNoOpEmailSender)
 {
     <p>Please check your email to confirm your account.</p>
+}
+else
+{
+    <p>Registration is complete. You can sign in with your new account.</p>
 }
 
 @code {
@@ -49,14 +57,6 @@ else
     [SupplyParameterFromQuery]
     private string? ReturnUrl { get; set; }
 
-    /// <summary>
-    /// Set by Register.razor when Auth:RequireAdminApproval is on, so the
-    /// confirmation page tells the user to wait for activation rather
-    /// than "check your email".
-    /// </summary>
-    [SupplyParameterFromQuery]
-    private bool PendingApproval { get; set; }
-
     protected override async Task OnInitializedAsync()
     {
         if (Email is null)
@@ -65,21 +65,25 @@ else
             return;
         }
 
+        if (!HostEnvironment.IsDevelopment() || EmailSender is not IdentityNoOpEmailSender
+            || RegistrationOptions.CurrentValue.RequireAdminApproval)
+        {
+            return;
+        }
+
         var user = await UserManager.FindByEmailAsync(Email);
         if (user is null)
         {
             HttpContext.Response.StatusCode = StatusCodes.Status404NotFound;
             statusMessage = "Error finding user for unspecified email";
+            return;
         }
-        else if (EmailSender is IdentityNoOpEmailSender)
-        {
-            // Once you add a real email sender, you should remove this code that lets you confirm the account
-            var userId = await UserManager.GetUserIdAsync(user);
-            var code = await UserManager.GenerateEmailConfirmationTokenAsync(user);
-            code = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(code));
-            emailConfirmationLink = NavigationManager.GetUriWithQueryParameters(
-                NavigationManager.ToAbsoluteUri("Account/ConfirmEmail").AbsoluteUri,
-                new Dictionary<string, object?> { ["userId"] = userId, ["code"] = code, ["returnUrl"] = ReturnUrl });
-        }
+
+        var userId = await UserManager.GetUserIdAsync(user);
+        var code = await UserManager.GenerateEmailConfirmationTokenAsync(user);
+        code = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(code));
+        emailConfirmationLink = NavigationManager.GetUriWithQueryParameters(
+            NavigationManager.ToAbsoluteUri("Account/ConfirmEmail").AbsoluteUri,
+            new Dictionary<string, object?> { ["userId"] = userId, ["code"] = code, ["returnUrl"] = ReturnUrl });
     }
 }

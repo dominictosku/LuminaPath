@@ -48,6 +48,35 @@ public sealed class OrphanedBlobCleanupServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task RunAsync_PreservesOldBlobReferencedByMediaVideo()
+    {
+        var storage = CreateStorage();
+        await UploadBlob(storage, "trailer.mp4", "video/mp4");
+        var path = Path.Combine(_storagePath, "trailer.mp4");
+        File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddDays(-2));
+
+        var options = Utilities.DbContext.TestDbContextOptions();
+        await using (var context = new LuminaPathDbContext(options))
+        {
+            context.MediaVideos.Add(new MediaVideo
+            {
+                Title = "Trailer",
+                FileName = "trailer.mp4",
+                StorageName = "trailer.mp4",
+                ContentType = "video/mp4"
+            });
+            await context.SaveChangesAsync();
+        }
+
+        var service = CreateService(storage, options, TimeSpan.FromHours(24));
+        var result = await service.RunAsync();
+
+        Assert.Equal(1, result.Inspected);
+        Assert.Equal(0, result.Deleted);
+        Assert.True(File.Exists(path));
+    }
+
+    [Fact]
     public async Task RunAsync_WithNoBlobs_ReturnsEmptyResultWithoutTouchingTheDatabase()
     {
         var storage = CreateStorage();

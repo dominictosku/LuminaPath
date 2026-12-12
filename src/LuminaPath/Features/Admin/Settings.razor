@@ -4,7 +4,9 @@
 @using LuminaPath.Infrastructure.Services.Application
 @using LuminaPath.Infrastructure.Services.ThirdParty
 @using Microsoft.AspNetCore.Authorization
-@attribute [Authorize(Roles = "Administrator")]
+@attribute [Authorize(Policy = AuthorizationPolicies.Administrators)]
+@using LuminaPath.Features.Auth
+@inject PrivilegedActionAuthorization PrivilegedActions
 @inject PSNService psnService
 @inject ApplicationSettingsService applicationSettingsService
 @inject IntegrationConnectionTestService ConnectionTestService
@@ -404,6 +406,11 @@
 
 	async Task GetBearer()
 	{
+		if (!await PrivilegedActions.CheckAsync(AuthorizationPolicies.Administrators))
+		{
+			return;
+		}
+
 		if (string.IsNullOrWhiteSpace(npsso))
 		{
 			Snackbar.Add("Enter an NPSSO value first", Severity.Info);
@@ -423,6 +430,11 @@
 
 	async Task SaveBearer()
 	{
+		if (!await PrivilegedActions.CheckAsync(AuthorizationPolicies.Administrators))
+		{
+			return;
+		}
+
 		if (string.IsNullOrWhiteSpace(bearerToken))
 		{
 			Snackbar.Add("No bearer token to save", Severity.Info);
@@ -456,6 +468,11 @@
 
 	async Task TestPsnConnection()
 	{
+		if (!await PrivilegedActions.CheckAsync(AuthorizationPolicies.Administrators))
+		{
+			return;
+		}
+
 		testingPsnConnection = true;
 		psnConnectionResult = null;
 		try
@@ -488,6 +505,11 @@
 
 	async Task SaveSystemSettings()
 	{
+		if (!await PrivilegedActions.CheckAsync(AuthorizationPolicies.Administrators))
+		{
+			return;
+		}
+
 		try
 		{
 			await applicationSettingsService.SaveNewsEnabledAsync(newsEnabled);
@@ -502,6 +524,11 @@
 
 	async Task ClearCustomNewsRss()
 	{
+		if (!await PrivilegedActions.CheckAsync(AuthorizationPolicies.Administrators))
+		{
+			return;
+		}
+
 		try
 		{
 			customNewsRssUrl = string.Empty;

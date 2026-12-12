@@ -1,4 +1,5 @@
 using LuminaPath.Infrastructure.Configuration;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Configuration;
@@ -53,9 +54,16 @@ internal static class IdentityServiceCollectionExtensions
             // Animes, Series, Movies) — POST/PUT/DELETE require an
             // Administrator or Editor role. Mirrors the Blazor app's
             // BaseAuth.CanUserEdit check.
-            options.AddPolicy(AuthorizationPolicies.CatalogEditors, policy =>
-                policy.RequireRole("Administrator", "Editor"));
+            options.AddPolicy(AuthorizationPolicies.CatalogEditors, policy => policy
+                .RequireAuthenticatedUser()
+                .RequireRole("Administrator", "Editor")
+                .AddRequirements(new CurrentRoleRequirement("Administrator", "Editor")));
+            options.AddPolicy(AuthorizationPolicies.Administrators, policy => policy
+                .RequireAuthenticatedUser()
+                .RequireRole("Administrator")
+                .AddRequirements(new CurrentRoleRequirement("Administrator")));
         });
+        services.AddSingleton<IAuthorizationHandler, CurrentRoleAuthorizationHandler>();
         services.AddIdentityApiEndpoints<LuminaUser>(options =>
         {
             // Hardened production password policy. RequireConfirmedAccount

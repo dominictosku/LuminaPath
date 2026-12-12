@@ -1,4 +1,5 @@
 ﻿using LuminaPath.Components;
+using LuminaPath.Features.Auth;
 using LuminaPath.Features.Auth.Account;
 using LuminaPath.Features.Documents;
 using LuminaPath.Infrastructure.Configuration;
@@ -26,6 +27,7 @@ namespace LuminaPath
             services.AddScoped<IdentityUserAccessor>();
             services.AddScoped<IdentityRedirectManager>();
             services.AddScoped<AuthenticationStateProvider, IdentityRevalidatingAuthenticationStateProvider>();
+            services.AddScoped<PrivilegedActionAuthorization>();
             // When SMTP is configured, AddLuminaIdentity has already registered
             // the real SmtpEmailSender. When it isn't, register the no-op sender
             // that surfaces confirmation links on-screen for development — this

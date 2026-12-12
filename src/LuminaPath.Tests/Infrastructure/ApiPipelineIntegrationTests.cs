@@ -2,9 +2,13 @@ using System.Net;
 using System.Text.Json;
 using LuminaPath.Core.Interfaces;
 using LuminaPath.Infrastructure;
+using LuminaPath.Infrastructure.Identity;
+using LuminaPath.Infrastructure.Services.ModelServices;
 using LuminaPath.Api.Middleware;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
@@ -139,6 +143,56 @@ public sealed class ApiPipelineIntegrationTests(LuminaPathWebApplicationFactory 
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
         using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         Assert.Equal(StatusCodes.Status400BadRequest, document.RootElement.GetProperty("status").GetInt32());
+    }
+
+    [Fact]
+    public async Task PrivilegedPolicy_RejectsAnExistingPrincipalAfterRoleRevocation()
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<LuminaUser>>();
+        var roles = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
+        if (!await roles.RoleExistsAsync("Administrator"))
+        {
+            Assert.True((await roles.CreateAsync(new IdentityRole("Administrator"))).Succeeded);
+        }
+
+        var email = $"admin-{Guid.NewGuid():N}@example.com";
+        var user = new LuminaUser { UserName = email, Email = email };
+        Assert.True((await users.CreateAsync(user)).Succeeded);
+        Assert.True((await users.AddToRoleAsync(user, "Administrator")).Succeeded);
+
+        var principalFactory = scope.ServiceProvider.GetRequiredService<IUserClaimsPrincipalFactory<LuminaUser>>();
+        var principal = await principalFactory.CreateAsync(user);
+        var authorization = scope.ServiceProvider.GetRequiredService<IAuthorizationService>();
+        Assert.True((await authorization.AuthorizeAsync(principal, AuthorizationPolicies.Administrators)).Succeeded);
+        Assert.True((await authorization.AuthorizeAsync(principal, AuthorizationPolicies.CatalogEditors)).Succeeded);
+        var previousStamp = await users.GetSecurityStampAsync(user);
+
+        var userService = scope.ServiceProvider.GetRequiredService<LuminaUserService>();
+        Assert.True((await userService.SetUserRole(user, null)).Succeeded);
+
+        Assert.True(principal.IsInRole("Administrator"));
+        Assert.NotEqual(previousStamp, await users.GetSecurityStampAsync(user));
+        Assert.False((await authorization.AuthorizeAsync(principal, AuthorizationPolicies.Administrators)).Succeeded);
+        Assert.False((await authorization.AuthorizeAsync(principal, AuthorizationPolicies.CatalogEditors)).Succeeded);
+    }
+
+    [Fact]
+    public async Task RegisterConfirmation_UsesProductionApprovalMessageWithoutIssuingToken()
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<LuminaUser>>();
+        var email = $"pending-{Guid.NewGuid():N}@example.com";
+        Assert.True((await users.CreateAsync(new LuminaUser { UserName = email, Email = email, IsActive = false })).Succeeded);
+        using var client = factory.CreateClient();
+
+        using var response = await client.GetAsync($"/Account/RegisterConfirmation?email={Uri.EscapeDataString(email)}");
+        var html = await response.Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("awaiting administrator approval", html);
+        Assert.DoesNotContain("Click here to confirm your account", html);
+        Assert.DoesNotContain("Account/ConfirmEmail", html);
     }
 
     [Fact]

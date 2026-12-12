@@ -1,6 +1,8 @@
 @using LuminaPath.Infrastructure.Services
 @using LuminaPath.Infrastructure.Services.Application
 @using LuminaPath.Infrastructure.Services.AiChat
+@using LuminaPath.Features.Auth
+@inject PrivilegedActionAuthorization PrivilegedActions
 @inject ApplicationSettingsService ApplicationSettingsService
 @inject AiChatRuntimeSettingsResolver RuntimeSettingsResolver
 @inject IntegrationConnectionTestService ConnectionTestService
@@ -243,6 +245,11 @@
 
 	private async Task Save()
 	{
+		if (!await PrivilegedActions.CheckAsync(AuthorizationPolicies.Administrators))
+		{
+			return;
+		}
+
 		saving = true;
 		try
 		{
@@ -266,6 +273,11 @@
 
 	private async Task TestConnection()
 	{
+		if (!await PrivilegedActions.CheckAsync(AuthorizationPolicies.Administrators))
+		{
+			return;
+		}
+
 		testingConnection = true;
 		connectionResult = null;
 		try

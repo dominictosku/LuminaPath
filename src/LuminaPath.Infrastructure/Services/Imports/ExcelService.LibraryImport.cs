@@ -14,14 +14,7 @@ public partial class ExcelService
 
     public async Task<LibraryExcelImportResult> ImportLibraryWorkbookAsync(Stream stream, LuminaUser user)
     {
-        ValidateWorkbookSize(stream);
-
-        if (stream.CanSeek)
-        {
-            stream.Position = 0;
-        }
-
-        using var workbook = new XLWorkbook(stream);
+        using var workbook = await OpenValidatedWorkbookAsync(stream);
         var result = new LibraryExcelImportResult();
 
         await ImportGameWorksheetAsync(workbook, user, result);
@@ -31,7 +24,7 @@ public partial class ExcelService
 
         if (!result.Sheets.Any())
         {
-            throw new InvalidOperationException("The workbook does not contain a supported library worksheet.");
+            throw new WorkbookValidationException("The workbook does not contain a supported library worksheet.");
         }
 
         return result;
@@ -39,14 +32,7 @@ public partial class ExcelService
 
     public async Task<LibraryExcelPreviewResult> PreviewLibraryWorkbookAsync(Stream stream, LuminaUser user)
     {
-        ValidateWorkbookSize(stream);
-
-        if (stream.CanSeek)
-        {
-            stream.Position = 0;
-        }
-
-        using var workbook = new XLWorkbook(stream);
+        using var workbook = await OpenValidatedWorkbookAsync(stream);
         var result = new LibraryExcelPreviewResult();
 
         await PreviewGameWorksheetAsync(workbook, user, result);
@@ -56,7 +42,7 @@ public partial class ExcelService
 
         if (!result.Sheets.Any())
         {
-            throw new InvalidOperationException("The workbook does not contain a supported library worksheet.");
+            throw new WorkbookValidationException("The workbook does not contain a supported library worksheet.");
         }
 
         return result;

@@ -8,11 +8,64 @@ using LuminaPath.Infrastructure.Identity;
 using LuminaPath.Infrastructure.Services;
 using LuminaPath.Infrastructure.Services.Imports;
 using Microsoft.EntityFrameworkCore;
+using System.IO.Compression;
 
 namespace Test.Services
 {
     public class ExcelServiceTests
     {
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public async Task WorkbookReading_RejectsAnOversizedExpandedPart(bool preview)
+        {
+            var options = CreateOptions();
+            var user = await SeedUser(options);
+            var service = CreateService(options);
+            using var stream = new MemoryStream();
+            using (var archive = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true))
+            using (var part = archive.CreateEntry("padding.dat").Open())
+            {
+                var block = new byte[1024 * 1024];
+                for (var i = 0; i < 33; i++)
+                {
+                    part.Write(block);
+                }
+            }
+
+            Assert.True(stream.Length < ExcelService.MaxWorkbookBytes);
+            var error = await Assert.ThrowsAsync<WorkbookValidationException>(async () =>
+            {
+                if (preview)
+                {
+                    await service.PreviewLibraryWorkbookAsync(stream, user);
+                }
+                else
+                {
+                    await service.ImportLibraryWorkbookAsync(stream, user);
+                }
+            });
+            Assert.Contains("too large after decompression", error.Message);
+        }
+
+        [Fact]
+        public async Task PreviewLibraryWorkbookAsync_RejectsAnOutOfRangeWorksheetRow()
+        {
+            var options = CreateOptions();
+            var user = await SeedUser(options);
+            var service = CreateService(options);
+            using var workbook = new XLWorkbook();
+            var worksheet = workbook.Worksheets.Add("Games");
+            worksheet.Cell("A1").Value = "Name";
+            worksheet.Cell("A25001").Value = "Out of range";
+            using var stream = new MemoryStream();
+            workbook.SaveAs(stream);
+
+            var error = await Assert.ThrowsAsync<WorkbookValidationException>(
+                () => service.PreviewLibraryWorkbookAsync(stream, user));
+            Assert.Contains("worksheet exceeds the workbook row limit", error.Message);
+        }
+
         [Fact]
         public async Task ImportLibraryWorkbookAsync_CreatesGameAndMyGame_FromWorkbook()
         {

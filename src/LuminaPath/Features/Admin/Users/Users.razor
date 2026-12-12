@@ -7,8 +7,10 @@
 @using Microsoft.AspNetCore.Components.Authorization
 @using Microsoft.AspNetCore.Identity
 @using System.Security.Claims
-@attribute [Authorize(Roles = "Administrator")]
+@attribute [Authorize(Policy = AuthorizationPolicies.Administrators)]
 @inherits OwningComponentBase<LuminaUserService>
+@using LuminaPath.Features.Auth
+@inject PrivilegedActionAuthorization PrivilegedActions
 @inject ISnackbar Snackbar
 @inject IDialogService DialogService
 
@@ -321,6 +323,11 @@
             return;
         }
 
+        if (!await PrivilegedActions.CheckAsync(AuthorizationPolicies.Administrators))
+        {
+            return;
+        }
+
         var state = await UserService.CreateUser(model);
         if (state.Succeeded)
         {
@@ -357,6 +364,11 @@
             return;
         }
 
+        if (!await PrivilegedActions.CheckAsync(AuthorizationPolicies.Administrators))
+        {
+            return;
+        }
+
         var identityResult = await UserService.UpdateUser(model);
         if (identityResult.Succeeded)
         {
@@ -378,6 +390,11 @@
         }
 
         if (!await ConfirmDelete($"Delete {user.DisplayName}? This cannot be undone."))
+        {
+            return;
+        }
+
+        if (!await PrivilegedActions.CheckAsync(AuthorizationPolicies.Administrators))
         {
             return;
         }
@@ -414,6 +431,11 @@
             return;
         }
 
+        if (!await PrivilegedActions.CheckAsync(AuthorizationPolicies.Administrators))
+        {
+            return;
+        }
+
         var failures = new List<string>();
         foreach (var user in usersToDelete)
         {
@@ -441,6 +463,11 @@
         if (!active && await IsCurrentUser(item.Id))
         {
             Snackbar.Add("You cannot lock the account you are currently using.", Severity.Warning);
+            return;
+        }
+
+        if (!await PrivilegedActions.CheckAsync(AuthorizationPolicies.Administrators))
+        {
             return;
         }
 

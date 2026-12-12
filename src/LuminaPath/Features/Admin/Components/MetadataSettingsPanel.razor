@@ -2,6 +2,8 @@
 @using LuminaPath.Infrastructure.Services.Application
 @using LuminaPath.Infrastructure.Services.ThirdParty
 @using Microsoft.Extensions.Options
+@using LuminaPath.Features.Auth
+@inject PrivilegedActionAuthorization PrivilegedActions
 @inject ApplicationSettingsService ApplicationSettingsService
 @inject IOptions<GameMetadataOptions> MetadataOptions
 @inject IntegrationConnectionTestService ConnectionTestService
@@ -132,6 +134,11 @@
 
 	private async Task Save()
 	{
+		if (!await PrivilegedActions.CheckAsync(AuthorizationPolicies.Administrators))
+		{
+			return;
+		}
+
 		saving = true;
 		try
 		{
@@ -146,6 +153,11 @@
 
 	private async Task TestIgdbConnection()
 	{
+		if (!await PrivilegedActions.CheckAsync(AuthorizationPolicies.Administrators))
+		{
+			return;
+		}
+
 		testingIgdb = true;
 		connectionResult = null;
 		try
@@ -161,6 +173,11 @@
 
 	private async Task TestRawgConnection()
 	{
+		if (!await PrivilegedActions.CheckAsync(AuthorizationPolicies.Administrators))
+		{
+			return;
+		}
+
 		testingRawg = true;
 		connectionResult = null;
 		try

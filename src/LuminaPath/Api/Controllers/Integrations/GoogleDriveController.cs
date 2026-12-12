@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using LuminaPath.Infrastructure.Identity;
 using LuminaPath.Infrastructure.Services.Storage;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authorization;
@@ -9,7 +10,7 @@ namespace LuminaPath.Api.Controllers;
 
 [ApiController]
 [Route("api/integrations/google-drive")]
-[Authorize(Roles = "Administrator")]
+[Authorize(Policy = AuthorizationPolicies.Administrators)]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class GoogleDriveController(
     GoogleDriveConnectionService connection, IAntiforgery antiforgery, ILogger<GoogleDriveController> logger) : ControllerBase

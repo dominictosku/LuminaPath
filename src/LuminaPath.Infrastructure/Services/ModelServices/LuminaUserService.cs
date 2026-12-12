@@ -187,6 +187,7 @@ namespace LuminaPath.Infrastructure.Services.ModelServices
         public async Task<IdentityResult> SetUserRole(LuminaUser user, string? role)
         {
             var errors = new List<IdentityError>();
+            var membershipChanged = false;
             foreach (var existingRole in Roles)
             {
                 if (string.Equals(existingRole, role, StringComparison.Ordinal))
@@ -197,6 +198,7 @@ namespace LuminaPath.Infrastructure.Services.ModelServices
                 if (await _userManager.IsInRoleAsync(user, existingRole))
                 {
                     var removeResult = await _userManager.RemoveFromRoleAsync(user, existingRole);
+                    membershipChanged |= removeResult.Succeeded;
                     if (!removeResult.Succeeded)
                     {
                         errors.AddRange(removeResult.Errors);
@@ -207,10 +209,17 @@ namespace LuminaPath.Infrastructure.Services.ModelServices
             if (role is not null && Roles.Contains(role) && !await _userManager.IsInRoleAsync(user, role))
             {
                 var addResult = await _userManager.AddToRoleAsync(user, role);
+                membershipChanged |= addResult.Succeeded;
                 if (!addResult.Succeeded)
                 {
                     errors.AddRange(addResult.Errors);
                 }
+            }
+
+            if (membershipChanged)
+            {
+                var stampResult = await _userManager.UpdateSecurityStampAsync(user);
+                errors.AddRange(stampResult.Errors);
             }
 
             return errors.Count == 0 ? IdentityResult.Success : IdentityResult.Failed(errors.ToArray());

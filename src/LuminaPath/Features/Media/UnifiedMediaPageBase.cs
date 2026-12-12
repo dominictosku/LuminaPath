@@ -19,6 +19,7 @@ using LuminaPath.Features.Media.MyMovies.Components;
 using LuminaPath.Features.Media.MySeries.Components;
 using LuminaPath.Features.Media.Series.Components;
 using LuminaPath.Features.Media.Series.ViewModel;
+using LuminaPath.Infrastructure.Identity;
 using LuminaPath.Infrastructure.Services.Application;
 using LuminaPath.Infrastructure.Services.ModelServices;
 using Microsoft.AspNetCore.Components;
@@ -42,6 +43,7 @@ public abstract class UnifiedMediaPageBase : BaseAuth
     [Inject] protected IObjectMapper Mapper { get; set; } = default!;
     [Inject] protected IDialogService DialogService { get; set; } = default!;
     [Inject] protected ISnackbar Snackbar { get; set; } = default!;
+    [Inject] private PrivilegedActionAuthorization PrivilegedActions { get; set; } = default!;
 
     protected UnifiedMediaItem? ActiveDetailItem { get; set; }
     protected bool IsDetailBusy { get; set; }
@@ -206,7 +208,10 @@ public abstract class UnifiedMediaPageBase : BaseAuth
         IsDetailBusy = true;
         try
         {
-            await DeleteLibraryEntryAsync(item.Kind, item.UserMediaId.Value);
+            if (!MutationSucceeded(await DeleteLibraryEntryAsync(item.Kind, item.UserMediaId.Value)))
+            {
+                return;
+            }
             item.UserMediaId = null;
             ActiveDetailItem = null;
             Snackbar.Add($"Removed \"{item.Title}\" from your library", Severity.Info);
@@ -231,20 +236,18 @@ public abstract class UnifiedMediaPageBase : BaseAuth
             var entity = await MyGameService.GetById(args.Item.UserMediaId.Value, UserId, MyGameService.Includes);
             entity.Status = args.Status;
             entity.Game = null;
-            var res = await MyGameService.PutAsync(entity, User);
-            res.Match(
-                _ =>
-                {
-                    args.Item.GameStatus = args.Status;
-                    Snackbar.Add("Status updated", Severity.Success);
-                    return 0;
-                },
-                err =>
-                {
-                    Snackbar.Add(string.Join(", ", err.errorMessage), Severity.Error);
-                    return 0;
-                });
+            if (!MutationSucceeded(await MyGameService.PutAsync(entity, User)))
+            {
+                return;
+            }
+
+            args.Item.GameStatus = args.Status;
+            Snackbar.Add("Status updated", Severity.Success);
             await OnMediaDataMutatedAsync();
+        }
+        catch (KeyNotFoundException)
+        {
+            ShowMissingLibraryEntry();
         }
         finally
         {
@@ -262,10 +265,17 @@ public abstract class UnifiedMediaPageBase : BaseAuth
         IsDetailBusy = true;
         try
         {
-            await UpdateLibraryMediaStatusAsync(args.Item.Kind, args.Item.UserMediaId.Value, args.Status);
+            if (!await UpdateLibraryMediaStatusAsync(args.Item.Kind, args.Item.UserMediaId.Value, args.Status))
+            {
+                return;
+            }
             args.Item.MediaStatus = args.Status;
             Snackbar.Add("Status updated", Severity.Success);
             await OnMediaDataMutatedAsync();
+        }
+        catch (KeyNotFoundException)
+        {
+            ShowMissingLibraryEntry();
         }
         finally
         {
@@ -283,10 +293,17 @@ public abstract class UnifiedMediaPageBase : BaseAuth
         IsDetailBusy = true;
         try
         {
-            await UpdateLibraryRatingAsync(args.Item.Kind, args.Item.UserMediaId.Value, args.Rating);
+            if (!await UpdateLibraryRatingAsync(args.Item.Kind, args.Item.UserMediaId.Value, args.Rating))
+            {
+                return;
+            }
             args.Item.Rating = args.Rating;
             Snackbar.Add("Rating saved", Severity.Success);
             await OnMediaDataMutatedAsync();
+        }
+        catch (KeyNotFoundException)
+        {
+            ShowMissingLibraryEntry();
         }
         finally
         {
@@ -296,7 +313,8 @@ public abstract class UnifiedMediaPageBase : BaseAuth
 
     protected async Task HandleLogSessionAsync((UnifiedMediaItem Item, double Amount) args)
     {
-        if (User is null || args.Item.UserMediaId is null || string.IsNullOrWhiteSpace(UserId) || args.Amount <= 0)
+        if (User is null || args.Item.UserMediaId is null || string.IsNullOrWhiteSpace(UserId)
+            || !double.IsFinite(args.Amount) || args.Amount <= 0)
         {
             return;
         }
@@ -315,10 +333,13 @@ public abstract class UnifiedMediaPageBase : BaseAuth
                     if (entity.Status is GameStatus.Planned or GameStatus.OnHold)
                     {
                         entity.Status = GameStatus.Playing;
-                        args.Item.GameStatus = GameStatus.Playing;
                     }
                     entity.Game = null;
-                    await MyGameService.PutAsync(entity, User);
+                    if (!MutationSucceeded(await MyGameService.PutAsync(entity, User)))
+                    {
+                        return;
+                    }
+                    args.Item.GameStatus = entity.Status;
                     args.Item.ManualHours = entity.TimeSpend ?? 0;
                     Snackbar.Add($"Logged +{args.Amount:0.#}h manual playtime", Severity.Success);
                     break;
@@ -329,7 +350,10 @@ public abstract class UnifiedMediaPageBase : BaseAuth
                     entity.TimeSpend = Math.Round(Math.Max(0, entity.TimeSpend ?? 0) + args.Amount, 2);
                     entity.CurrentWatchTimeMinutes = (int)Math.Round((entity.TimeSpend ?? 0) * 60);
                     entity.Movie = null;
-                    await MyMovieService.PutAsync(entity, User);
+                    if (!MutationSucceeded(await MyMovieService.PutAsync(entity, User)))
+                    {
+                        return;
+                    }
                     args.Item.ManualHours = entity.TimeSpend ?? 0;
                     args.Item.CurrentWatchTimeMinutes = entity.CurrentWatchTimeMinutes;
                     Snackbar.Add($"Logged +{args.Amount:0.#}h watch time", Severity.Success);
@@ -339,9 +363,13 @@ public abstract class UnifiedMediaPageBase : BaseAuth
                 {
                     var entity = await MySeriesService.GetById(id, UserId, MySeriesService.Includes);
                     var series = entity.Series;
-                    ApplyEpisodicProgress(entity, series, args.Amount, args.Item);
+                    ApplyEpisodicProgress(entity, series, args.Amount);
                     entity.Series = null;
-                    await MySeriesService.PutAsync(entity, User);
+                    if (!MutationSucceeded(await MySeriesService.PutAsync(entity, User)))
+                    {
+                        return;
+                    }
+                    UpdateEpisodeDisplay(args.Item, entity.Status, entity.CurrentEpisode, entity.TimeSpend);
                     Snackbar.Add($"Updated to episode {entity.CurrentEpisode}", Severity.Success);
                     break;
                 }
@@ -349,15 +377,25 @@ public abstract class UnifiedMediaPageBase : BaseAuth
                 {
                     var entity = await MyAnimeService.GetById(id, UserId, MyAnimeService.Includes);
                     var anime = entity.Anime;
-                    ApplyEpisodicProgress(entity, anime, args.Amount, args.Item);
+                    ApplyEpisodicProgress(entity, anime, args.Amount);
                     entity.Anime = null;
-                    await MyAnimeService.PutAsync(entity, User);
+                    if (!MutationSucceeded(await MyAnimeService.PutAsync(entity, User)))
+                    {
+                        return;
+                    }
+                    UpdateEpisodeDisplay(args.Item, entity.Status, entity.CurrentEpisode, entity.TimeSpend);
                     Snackbar.Add($"Updated to episode {entity.CurrentEpisode}", Severity.Success);
                     break;
                 }
+                default:
+                    return;
             }
 
             await OnMediaDataMutatedAsync();
+        }
+        catch (KeyNotFoundException)
+        {
+            ShowMissingLibraryEntry();
         }
         finally
         {
@@ -596,6 +634,11 @@ public abstract class UnifiedMediaPageBase : BaseAuth
                     { x => x.OnDeleteImage, new Func<GameViewModel, Task>(model => HandleDeleteImageAsync(model)) },
                     { x => x.EventCallBack, new Func<GameViewModel, Task>(async entity =>
                     {
+                        if (!await PrivilegedActions.CheckAsync(AuthorizationPolicies.CatalogEditors))
+                        {
+                            return;
+                        }
+
                         var mapped = Mapper.Map<Game>(entity);
                         var res = await GameService.PostAsync(mapped);
                         res.Match(
@@ -619,6 +662,11 @@ public abstract class UnifiedMediaPageBase : BaseAuth
                     { x => x.OnDeleteImage, new Func<MovieViewModel, Task>(model => HandleDeleteImageAsync(model)) },
                     { x => x.EventCallBack, new Func<MovieViewModel, Task>(async entity =>
                     {
+                        if (!await PrivilegedActions.CheckAsync(AuthorizationPolicies.CatalogEditors))
+                        {
+                            return;
+                        }
+
                         var mapped = Mapper.Map<Movie>(entity);
                         var res = await MovieService.PostAsync(mapped);
                         res.Match(
@@ -642,6 +690,11 @@ public abstract class UnifiedMediaPageBase : BaseAuth
                     { x => x.OnDeleteImage, new Func<SeriesViewModel, Task>(model => HandleDeleteImageAsync(model)) },
                     { x => x.EventCallBack, new Func<SeriesViewModel, Task>(async entity =>
                     {
+                        if (!await PrivilegedActions.CheckAsync(AuthorizationPolicies.CatalogEditors))
+                        {
+                            return;
+                        }
+
                         var mapped = Mapper.Map<LuminaPath.Core.Models.Series>(entity);
                         var res = await SeriesService.PostAsync(mapped);
                         res.Match(
@@ -665,6 +718,11 @@ public abstract class UnifiedMediaPageBase : BaseAuth
                     { x => x.OnDeleteImage, new Func<AnimeViewModel, Task>(model => HandleDeleteImageAsync(model)) },
                     { x => x.EventCallBack, new Func<AnimeViewModel, Task>(async entity =>
                     {
+                        if (!await PrivilegedActions.CheckAsync(AuthorizationPolicies.CatalogEditors))
+                        {
+                            return;
+                        }
+
                         var mapped = Mapper.Map<Anime>(entity);
                         var res = await AnimeService.PostAsync(mapped);
                         res.Match(
@@ -703,6 +761,11 @@ public abstract class UnifiedMediaPageBase : BaseAuth
                     { x => x.OnDeleteImage, new Func<GameViewModel, Task>(model => HandleDeleteImageAsync(model)) },
                     { x => x.EventCallBack, new Func<GameViewModel, Task>(async entity =>
                     {
+                        if (!await PrivilegedActions.CheckAsync(AuthorizationPolicies.CatalogEditors))
+                        {
+                            return;
+                        }
+
                         var mapped = Mapper.Map<Game>(entity);
                         var res = await GameService.PutAsync(mapped);
                         res.Match(
@@ -726,6 +789,11 @@ public abstract class UnifiedMediaPageBase : BaseAuth
                     { x => x.OnDeleteImage, new Func<MovieViewModel, Task>(model => HandleDeleteImageAsync(model)) },
                     { x => x.EventCallBack, new Func<MovieViewModel, Task>(async entity =>
                     {
+                        if (!await PrivilegedActions.CheckAsync(AuthorizationPolicies.CatalogEditors))
+                        {
+                            return;
+                        }
+
                         var mapped = Mapper.Map<Movie>(entity);
                         var res = await MovieService.PutAsync(mapped);
                         res.Match(
@@ -749,6 +817,11 @@ public abstract class UnifiedMediaPageBase : BaseAuth
                     { x => x.OnDeleteImage, new Func<SeriesViewModel, Task>(model => HandleDeleteImageAsync(model)) },
                     { x => x.EventCallBack, new Func<SeriesViewModel, Task>(async entity =>
                     {
+                        if (!await PrivilegedActions.CheckAsync(AuthorizationPolicies.CatalogEditors))
+                        {
+                            return;
+                        }
+
                         var mapped = Mapper.Map<LuminaPath.Core.Models.Series>(entity);
                         var res = await SeriesService.PutAsync(mapped);
                         res.Match(
@@ -772,6 +845,11 @@ public abstract class UnifiedMediaPageBase : BaseAuth
                     { x => x.OnDeleteImage, new Func<AnimeViewModel, Task>(model => HandleDeleteImageAsync(model)) },
                     { x => x.EventCallBack, new Func<AnimeViewModel, Task>(async entity =>
                     {
+                        if (!await PrivilegedActions.CheckAsync(AuthorizationPolicies.CatalogEditors))
+                        {
+                            return;
+                        }
+
                         var mapped = Mapper.Map<Anime>(entity);
                         var res = await AnimeService.PutAsync(mapped);
                         res.Match(
@@ -790,9 +868,8 @@ public abstract class UnifiedMediaPageBase : BaseAuth
     protected async Task HandleSubmitFileAsync<TViewModel>(IBrowserFile file, TViewModel model)
         where TViewModel : class, IMedia<MediaDocument>
     {
-        if (!CanUserEdit)
+        if (!await PrivilegedActions.CheckAsync(AuthorizationPolicies.CatalogEditors))
         {
-            Snackbar.Add("No permission to edit", Severity.Info);
             return;
         }
 
@@ -821,9 +898,8 @@ public abstract class UnifiedMediaPageBase : BaseAuth
     protected async Task HandleDeleteImageAsync<TViewModel>(TViewModel model)
         where TViewModel : class, IMedia<MediaDocument>
     {
-        if (!CanUserEdit)
+        if (!await PrivilegedActions.CheckAsync(AuthorizationPolicies.CatalogEditors))
         {
-            Snackbar.Add("No permission to edit", Severity.Info);
             return;
         }
 
@@ -855,10 +931,18 @@ public abstract class UnifiedMediaPageBase : BaseAuth
             return;
         }
 
+        if (!await PrivilegedActions.CheckAsync(AuthorizationPolicies.CatalogEditors))
+        {
+            return;
+        }
+
         IsDetailBusy = true;
         try
         {
-            await DeleteCatalogEntryAsync(item.Kind, item.MediaId);
+            if (!MutationSucceeded(await DeleteCatalogEntryAsync(item.Kind, item.MediaId)))
+            {
+                return;
+            }
             CloseDetail();
             Snackbar.Add($"Deleted \"{item.Title}\" from catalog", Severity.Info);
             await OnMediaDataMutatedAsync();
@@ -869,25 +953,25 @@ public abstract class UnifiedMediaPageBase : BaseAuth
         }
     }
 
-    private Task DeleteLibraryEntryAsync(string kind, int id) => kind switch
+    private Task<Result<int, FailedResult>> DeleteLibraryEntryAsync(string kind, int id) => kind switch
     {
         "game" => MyGameService.DeleteAsync(id, User!),
         "movie" => MyMovieService.DeleteAsync(id, User!),
         "series" => MySeriesService.DeleteAsync(id, User!),
         "anime" => MyAnimeService.DeleteAsync(id, User!),
-        _ => Task.CompletedTask
+        _ => Task.FromResult<Result<int, FailedResult>>(new FailedResult("Unsupported media type."))
     };
 
-    private Task DeleteCatalogEntryAsync(string kind, int id) => kind switch
+    private Task<Result<int, FailedResult>> DeleteCatalogEntryAsync(string kind, int id) => kind switch
     {
         "game" => GameService.DeleteAsync(id),
         "movie" => MovieService.DeleteAsync(id),
         "series" => SeriesService.DeleteAsync(id),
         "anime" => AnimeService.DeleteAsync(id),
-        _ => Task.CompletedTask
+        _ => Task.FromResult<Result<int, FailedResult>>(new FailedResult("Unsupported media type."))
     };
 
-    private async Task UpdateLibraryMediaStatusAsync(string kind, int id, MediaStatus status)
+    private async Task<bool> UpdateLibraryMediaStatusAsync(string kind, int id, MediaStatus status)
     {
         switch (kind)
         {
@@ -896,27 +980,26 @@ public abstract class UnifiedMediaPageBase : BaseAuth
                 var entity = await MyMovieService.GetById(id, UserId!, MyMovieService.Includes);
                 entity.Status = status;
                 entity.Movie = null;
-                await MyMovieService.PutAsync(entity, User);
-                break;
+                return MutationSucceeded(await MyMovieService.PutAsync(entity, User));
             }
             case "series":
             {
                 var entity = await MySeriesService.GetById(id, UserId!, MySeriesService.Includes);
                 entity.Status = status;
-                await MySeriesService.PutAsync(entity, User);
-                break;
+                return MutationSucceeded(await MySeriesService.PutAsync(entity, User));
             }
             case "anime":
             {
                 var entity = await MyAnimeService.GetById(id, UserId!, MyAnimeService.Includes);
                 entity.Status = status;
-                await MyAnimeService.PutAsync(entity, User);
-                break;
+                return MutationSucceeded(await MyAnimeService.PutAsync(entity, User));
             }
+            default:
+                return false;
         }
     }
 
-    private async Task UpdateLibraryRatingAsync(string kind, int id, short? rating)
+    private async Task<bool> UpdateLibraryRatingAsync(string kind, int id, short? rating)
     {
         switch (kind)
         {
@@ -925,37 +1008,35 @@ public abstract class UnifiedMediaPageBase : BaseAuth
                 var entity = await MyGameService.GetById(id, UserId!, MyGameService.Includes);
                 entity.Rating = rating;
                 entity.Game = null;
-                await MyGameService.PutAsync(entity, User);
-                break;
+                return MutationSucceeded(await MyGameService.PutAsync(entity, User));
             }
             case "movie":
             {
                 var entity = await MyMovieService.GetById(id, UserId!, MyMovieService.Includes);
                 entity.Rating = rating;
                 entity.Movie = null;
-                await MyMovieService.PutAsync(entity, User);
-                break;
+                return MutationSucceeded(await MyMovieService.PutAsync(entity, User));
             }
             case "series":
             {
                 var entity = await MySeriesService.GetById(id, UserId!, MySeriesService.Includes);
                 entity.Rating = rating;
-                await MySeriesService.PutAsync(entity, User);
-                break;
+                return MutationSucceeded(await MySeriesService.PutAsync(entity, User));
             }
             case "anime":
             {
                 var entity = await MyAnimeService.GetById(id, UserId!, MyAnimeService.Includes);
                 entity.Rating = rating;
-                await MyAnimeService.PutAsync(entity, User);
-                break;
+                return MutationSucceeded(await MyAnimeService.PutAsync(entity, User));
             }
+            default:
+                return false;
         }
     }
 
     protected async Task HandleRefreshGameMetadataAsync(UnifiedMediaItem item)
     {
-        if (!CanUserEdit || item.Kind != "game")
+        if (item.Kind != "game" || !await PrivilegedActions.CheckAsync(AuthorizationPolicies.CatalogEditors))
         {
             return;
         }
@@ -1011,39 +1092,44 @@ public abstract class UnifiedMediaPageBase : BaseAuth
 
     private void ShowMutationResult<T>(Result<T, FailedResult> result, string successMessage)
     {
-        result.Match(
-            _ =>
-            {
-                Snackbar.Add(successMessage, Severity.Success);
-                return 0;
-            },
-            err =>
-            {
-                Snackbar.Add(string.Join(", ", err.errorMessage), Severity.Error);
-                return 0;
-            });
+        if (MutationSucceeded(result))
+        {
+            Snackbar.Add(successMessage, Severity.Success);
+        }
     }
 
-    private static void ApplyEpisodicProgress(Core.Models.MySeries entity, Core.Models.Series? series, double amount, UnifiedMediaItem item)
+    private bool MutationSucceeded<T>(Result<T, FailedResult> result) => result.Match(
+        _ => true,
+        error =>
+        {
+            Snackbar.Add(string.Join(", ", error.errorMessage), Severity.Error);
+            return false;
+        });
+
+    private void ShowMissingLibraryEntry() =>
+        Snackbar.Add("This library entry no longer exists. Refresh your library and try again.", Severity.Warning);
+
+    private static void ApplyEpisodicProgress(Core.Models.MySeries entity, Core.Models.Series? series, double amount)
     {
         var (nextEpisode, nextStatus) = ComputeEpisodicUpdate(entity.CurrentEpisode, entity.Status, series?.EpisodeCount, amount);
         entity.CurrentEpisode = nextEpisode;
         entity.Status = nextStatus;
         entity.RecalculateWatchTime(series);
-        item.MediaStatus = nextStatus;
-        item.CurrentEpisode = entity.CurrentEpisode;
-        item.ManualHours = Math.Round(entity.TimeSpend ?? 0, 1);
     }
 
-    private static void ApplyEpisodicProgress(MyAnime entity, Anime? anime, double amount, UnifiedMediaItem item)
+    private static void ApplyEpisodicProgress(MyAnime entity, Anime? anime, double amount)
     {
         var (nextEpisode, nextStatus) = ComputeEpisodicUpdate(entity.CurrentEpisode, entity.Status, anime?.EpisodeCount, amount);
         entity.CurrentEpisode = nextEpisode;
         entity.Status = nextStatus;
         entity.RecalculateWatchTime(anime);
-        item.MediaStatus = nextStatus;
-        item.CurrentEpisode = entity.CurrentEpisode;
-        item.ManualHours = Math.Round(entity.TimeSpend ?? 0, 1);
+    }
+
+    private static void UpdateEpisodeDisplay(UnifiedMediaItem item, MediaStatus status, int? episode, double? hours)
+    {
+        item.MediaStatus = status;
+        item.CurrentEpisode = episode;
+        item.ManualHours = Math.Round(hours ?? 0, 1);
     }
 
     private static (int NextEpisode, MediaStatus NextStatus) ComputeEpisodicUpdate(

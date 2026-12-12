@@ -49,6 +49,30 @@ public sealed class StorageReconciliationServiceTests
     }
 
     [Fact]
+    public async Task ReconcileAsync_MatchesUploadedVideosAndReportsMissingVideoFiles()
+    {
+        var dbOptions = Test.Utilities.DbContext.TestDbContextOptions();
+        await using (var context = new LuminaPathDbContext(dbOptions))
+        {
+            context.MediaVideos.AddRange(
+                new MediaVideo { Title = "Present", FileName = "present.mp4", StorageName = "present.mp4", ContentType = "video/mp4" },
+                new MediaVideo { Title = "Missing", FileName = "missing.mp4", StorageName = "missing.mp4", ContentType = "video/mp4" });
+            await context.SaveChangesAsync();
+        }
+
+        _storage.Setup(storage => storage.ListAsync()).ReturnsAsync(
+            [new BlobDto { Name = "present.mp4", LastModified = DateTimeOffset.UtcNow.AddDays(-2) }]);
+        var service = new StorageReconciliationService(_storage.Object, new TestDbContextFactory(dbOptions), Options.Create(_options));
+
+        var report = await service.ReconcileAsync();
+
+        Assert.False(report.IsHealthy);
+        Assert.Equal(2, report.TotalDatabaseVideos);
+        Assert.Empty(report.OrphanBlobs);
+        Assert.Equal("missing.mp4", Assert.Single(report.MissingVideos).StorageName);
+    }
+
+    [Fact]
     public async Task ReconcileAsync_DetectsGhostsAndOrphansWithGracePeriod()
     {
         var dbOptions = Test.Utilities.DbContext.TestDbContextOptions();

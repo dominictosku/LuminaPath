@@ -139,7 +139,7 @@
         {
             RedirectManager.RedirectTo(
                 "Account/RegisterConfirmation",
-                new() { ["email"] = Input.Email, ["returnUrl"] = ReturnUrl, ["pendingApproval"] = "true" });
+                new() { ["email"] = Input.Email, ["returnUrl"] = ReturnUrl });
             return;
         }
 

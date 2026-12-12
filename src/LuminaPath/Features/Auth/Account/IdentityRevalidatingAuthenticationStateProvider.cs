@@ -29,7 +29,7 @@ namespace LuminaPath.Features.Auth.Account
         private async Task<bool> ValidateSecurityStampAsync(UserManager<LuminaUser> userManager, ClaimsPrincipal principal)
         {
             var user = await userManager.GetUserAsync(principal);
-            if (user is null)
+            if (user is null || !user.IsActive)
             {
                 return false;
             }

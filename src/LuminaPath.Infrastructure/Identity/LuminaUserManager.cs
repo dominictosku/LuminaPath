@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Logging;
@@ -29,6 +30,7 @@ public sealed class LuminaUserManager : UserManager<LuminaUser>
 {
     private readonly IHttpContextAccessor _httpContextAccessor;
     private readonly IOptionsMonitor<AuthRegistrationOptions> _registrationOptions;
+    private readonly IAuthorizationService _authorization;
 
     public LuminaUserManager(
         IUserStore<LuminaUser> store,
@@ -41,27 +43,29 @@ public sealed class LuminaUserManager : UserManager<LuminaUser>
         IServiceProvider services,
         ILogger<UserManager<LuminaUser>> logger,
         IHttpContextAccessor httpContextAccessor,
-        IOptionsMonitor<AuthRegistrationOptions> registrationOptions)
+        IOptionsMonitor<AuthRegistrationOptions> registrationOptions,
+        IAuthorizationService authorization)
         : base(store, optionsAccessor, passwordHasher, userValidators, passwordValidators,
                keyNormalizer, errors, services, logger)
     {
         _httpContextAccessor = httpContextAccessor;
         _registrationOptions = registrationOptions;
+        _authorization = authorization;
     }
 
-    public override Task<IdentityResult> CreateAsync(LuminaUser user, string password)
+    public override async Task<IdentityResult> CreateAsync(LuminaUser user, string password)
     {
-        ApplyAdminApprovalGate(user);
-        return base.CreateAsync(user, password);
+        await ApplyAdminApprovalGateAsync(user);
+        return await base.CreateAsync(user, password);
     }
 
-    public override Task<IdentityResult> CreateAsync(LuminaUser user)
+    public override async Task<IdentityResult> CreateAsync(LuminaUser user)
     {
-        ApplyAdminApprovalGate(user);
-        return base.CreateAsync(user);
+        await ApplyAdminApprovalGateAsync(user);
+        return await base.CreateAsync(user);
     }
 
-    private void ApplyAdminApprovalGate(LuminaUser user)
+    private async Task ApplyAdminApprovalGateAsync(LuminaUser user)
     {
         if (!_registrationOptions.CurrentValue.RequireAdminApproval)
         {
@@ -76,7 +80,7 @@ public sealed class LuminaUserManager : UserManager<LuminaUser>
             return;
         }
 
-        if (httpContext.User?.IsInRole("Administrator") == true)
+        if ((await _authorization.AuthorizeAsync(httpContext.User, AuthorizationPolicies.Administrators)).Succeeded)
         {
             // Only an authenticated administrator (e.g. Users admin page)
             // may bypass the approval gate and create immediately active

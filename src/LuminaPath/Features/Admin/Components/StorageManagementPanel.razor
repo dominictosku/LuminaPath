@@ -44,6 +44,10 @@
 					<strong>@report.TotalDatabaseDocuments</strong>
 				</div>
 				<div>
+					<span>Uploaded Videos</span>
+					<strong>@report.TotalDatabaseVideos</strong>
+				</div>
+				<div>
 					<span>Storage Files</span>
 					<strong>@report.TotalStorageFiles</strong>
 				</div>
@@ -54,7 +58,7 @@
 				<div>
 					<span>Health Status</span>
 					<strong style="color: @(report.IsHealthy ? "#2cb57e" : "#f59e0b");">
-						@(report.IsHealthy ? "Healthy" : $"{report.GhostDocuments.Count} Ghost(s), {report.EligibleOrphanCount} Orphan(s)")
+						@(report.IsHealthy ? "Healthy" : $"{report.GhostDocuments.Count + report.MissingVideos.Count} missing, {report.EligibleOrphanCount} orphaned")
 					</strong>
 				</div>
 			</div>
@@ -63,6 +67,13 @@
 			{
 				<MudAlert Severity="Severity.Error" Class="mb-4">
 					Warning: @report.GhostDocuments.Count document(s) in the database reference files that are missing from storage!
+				</MudAlert>
+			}
+
+			@if (report.MissingVideos.Count > 0)
+			{
+				<MudAlert Severity="Severity.Error" Class="mb-4">
+					@report.MissingVideos.Count uploaded video(s) are missing from storage.
 				</MudAlert>
 			}
 
@@ -83,7 +94,7 @@
 			@if (report.IsHealthy)
 			{
 				<MudAlert Severity="Severity.Success" Class="mb-4">
-					Integrity check passed: 100% of database documents exist in storage, and no uncollected orphans were found.
+					All referenced documents and videos are present in storage. No unreferenced files were found.
 				</MudAlert>
 			}
 		}

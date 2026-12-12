@@ -7,6 +7,8 @@
 @using Microsoft.Extensions.Logging
 @using Color = MudBlazor.Color
 @using Severity = MudBlazor.Severity
+@using LuminaPath.Features.Auth
+@inject PrivilegedActionAuthorization PrivilegedActions
 @inject ISnackbar Snackbar
 @inject ILogger<DocumentFormDialog> FormLogger
 @inject DocumentService DocumentService
@@ -212,6 +214,11 @@
 
     private async Task SubmitFile(InputFileChangeEventArgs e)
     {
+        if (!await PrivilegedActions.CheckAsync(AuthorizationPolicies.CatalogEditors))
+        {
+            return;
+        }
+
         _uploading = true;
         try
         {

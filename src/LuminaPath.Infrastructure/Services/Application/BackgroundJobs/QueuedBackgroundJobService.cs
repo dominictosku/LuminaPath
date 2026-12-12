@@ -169,8 +169,9 @@ public sealed class QueuedBackgroundJobService : BackgroundService
 
         using var jobCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         using var registration = cancellationRegistry.Register(jobId, jobCancellation);
-        using var heartbeatCts = CancellationTokenSource.CreateLinkedTokenSource(jobCancellation.Token);
-        var heartbeatTask = RenewLeaseLoopAsync(dbContextFactory, jobId, heartbeatCts.Token);
+        // Keep ownership while a canceled runner is still unwinding.
+        using var heartbeatCts = new CancellationTokenSource();
+        var heartbeatTask = RenewLeaseLoopAsync(dbContextFactory, startedSnapshot, jobCancellation, heartbeatCts.Token);
 
         try
         {
@@ -213,7 +214,7 @@ public sealed class QueuedBackgroundJobService : BackgroundService
                 new KeyValuePair<string, object?>("job.status", finalStatus.ToString()));
         }
 
-        await CompleteJobAsync(dbContextFactory, jobId, finalStatus, resultMessage, errorMessage);
+        await CompleteJobAsync(dbContextFactory, startedSnapshot, finalStatus, resultMessage, errorMessage);
     }
 
     private async Task<(IBackgroundJobRunner Runner, string? Payload, BackgroundJobRecord Snapshot)?> TryClaimJobAsync(
@@ -327,7 +328,8 @@ public sealed class QueuedBackgroundJobService : BackgroundService
 
     private async Task RenewLeaseLoopAsync(
         IDbContextFactory<LuminaPathDbContext> dbContextFactory,
-        int jobId,
+        BackgroundJobRecord claim,
+        CancellationTokenSource jobCancellation,
         CancellationToken cancellationToken)
     {
         if (_leaseRenewalInterval <= TimeSpan.Zero)
@@ -335,24 +337,33 @@ public sealed class QueuedBackgroundJobService : BackgroundService
             return;
         }
 
+        var expiresAt = claim.LeaseExpiresAt!.Value;
         while (!cancellationToken.IsCancellationRequested)
         {
-            await Task.Delay(_leaseRenewalInterval, cancellationToken);
+            var remaining = expiresAt - UtcNow;
+            if (remaining <= TimeSpan.Zero)
+            {
+                jobCancellation.Cancel();
+                return;
+            }
 
+            await Task.Delay(remaining < _leaseRenewalInterval ? remaining : _leaseRenewalInterval,
+                _timeProvider, cancellationToken);
             try
             {
+                var now = UtcNow;
                 await using var context = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-                var job = await context.BackgroundJobs.FirstOrDefaultAsync(
-                    item => item.Id == jobId && item.Status == BackgroundJobStatus.Running && item.WorkerId == _workerId,
-                    cancellationToken);
+                var job = await ActiveClaim(context, claim, now).FirstOrDefaultAsync(cancellationToken);
 
                 if (job is null)
                 {
+                    jobCancellation.Cancel();
                     return;
                 }
 
-                job.LeaseExpiresAt = UtcNow.Add(_leaseDuration);
+                job.LeaseExpiresAt = now.Add(_leaseDuration);
                 await context.SaveChangesAsync(cancellationToken);
+                expiresAt = job.LeaseExpiresAt.Value;
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -360,33 +371,50 @@ public sealed class QueuedBackgroundJobService : BackgroundService
             }
             catch (Exception ex)
             {
-                _logger.LogWarning(ex, "Failed to renew lease for background job {JobId}.", jobId);
+                _logger.LogWarning(ex, "Failed to renew lease for background job {JobId}.", claim.Id);
             }
         }
     }
 
     private async Task CompleteJobAsync(
         IDbContextFactory<LuminaPathDbContext> dbContextFactory,
-        int jobId,
+        BackgroundJobRecord claim,
         BackgroundJobStatus finalStatus,
         string? resultMessage,
         string? errorMessage)
     {
         await using var finishContext = await dbContextFactory.CreateDbContextAsync(CancellationToken.None);
-        var jobToFinish = await finishContext.BackgroundJobs.FirstOrDefaultAsync(item => item.Id == jobId, CancellationToken.None);
+        var now = UtcNow;
+        var jobToFinish = await ActiveClaim(finishContext, claim, now).FirstOrDefaultAsync();
         if (jobToFinish is null)
         {
-            _logger.LogWarning("Background job {JobId} disappeared before its completion status ({Status}) could be recorded.", jobId, finalStatus);
+            _logger.LogWarning("Background job {JobId} attempt {Attempt} lost its lease before completion.", claim.Id, claim.AttemptCount);
             return;
         }
 
         jobToFinish.Status = finalStatus;
-        jobToFinish.CompletedAt = UtcNow;
+        jobToFinish.CompletedAt = now;
         jobToFinish.LeaseExpiresAt = null;
         jobToFinish.ResultMessage = resultMessage;
         jobToFinish.ErrorMessage = errorMessage;
-        await finishContext.SaveChangesAsync(CancellationToken.None);
+        try
+        {
+            // The row version also guards against a reclaim between the query and the update.
+            await finishContext.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            _logger.LogWarning("Background job {JobId} attempt {Attempt} changed before completion could be saved.",
+                claim.Id, claim.AttemptCount);
+        }
     }
+
+    private IQueryable<BackgroundJobRecord> ActiveClaim(LuminaPathDbContext context, BackgroundJobRecord claim, DateTime now) =>
+        context.BackgroundJobs.Where(job => job.Id == claim.Id
+            && job.Status == BackgroundJobStatus.Running
+            && job.WorkerId == _workerId
+            && job.AttemptCount == claim.AttemptCount
+            && job.LeaseExpiresAt > now);
 
     /// <summary>
     /// Surfaces unexpected worker errors on the job itself so a job never sits in
