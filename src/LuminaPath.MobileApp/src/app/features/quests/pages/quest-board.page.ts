@@ -14,14 +14,13 @@ import {
   questTypeIcon,
   questTypeLabel,
 } from '../models/quest-board-view.model';
-import { QuestBoardHeroComponent } from '../components/quest-board-hero/quest-board-hero.component';
 import { QuestDetailSheetComponent } from '../components/quest-detail-sheet/quest-detail-sheet.component';
 import { QuestListViewComponent } from '../views/quest-list-view/quest-list-view.component';
 import { QuestFoldersViewComponent } from '../views/quest-folders-view/quest-folders-view.component';
 import { QuestSkillsViewComponent } from '../views/quest-skills-view/quest-skills-view.component';
 
 /**
- * Quest-board shell: hero, the mode segment, the active per-mode view, the
+ * Quest-board shell: the mode segment, the active per-mode view, the
  * shared inline-edit detail sheet, and the floating toasts. All board state and
  * behaviour lives in {@link QuestBoardStore}; this component only wires the
  * route deep-link to the store and renders the chrome.
@@ -43,7 +42,6 @@ import { QuestSkillsViewComponent } from '../views/quest-skills-view/quest-skill
     IonLabel,
     IonSegment,
     IonSegmentButton,
-    QuestBoardHeroComponent,
     QuestDetailSheetComponent,
     QuestListViewComponent,
     QuestFoldersViewComponent,

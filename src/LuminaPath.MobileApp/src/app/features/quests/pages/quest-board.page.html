@@ -1,17 +1,6 @@
 <ion-content [fullscreen]="true" class="quest-shell">
   <main class="quest-page">
-    <app-quest-board-hero
-      [level]="store.stats().level"
-      [title]="store.stats().title"
-      [xp]="store.xp()"
-      [xpIntoLevel]="store.stats().xpIntoLevel"
-      [xpProgress]="store.stats().xpProgress"
-      [todayCount]="store.stats().todayCount"
-      [overdueCount]="store.stats().overdueCount"
-      [completedQuestCount]="store.stats().completedQuestCount"
-      [currentStreakDays]="store.currentStreakDays()"
-      [longestStreakDays]="store.longestStreakDays()">
-    </app-quest-board-hero>
+    <h1 class="quest-title">Quests</h1>
 
     <section class="mode-panel">
       <ion-segment [ngModel]="store.mode()" (ngModelChange)="store.setMode($event)">

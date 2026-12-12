@@ -40,7 +40,6 @@ app-quest-board {
 .quest-board > *,
 .quest-stack > * { min-width: 0; }
 
-.quest-hero,
 .mode-panel,
 .quick-add-card,
 .board-toolbar,
@@ -51,18 +50,13 @@ app-quest-board {
   background: var(--surface);
 }
 
-.quest-hero {
-  display: grid;
-  gap: 18px;
-  overflow: hidden;
-  padding: 22px;
-  border-radius: var(--app-panel-radius);
-  color: var(--ink);
-}
-
 h1, h2, h3, p { margin: 0; letter-spacing: 0; }
-.quest-hero h1 { max-width: 650px; font: 750 clamp(1.6rem, 3vw, 2.25rem)/1.2 Manrope, sans-serif; }
-.quest-hero p { color: var(--muted); line-height: 1.45; }
+
+.quest-title {
+  color: var(--ink);
+  font: 750 clamp(1.4rem, 3vw, 2rem)/1.2 Manrope, sans-serif;
+  letter-spacing: -.03em;
+}
 
 .eyebrow {
   display: inline-flex;
@@ -77,8 +71,6 @@ h1, h2, h3, p { margin: 0; letter-spacing: 0; }
 }
 .achievement-toast .eyebrow { color: rgba(255,255,255,.82); }
 
-.quest-hero__copy,
-.quest-hero__panel,
 .quick-add-card,
 .board-toolbar,
 .quest-board,
@@ -91,16 +83,6 @@ label {
   gap: 12px;
 }
 
-.quest-hero__panel {
-  padding: 16px;
-  border: 1px solid var(--line);
-  border-radius: var(--app-panel-radius);
-  background: var(--field);
-}
-
-.rank-row,
-.stat-row,
-.streak-row,
 .quest-section__header,
 .section-header,
 .quick-date-row,
@@ -113,10 +95,8 @@ label {
   gap: 10px;
 }
 
-.rank-row, .stat-row, .quest-section__header, .section-header { justify-content: space-between; }
-.rank-row span, .stat-row, .quest-section p, label span, .detail-heading p { color: var(--muted); font-size: .82rem; }
-.quest-hero .rank-row span, .quest-hero .stat-row { color: var(--muted); }
-.rank-row strong { display: block; margin-top: 2px; font-size: 2.2rem; line-height: 1; }
+.quest-section__header, .section-header { justify-content: space-between; }
+.quest-section p, label span, .detail-heading p { color: var(--muted); font-size: .82rem; }
 
 ion-progress-bar {
   height: 8px;
@@ -126,19 +106,6 @@ ion-progress-bar {
   --progress-background: var(--accent);
 }
 ion-badge { --background: var(--accent-soft); --color: var(--accent); font-weight: 760; }
-
-.streak-row { margin-top: 2px; }
-.streak-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: rgba(245,158,11,.18);
-  color: #fbbf24;
-  font-size: .78rem;
-  font-weight: 800;
-}
 
 .mode-panel { padding: 8px; border-radius: var(--app-panel-radius); }
 ion-segment {
@@ -483,7 +450,6 @@ input, textarea, select { min-width: 0; color: var(--ink); }
 
 @media (min-width: 760px) {
   .quest-page { width: min(1180px, calc(100% - 40px)); margin-inline: auto; padding-top: 24px; }
-  .quest-hero { grid-template-columns: minmax(0, 1.2fr) minmax(320px, .8fr); align-items: center; padding: 24px; }
   .quest-board { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
   .modal-backdrop { align-items: center; }
 }
@@ -664,13 +630,6 @@ input, textarea, select { min-width: 0; color: var(--ink); }
 
 @media (max-width: 759px) {
   .quest-page { gap: 10px; }
-  .quest-hero { grid-template-columns: 1fr auto; align-items: center; gap: 12px; padding: 12px 16px; border-radius: var(--app-panel-radius); }
-  .quest-hero h1 { font-size: 1.2rem; }
-  .quest-hero__copy, .quest-hero__panel { gap: 5px; }
-  .quest-hero__panel { padding: 0; border: 0; background: none; }
-  .quest-hero__copy p { font-size: .82rem; }
-  .quest-hero .stat-row, .quest-hero .rank-row > div { display: none; }
-  .quest-hero ion-progress-bar { height: 4px; }
   .mode-panel ion-segment-button {
     --padding-start: 4px;
     --padding-end: 4px;
