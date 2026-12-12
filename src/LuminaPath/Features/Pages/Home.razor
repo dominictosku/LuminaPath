@@ -27,48 +27,38 @@
     </PageIntro>
 
     <div class="hero-grid @(!IsAuthenticated ? "hero-grid--single" : "")">
-        <article class="feature-hero @(featuredCover is not null ? "feature-hero--with-art" : "")">
+        <article class="feature-hero tilt-light">
             @if (featuredCover is not null)
             {
                 <img src="@featuredCover" alt="" fetchpriority="high" />
             }
             <div class="hero-content">
-                @if (featured is not null)
-                {
-                    <p class="feature-label">@(featured.IsActiveJourney ? "In progress" : featured.InLibrary ? "From your library" : "From the catalog")</p>
-                    <h2>@featured.Title</h2>
-                    <p class="feature-meta">
-                        @(featured.InLibrary ? featured.StatusDisplayLabel : featured.KindLabel)@if (featured.Genres.Count > 0)
-                        {
-                            <span> · @featured.PrimaryGenre</span>
-                        }
-                    </p>
-                    <div class="intro-actions">
+                <p class="feature-label"><span class="pulse" aria-hidden="true"></span> YOUR NEXT ADVENTURE</p>
+                <h2>Get lost. Find your next world.</h2>
+                <p>Every game you play, movie you watch, and story you love — all in one quiet, beautiful place. No rush. Just your universe.</p>
+                <div class="intro-actions">
+                    @if (featured is not null)
+                    {
                         <button class="btn btn-primary" type="button" @onclick="() => OpenDetail(featured)">
-                            @(featured.IsActiveJourney ? "Continue" : "View details")
+                            @(featured.IsActiveJourney ? "Jump back in" : "View details")
                         </button>
-                        @if (!IsAuthenticated)
-                        {
-                            <a class="btn btn-ghost" href="Account/Login">Sign in</a>
-                        }
-                    </div>
-                }
-                else if (_loading)
-                {
-                    <h2>Loading overview…</h2>
-                }
-                else if (IsAuthenticated)
-                {
-                    <h2>Add your first title</h2>
-                    <p>Find a game, film, series, or anime and save it to your library.</p>
-                    <a class="btn btn-primary" href="catalog">Browse catalog</a>
-                }
-                else
-                {
-                    <h2>Welcome to LuminaPath</h2>
-                    <p>Sign in to track your library and quests.</p>
-                    <a class="btn btn-primary" href="Account/Login">Sign in</a>
-                }
+                    }
+                    @if (!IsAuthenticated)
+                    {
+                        <a class="btn @(featured is null ? "btn-primary" : "btn-ghost")" href="Account/Login">Sign in</a>
+                    }
+                    <a class="btn @(featured is null && IsAuthenticated ? "btn-primary" : "btn-ghost")" href="catalog">Explore catalog ↗</a>
+                </div>
+            </div>
+            <div class="hero-bottom">
+                <div class="now-playing">
+                    <span class="status-chip">@(featured is null ? "UNIVERSE" : (featured.InLibrary ? featured.StatusDisplayLabel : featured.KindLabel).ToUpperInvariant())</span>
+                    <strong>@(featured?.Title ?? (_loading ? "Loading overview…" : "Choose your next story"))</strong>
+                    @if (featured is not null && featured.Genres.Count > 0)
+                    {
+                        <span>· @featured.PrimaryGenre</span>
+                    }
+                </div>
             </div>
         </article>
 
@@ -111,12 +101,12 @@
             <div class="stat">
                 <span>In your library</span>
                 <strong>@_libraryItems.Count</strong>
-                <small>@ActiveJourneyCount in progress</small>
+                <small class="up">@ActiveJourneyCount in progress</small>
             </div>
             <div class="stat">
                 <span>Time logged</span>
                 <strong>@($"{Math.Round(TotalHours, 0)}h")</strong>
-                <small>@($"{Math.Round(ManualHoursTotal, 0)}h manual · {Math.Round(TrackedHoursTotal, 0)}h imported")</small>
+                <small class="up">@($"{Math.Round(ManualHoursTotal, 0)}h manual · {Math.Round(TrackedHoursTotal, 0)}h imported")</small>
             </div>
             <div class="stat">
                 <span>Completed titles</span>
@@ -190,6 +180,14 @@
             </div>
         </section>
     }
+
+    <section class="discovery-strip">
+        <div>
+            <p class="eyebrow">✧ LOOKING FOR SOMETHING NEW?</p>
+            <h3>Your next favorite is out there.</h3>
+        </div>
+        <a class="btn btn-primary" href="catalog">Browse the catalog →</a>
+    </section>
 </section>
 
 <MediaDetailDialog Item="@ActiveDetailItem"
