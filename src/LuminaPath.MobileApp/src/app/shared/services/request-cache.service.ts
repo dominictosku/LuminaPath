@@ -6,23 +6,7 @@ interface CacheEntry<T> {
   fetchedAt: number;
 }
 
-/**
- * View-level data snapshot cache with stale-while-revalidate semantics,
- * used by dashboard / statistic / library where the page orchestrates its
- * own fetching.
- *
- * Two tiers:
- *  - **In-memory `Map`** — synchronous reads (`get` / `isFresh`) so existing
- *    page code (`if (cached) apply() ...`) stays unchanged.
- *  - **IndexedDB** — write-through on every `set()`, hydrated into memory
- *    once at app bootstrap via `hydrate()` (called from `APP_INITIALIZER`).
- *    Lets the app paint the last-known good state on a cold launch — the
- *    foundation of read-only offline mode.
- *
- * IDB writes are fire-and-forget; failure to persist never affects the
- * in-memory result. `idb.ts` swallows IndexedDB errors so private-mode and
- * unsupported environments degrade to memory-only without throwing.
- */
+/** Account- and server-scoped view snapshots for stale-while-revalidate and offline reads. */
 @Injectable({ providedIn: 'root' })
 export class RequestCache {
   /** Default freshness window. Override via `isFresh(key, ms)` per call site. */
@@ -31,8 +15,22 @@ export class RequestCache {
   static readonly MAX_ENTRIES = 100;
 
   private readonly entries = new Map<string, CacheEntry<unknown>>();
-  /** Resolves once hydrate() has either completed or timed out. */
+  private prefix: string | null = null;
+  private revision = 0;
   private hydratePromise: Promise<void> | null = null;
+
+  openScope(owner: string | null): void {
+    const prefix = owner === null ? null : `v2:${encodeURIComponent(owner)}:`;
+    if (this.prefix === prefix) return;
+    this.prefix = prefix;
+    this.resetMemory();
+  }
+
+  private resetMemory(): void {
+    this.revision++;
+    this.entries.clear();
+    this.hydratePromise = null;
+  }
 
   /** Sync read. Returns the cached value regardless of age, or undefined. */
   get<T>(key: string): T | undefined {
@@ -57,12 +55,13 @@ export class RequestCache {
 
   /** Store (or replace) a snapshot. Stamps fetchedAt to now and persists. */
   set<T>(key: string, data: T): void {
+    if (this.prefix === null) return;
     const fetchedAt = Date.now();
     this.entries.delete(key);
     this.entries.set(key, { data, fetchedAt });
     this.evictOverflow();
     // Persist async; never block the caller. Errors are swallowed in idb.ts.
-    void idbSet(key, data, fetchedAt);
+    void idbSet(this.prefix + key, data, fetchedAt);
   }
 
   private evictOverflow(): void {
@@ -70,47 +69,46 @@ export class RequestCache {
       const oldestKey = this.entries.keys().next().value;
       if (oldestKey === undefined) break;
       this.entries.delete(oldestKey);
-      void idbDelete(oldestKey);
+      void idbDelete(this.prefix + oldestKey);
     }
   }
 
   /** Drop one or many entries. String form matches by exact key or `prefix:*`. */
   invalidate(pattern: string | RegExp): void {
+    const prefix = this.prefix;
+    if (prefix === null) return;
     const matches = typeof pattern === 'string'
       ? (key: string) => key === pattern || key.startsWith(pattern + ':')
       : (key: string) => pattern.test(key);
     for (const key of [...this.entries.keys()]) {
       if (matches(key)) {
         this.entries.delete(key);
-        void idbDelete(key);
+        void idbDelete(prefix + key);
       }
     }
   }
 
-  /** Wipe everything (memory + IDB). Call on sign-out and from settings. */
-  clear(): void {
-    this.entries.clear();
-    void idbClear();
+  /** Wipe this account's snapshots and reject any hydration already in progress. */
+  async clear(): Promise<void> {
+    const prefix = this.prefix;
+    this.resetMemory();
+    if (prefix !== null) await idbClear(prefix);
   }
 
-  /**
-   * Load all persisted snapshots into the in-memory Map. Idempotent —
-   * subsequent calls return the same promise. Caller (APP_INITIALIZER)
-   * is responsible for adding a timeout so a stuck IDB never blocks
-   * bootstrap.
-   */
+  /** Load only the active account's snapshots. Legacy unscoped entries are never read. */
   hydrate(): Promise<void> {
     if (this.hydratePromise) return this.hydratePromise;
-    this.hydratePromise = (async () => {
-      const entries = await idbAll();
+    const prefix = this.prefix;
+    if (prefix === null) return Promise.resolve();
+    const revision = this.revision;
+    this.hydratePromise = idbAll(prefix).then((entries) => {
+      if (revision !== this.revision) return;
       for (const { key, data, fetchedAt } of entries) {
-        // Don't clobber anything that was written between bootstrap and
-        // hydrate completing (unlikely but cheap to guard against).
-        if (!this.entries.has(key)) {
-          this.entries.set(key, { data, fetchedAt });
-        }
+        const localKey = key.slice(prefix.length);
+        if (!this.entries.has(localKey)) this.entries.set(localKey, { data, fetchedAt });
       }
-    })();
+      this.evictOverflow();
+    });
     return this.hydratePromise;
   }
 }

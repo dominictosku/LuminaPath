@@ -1,5 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { firstValueFrom } from 'rxjs';
 import { TestBed } from '@angular/core/testing';
 
 import { Credentials } from '../models/user.model';
@@ -11,6 +12,7 @@ describe('AuthService', () => {
   let httpMock: HttpTestingController;
 
   beforeEach(() => {
+    localStorage.clear();
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
@@ -18,6 +20,7 @@ describe('AuthService', () => {
         {
           provide: ApiEndpointService,
           useValue: {
+            endpoint: () => '/api',
             url: (path: string) => `/api/${path}`,
           },
         },
@@ -114,14 +117,14 @@ describe('AuthService', () => {
 
     expect(authenticated).toBe(true);
     expect(requiresTwoFactor).toBe(false);
-    expect(service.isAuthenticated()).toBe(true);
+    expect(service.isAuthenticated()).toBe(false);
   });
 
-  it('deduplicates concurrent isLoggedIn checks and caches verified sessions', () => {
+  it('deduplicates concurrent isLoggedIn checks and caches verified sessions', async () => {
     const results: boolean[] = [];
 
-    service.isLoggedIn().subscribe((value) => results.push(value));
-    service.isLoggedIn().subscribe((value) => results.push(value));
+    const first = firstValueFrom(service.isLoggedIn());
+    const second = firstValueFrom(service.isLoggedIn());
 
     const infoReq = httpMock.expectOne('/api/manage/info');
     infoReq.flush({ email: 'user@example.com' });
@@ -129,6 +132,7 @@ describe('AuthService', () => {
     const rolesReq = httpMock.expectOne('/api/manage/roles');
     rolesReq.flush({ roles: ['Editor'] });
 
+    results.push(...await Promise.all([first, second]));
     expect(results).toEqual([true, true]);
     expect(service.canEditCatalog()).toBe(true);
 
@@ -145,6 +149,58 @@ describe('AuthService', () => {
     service.isLoggedIn().subscribe();
     httpMock.expectOne('/api/manage/info').flush({}, { status: 401, statusText: 'Unauthorized' });
   });
+
+  it('cancels an old role lookup before starting a new verification', async () => {
+    const oldCheck = firstValueFrom(service.refreshSession());
+    httpMock.expectOne('/api/manage/info').flush({ email: 'old@example.com' });
+    const oldRoles = httpMock.expectOne('/api/manage/roles');
+
+    service.clearSession();
+    expect(oldRoles.cancelled).toBe(true);
+    expect(await oldCheck).toBe(false);
+
+    await verify('current@example.com', ['Editor']);
+    expect(service.roles()).toEqual(['Editor']);
+  });
+
+  it('blocks session restoration until an unsuccessful logout is confirmed', async () => {
+    await verify('user@example.com', []);
+    const failedLogout = firstValueFrom(service.logout());
+    httpMock.expectOne('/api/logout').error(new ProgressEvent('network error'));
+    await expect(failedLogout).rejects.toBeDefined();
+
+    expect(service.logoutPending()).toBe(true);
+    expect(service.isAuthenticated()).toBe(false);
+    expect(await firstValueFrom(service.isLoggedIn())).toBe(false);
+    httpMock.expectNone('/api/manage/info');
+
+    const retry = firstValueFrom(service.logout());
+    httpMock.expectOne('/api/logout').flush(null, { status: 401, statusText: 'Unauthorized' });
+    await retry;
+    expect(service.logoutPending()).toBe(false);
+  });
+
+  it('restores a recently verified account offline without restoring roles', async () => {
+    await verify('local@example.com', ['Administrator']);
+
+    const offline = firstValueFrom(service.refreshSession());
+    httpMock.expectOne('/api/manage/info').error(new ProgressEvent('network error'));
+    expect(await offline).toBe(true);
+    expect(service.offline()).toBe(true);
+    expect(service.roles()).toEqual([]);
+
+    const restored = firstValueFrom(service.refreshSession());
+    httpMock.expectOne('/api/manage/info').flush({}, { status: 401, statusText: 'Unauthorized' });
+    expect(await restored).toBe(false);
+    expect(service.isAuthenticated()).toBe(false);
+  });
+
+  async function verify(email: string, roles: string[]): Promise<void> {
+    const check = firstValueFrom(service.refreshSession());
+    httpMock.expectOne('/api/manage/info').flush({ email });
+    httpMock.expectOne('/api/manage/roles').flush({ roles });
+    expect(await check).toBe(true);
+  }
 
   function createCredentials(overrides: Partial<Credentials> = {}): Credentials {
     const credentials = new Credentials();

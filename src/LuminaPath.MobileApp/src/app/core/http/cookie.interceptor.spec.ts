@@ -1,17 +1,18 @@
 import { createSpyObj } from 'src/app/testing/vitest-helpers';
 import { HttpHandlerFn, HttpRequest } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { Router } from '@angular/router';
+import { NavController } from '@ionic/angular/standalone';
 import { firstValueFrom, of, throwError } from 'rxjs';
 import { AuthService } from '../auth/services/auth.service';
+import { SessionScope } from '../auth/services/session-scope.service';
 import { cookieInterceptor } from './cookie.interceptor';
 
 function setup() {
-  const router = createSpyObj<Router>(['navigate']);
+  const router = createSpyObj<NavController>(['navigateRoot']);
   const authService = createSpyObj<AuthService>(['clearSession']);
   TestBed.configureTestingModule({
     providers: [
-      { provide: Router, useValue: router },
+      { provide: NavController, useValue: router },
       { provide: AuthService, useValue: authService },
     ],
   });
@@ -76,7 +77,7 @@ describe('cookieInterceptor', () => {
 
     await expect(firstValueFrom(invoke(request, next))).rejects.toEqual({ status: 401 });
     expect(authService.clearSession).toHaveBeenCalled();
-    expect(router.navigate).toHaveBeenCalledWith(['/auth/login']);
+    expect(router.navigateRoot).toHaveBeenCalledWith(['/auth/login'], { replaceUrl: true });
   });
 
   it('does not redirect or clear session on failed login requests', async () => {
@@ -86,6 +87,16 @@ describe('cookieInterceptor', () => {
 
     await expect(firstValueFrom(invoke(request, next))).rejects.toEqual({ status: 401 });
     expect(authService.clearSession).not.toHaveBeenCalled();
-    expect(router.navigate).not.toHaveBeenCalled();
+    expect(router.navigateRoot).not.toHaveBeenCalled();
+  });
+
+  it('blocks feature writes and account updates in read-only mode', async () => {
+    const { invoke } = setup();
+    TestBed.inject(SessionScope).open('known-account', true);
+    const next = vi.fn();
+
+    await expect(firstValueFrom(invoke(new HttpRequest('POST', '/api/games', {}), next))).rejects.toMatchObject({ status: 0 });
+    await expect(firstValueFrom(invoke(new HttpRequest('POST', '/api/manage/info', {}), next))).rejects.toMatchObject({ status: 0 });
+    expect(next).not.toHaveBeenCalled();
   });
 });

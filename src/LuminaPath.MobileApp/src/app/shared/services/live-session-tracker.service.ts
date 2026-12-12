@@ -1,4 +1,6 @@
-import { Injectable, signal } from '@angular/core';
+import { DestroyRef, Injectable, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { SessionScope } from 'src/app/core/auth/services/session-scope.service';
 
 export type LiveGameSession = {
   gameId: number;
@@ -8,33 +10,49 @@ export type LiveGameSession = {
   notes: string;
 };
 
-const STORAGE_PREFIX = 'luminapath.liveSession.games.';
+const STORAGE_PREFIX = 'luminapath.liveSession.games.v2:';
 
-@Injectable({
-  providedIn: 'root',
-})
+@Injectable({ providedIn: 'root' })
 export class LiveSessionTrackerService {
+  private readonly scope = inject(SessionScope);
   private readonly sessionsSignal = signal<readonly LiveGameSession[]>([]);
   readonly sessions = this.sessionsSignal.asReadonly();
 
   constructor() {
     this.refresh();
+    this.scope.changed$.pipe(takeUntilDestroyed()).subscribe(() => {
+      this.sessionsSignal.set([]);
+      this.refresh();
+    });
 
-    if (typeof window !== 'undefined') {
-      window.addEventListener('storage', (event) => {
-        if (!event.key || event.key.startsWith(STORAGE_PREFIX)) {
-          this.refresh();
-        }
-      });
-    }
+    const onStorage = (event: StorageEvent) => {
+      const prefix = this.storagePrefix();
+      if (prefix && (!event.key || event.key.startsWith(prefix))) this.refresh();
+    };
+    globalThis.addEventListener?.('storage', onStorage);
+    inject(DestroyRef).onDestroy(() => globalThis.removeEventListener?.('storage', onStorage));
   }
 
   refresh(): void {
-    this.sessionsSignal.set(this.readSessions());
+    const prefix = this.storagePrefix();
+    if (!prefix) return;
+    try {
+      const storage = globalThis.localStorage;
+      const sessions: LiveGameSession[] = [];
+      for (let index = 0; index < storage.length; index++) {
+        const key = storage.key(index);
+        if (!key?.startsWith(prefix)) continue;
+        const session = this.parseSession(Number(key.slice(prefix.length)), storage.getItem(key));
+        if (session) sessions.push(session);
+      }
+      this.sessionsSignal.set(sessions.sort((a, b) => a.startedAt.localeCompare(b.startedAt)));
+    } catch {
+      // Keep any drafts held in memory for this session when storage is unavailable.
+    }
   }
 
   get(gameId: number): LiveGameSession | null {
-    return this.readSession(this.storageKey(gameId));
+    return this.sessions().find((session) => session.gameId === gameId) ?? null;
   }
 
   start(session: LiveGameSession): void {
@@ -43,112 +61,62 @@ export class LiveSessionTrackerService {
 
   updateNotes(gameId: number, notes: string): void {
     const session = this.get(gameId);
-    if (!session) {
-      return;
-    }
-
-    this.writeSession({ ...session, notes });
+    if (session) this.writeSession({ ...session, notes });
   }
 
   clear(gameId: number | null | undefined): void {
-    if (!gameId) {
-      return;
-    }
-
+    const prefix = this.storagePrefix();
+    if (!gameId || !prefix || this.scope.offline()) return;
+    this.sessionsSignal.update((sessions) => sessions.filter((session) => session.gameId !== gameId));
     try {
-      globalThis.localStorage?.removeItem(this.storageKey(gameId));
+      globalThis.localStorage?.removeItem(prefix + gameId);
     } catch {
-      // Nothing to clear when storage is unavailable.
+      // The draft was removed from memory.
     }
-
-    this.refresh();
   }
 
   durationSeconds(session: Pick<LiveGameSession, 'startedAt'>, nowMs = Date.now()): number {
     const started = new Date(session.startedAt);
-    return Number.isNaN(started.getTime())
-      ? 0
-      : Math.max(0, Math.floor((nowMs - started.getTime()) / 1000));
+    return Number.isNaN(started.getTime()) ? 0 : Math.max(0, Math.floor((nowMs - started.getTime()) / 1000));
   }
 
   private writeSession(session: LiveGameSession): void {
+    const prefix = this.storagePrefix();
+    if (!prefix || this.scope.offline()) return;
+    this.sessionsSignal.update((sessions) =>
+      [...sessions.filter((item) => item.gameId !== session.gameId), session]
+        .sort((a, b) => a.startedAt.localeCompare(b.startedAt))
+    );
     try {
-      globalThis.localStorage?.setItem(this.storageKey(session.gameId), JSON.stringify(session));
+      globalThis.localStorage?.setItem(prefix + session.gameId, JSON.stringify(session));
     } catch {
-      // Live tracking still works for the current page when storage is blocked.
+      // The draft remains available in memory for this session.
     }
-
-    this.refresh();
   }
 
-  private readSessions(): LiveGameSession[] {
-    const storage = globalThis.localStorage;
-    if (!storage) {
-      return [];
-    }
-
-    const sessions: LiveGameSession[] = [];
+  private parseSession(gameId: number, raw: string | null): LiveGameSession | null {
+    if (!raw || !Number.isInteger(gameId) || gameId <= 0) return null;
     try {
-      for (let index = 0; index < storage.length; index++) {
-        const key = storage.key(index);
-        if (!key?.startsWith(STORAGE_PREFIX)) {
-          continue;
-        }
-
-        const session = this.readSession(key);
-        if (session) {
-          sessions.push(session);
-        }
-      }
-    } catch {
-      return [];
-    }
-
-    return sessions.sort((a, b) => a.startedAt.localeCompare(b.startedAt));
-  }
-
-  private readSession(key: string): LiveGameSession | null {
-    let raw: string | null = null;
-    try {
-      raw = globalThis.localStorage?.getItem(key) ?? null;
-    } catch {
-      raw = null;
-    }
-    if (!raw) {
-      return null;
-    }
-
-    const gameId = Number(key.slice(STORAGE_PREFIX.length));
-    if (!Number.isInteger(gameId) || gameId <= 0) {
-      return null;
-    }
-
-    try {
-      const snapshot = JSON.parse(raw) as Partial<LiveGameSession>;
-      const myGameId = Number(snapshot.myGameId);
-      const startedAt = typeof snapshot.startedAt === 'string' ? snapshot.startedAt : '';
-      const started = new Date(startedAt);
-      if (!Number.isInteger(myGameId) || myGameId <= 0 || Number.isNaN(started.getTime())) {
-        this.clear(gameId);
+      const session = JSON.parse(raw) as Partial<LiveGameSession> | null;
+      const myGameId = session?.myGameId;
+      const started = new Date(session?.startedAt ?? '');
+      if (typeof myGameId !== 'number' || !Number.isInteger(myGameId) || myGameId <= 0 || Number.isNaN(started.getTime())) {
         return null;
       }
-
       return {
         gameId,
         myGameId,
         startedAt: started.toISOString(),
-        gameName: typeof snapshot.gameName === 'string' && snapshot.gameName.trim().length
-          ? snapshot.gameName
-          : null,
-        notes: typeof snapshot.notes === 'string' ? snapshot.notes : '',
+        gameName: session?.gameName?.trim() || null,
+        notes: typeof session?.notes === 'string' ? session.notes : '',
       };
     } catch {
-      this.clear(gameId);
       return null;
     }
   }
 
-  private storageKey(gameId: number): string {
-    return `${STORAGE_PREFIX}${gameId}`;
+  private storagePrefix(): string | null {
+    const owner = this.scope.owner();
+    return owner === null ? null : STORAGE_PREFIX + encodeURIComponent(owner) + ':';
   }
 }

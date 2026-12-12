@@ -1,3 +1,4 @@
+import { SessionScope } from 'src/app/core/auth/services/session-scope.service';
 import { SpyObj, createSpyObj } from 'src/app/testing/vitest-helpers';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Location } from '@angular/common';
@@ -98,6 +99,7 @@ describe('MyGameDetailsPage', () => {
       ],
     });
 
+    TestBed.inject(SessionScope).open('account-a', false);
     fixture = TestBed.createComponent(MyGameDetailsPage);
     component = fixture.componentInstance;
   }
@@ -264,7 +266,7 @@ describe('MyGameDetailsPage', () => {
 
   it('restores an active live session for the current library entry', async () => {
     const game = makeGame({ id: 42, name: 'Hades', myGames: makeMyGame(7, 42) });
-    window.localStorage.setItem('luminapath.liveSession.games.42', JSON.stringify({
+    window.localStorage.setItem('luminapath.liveSession.games.v2:account-a:42', JSON.stringify({
       startedAt: '2026-05-26T10:00:00.000Z',
       myGameId: 7,
       notes: 'Paused at Elysium',

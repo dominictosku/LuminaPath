@@ -5,6 +5,7 @@ import { PaginateResult } from 'src/app/core/entities/paginatedResult';
 import { Game } from 'src/app/features/games/models/games.model';
 import { GameService } from 'src/app/features/games/services/game.service';
 import { GamingSessionService } from 'src/app/features/planning/services/gaming-session.service';
+import { SessionScope } from 'src/app/core/auth/services/session-scope.service';
 import { NotificationsService } from './notifications.service';
 
 describe('NotificationsService', () => {
@@ -27,6 +28,7 @@ describe('NotificationsService', () => {
         { provide: GamingSessionService, useValue: sessionService },
       ],
     });
+    TestBed.inject(SessionScope).open('test-user', false);
     service = TestBed.inject(NotificationsService);
   });
 
@@ -52,5 +54,22 @@ describe('NotificationsService', () => {
     service.load().subscribe();
 
     expect(gameService.getAll).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps history and preferences in their original scope when the account changes', () => {
+    const scope = TestBed.inject(SessionScope);
+    service.setCategoryEnabled('quests', false);
+    sessionService.list.mockReturnValueOnce(of([{
+      id: 1, gameName: 'Private session', scheduledAt: new Date().toISOString(), durationMinutes: 30,
+    } as never]));
+    service.load().subscribe();
+
+    scope.open('another-user', false);
+    service.loadFeed().subscribe((items) => expect(items).toEqual([]));
+    expect(service.preferences().find((item) => item.id === 'quests')?.enabled).toBe(true);
+
+    scope.open('test-user', false);
+    service.loadFeed().subscribe((items) => expect(items[0]?.title).toContain('Private session'));
+    expect(service.preferences().find((item) => item.id === 'quests')?.enabled).toBe(false);
   });
 });

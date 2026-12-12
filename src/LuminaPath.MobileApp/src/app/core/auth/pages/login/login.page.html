@@ -127,7 +127,11 @@
           </div>
         }
 
-        <button type="submit" class="sign-in-btn" [disabled]="isSubmitting">
+        @if (logoutPending()) {
+          <p role="status">Sign-out is pending. Reconnect and finish signing out before signing in again.</p>
+          <button type="button" class="sign-in-btn" [disabled]="isSubmitting" (click)="retryLogout()">Retry sign-out</button>
+        }
+        <button type="submit" class="sign-in-btn" [disabled]="isSubmitting || logoutPending()">
           <span class="btn-text">{{ isSubmitting ? (twoFactorRequired ? 'Verifying...' : 'Signing in...') : (twoFactorRequired ? 'Verify code' : 'Sign in') }}</span>
 
         </button>

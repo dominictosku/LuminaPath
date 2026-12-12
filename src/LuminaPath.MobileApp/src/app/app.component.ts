@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, HostBinding, inject, OnInit, Renderer2, effect, signal } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
 import { AuthService } from './core/auth/services/auth.service';
-import { IonApp, IonRouterOutlet, Platform, ToastController } from '@ionic/angular/standalone';
+import { IonApp, IonRouterOutlet, NavController, Platform, ToastController } from '@ionic/angular/standalone';
 import { App } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { NavBarComponent } from './shared/components/navigation/nav-bar/nav-bar.component'
@@ -11,12 +11,13 @@ import { GlobalSearchComponent } from './shared/components/global-search/global-
 import { OfflineBannerComponent } from './shared/components/offline-banner/offline-banner.component';
 import { ReleaseNotificationService } from './shared/services/release-notification.service';
 import { NavigationEnd, Router } from '@angular/router';
-import { filter } from 'rxjs';
+import { filter, fromEvent, merge, switchMap } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { shouldHideAppNavigation } from './shared/utils/app-shell-navigation';
 import { MediaModeService } from './shared/services/media-mode.service';
 import { registerAppIcons } from './shared/icons/register-icons';
 import { ThemePreferenceService } from './shared/services/theme-preference.service';
+import { isCachedRoute } from './core/guards/auth.guard';
 
 /**
  * Paths that count as "top-level" for back-button purposes — pressing back
@@ -56,12 +57,16 @@ export class AppComponent implements OnInit {
   private document = inject<Document>(DOCUMENT);
   private platform = inject(Platform);
   private toastCtrl = inject(ToastController);
+  private navigation = inject(NavController);
+  private auth = inject(AuthService);
 
   private destroyRef = inject(DestroyRef);
 
   title = 'web-app';
   darkMode = this.themePreference.darkMode;
-  readonly isAuthenticated = inject(AuthService).isAuthenticated;
+  readonly isAuthenticated = this.auth.isAuthenticated;
+  readonly offline = this.auth.offline;
+  readonly isAuthPage = signal(false);
   showShellNavigation = signal<boolean>(true);
 
   /** Set when the user taps back on a root page; cleared after 2 s. */
@@ -88,6 +93,26 @@ export class AppComponent implements OnInit {
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe((event) => this.updateShellState(event.urlAfterRedirects));
+
+    const window = this.document.defaultView;
+    if (window) {
+      fromEvent<StorageEvent>(window, 'storage').pipe(takeUntilDestroyed(this.destroyRef)).subscribe((event) => {
+        if (this.auth.handleStorageChange(event)) {
+          void this.navigation.navigateRoot(['/auth/login'], { replaceUrl: true });
+        }
+      });
+      merge(fromEvent(window, 'online'), fromEvent(window, 'offline')).pipe(
+        filter(() => this.isAuthenticated()),
+        switchMap(() => this.auth.refreshSession()),
+        takeUntilDestroyed(this.destroyRef),
+      ).subscribe((authenticated) => {
+        if (!authenticated) {
+          void this.navigation.navigateRoot(['/auth/login'], { replaceUrl: true });
+        } else if (this.offline() && !isCachedRoute(this.router.url)) {
+          void this.navigation.navigateRoot(['/home'], { replaceUrl: true });
+        }
+      });
+    }
 
     this.registerAndroidBackButton();
   }
@@ -157,6 +182,7 @@ export class AppComponent implements OnInit {
   }
 
   private updateShellState(url: string): void {
+    this.isAuthPage.set(url.startsWith('/auth/'));
     this.showShellNavigation.set(!shouldHideAppNavigation(url));
   }
 

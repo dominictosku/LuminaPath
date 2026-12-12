@@ -1,9 +1,11 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { finalizePwaCache } from './finalize-pwa-cache.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const output = resolve(root, 'src/LuminaPath.MobileApp/www');
+finalizePwaCache(output);
 // Angular emits this beside browser/, so explicitly include it in nginx and APK assets.
 const licenses = resolve(output, '3rdpartylicenses.txt');
 if (existsSync(licenses)) {

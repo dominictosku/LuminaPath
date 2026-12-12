@@ -1,10 +1,10 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 
 import { FormsModule } from '@angular/forms';
-import { IonContent } from '@ionic/angular/standalone';
+import { IonContent, NavController } from '@ionic/angular/standalone';
 import { Credentials } from 'src/app/core/auth/models/user.model';
 import { AuthService } from '../../services/auth.service';
-import { Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ApiEndpointService } from 'src/app/shared/services/api-endpoint.service';
 
@@ -17,7 +17,7 @@ import { ApiEndpointService } from 'src/app/shared/services/api-endpoint.service
 })
 export class LoginPage implements OnInit {
   private authService = inject(AuthService);
-  private route = inject(Router);
+  private navigation = inject(NavController);
   private apiEndpoint = inject(ApiEndpointService);
   private readonly cdr = inject(ChangeDetectorRef);
 
@@ -32,13 +32,15 @@ export class LoginPage implements OnInit {
   apiEndpointDraft = '';
   currentApiEndpoint = '';
   apiSettingsMessage = '';
+  readonly logoutPending = this.authService.logoutPending;
 
   ngOnInit() {
     this.currentApiEndpoint = this.apiEndpoint.endpoint();
     this.apiEndpointDraft = this.currentApiEndpoint;
   }
 
-  async login(){
+  async login() {
+    if (this.isSubmitting || this.logoutPending()) return;
     this.errorMessage = '';
 
     const validationMessage = this.validateLoginInput();
@@ -60,9 +62,23 @@ export class LoginPage implements OnInit {
       }
 
       this.clearSensitiveFields();
-      this.route.navigate(['/home']);
+      await this.navigation.navigateRoot(['/home'], { replaceUrl: true });
     } catch (error: unknown) {
       this.errorMessage = this.resolveLoginErrorMessage(error);
+    } finally {
+      this.isSubmitting = false;
+      this.cdr.markForCheck();
+    }
+  }
+
+  async retryLogout(): Promise<void> {
+    if (this.isSubmitting) return;
+    this.isSubmitting = true;
+    this.errorMessage = '';
+    try {
+      await firstValueFrom(this.authService.logout());
+    } catch {
+      this.errorMessage = 'Could not contact the server to sign out. Reconnect and try again.';
     } finally {
       this.isSubmitting = false;
       this.cdr.markForCheck();
@@ -113,20 +129,22 @@ export class LoginPage implements OnInit {
   }
 
   saveApiEndpoint() {
+    if (this.isSubmitting) return;
     this.currentApiEndpoint = this.apiEndpoint.setEndpoint(this.apiEndpointDraft);
     this.apiEndpointDraft = this.currentApiEndpoint;
     this.apiSettingsMessage = 'API server saved.';
     this.errorMessage = '';
-    this.backToPasswordLogin();
+    this.clearSensitiveFields();
     this.authService.clearSession();
   }
 
   resetApiEndpoint() {
+    if (this.isSubmitting) return;
     this.currentApiEndpoint = this.apiEndpoint.resetEndpoint();
     this.apiEndpointDraft = this.currentApiEndpoint;
     this.apiSettingsMessage = 'Default API server restored.';
     this.errorMessage = '';
-    this.backToPasswordLogin();
+    this.clearSensitiveFields();
     this.authService.clearSession();
   }
 

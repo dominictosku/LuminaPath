@@ -8,6 +8,7 @@ describe('RequestCache', () => {
     _resetIdbForTests();
     await idbClear();
     cache = new RequestCache();
+    cache.openScope('account');
   });
 
   describe('get / set', () => {
@@ -111,7 +112,7 @@ describe('RequestCache', () => {
      *  than a hardcoded timeout. */
     async function waitForIdbValue<T>(key: string, expected: T, attempts = 20): Promise<T | null> {
       for (let i = 0; i < attempts; i++) {
-        const record = await idbGet<T>(key);
+        const record = await idbGet<T>('v2:account:' + key);
         if (record && JSON.stringify(record.data) === JSON.stringify(expected)) {
           return record.data;
         }
@@ -134,6 +135,7 @@ describe('RequestCache', () => {
       // Fresh instance — simulates a cold app boot.
       _resetIdbForTests();
       const next = new RequestCache();
+      next.openScope('account');
       expect(next.get('home:v1')).toBeUndefined();
       await next.hydrate();
       expect(next.get<{ hello: string }>('home:v1')).toEqual({ hello: 'world' });
@@ -145,9 +147,22 @@ describe('RequestCache', () => {
 
       _resetIdbForTests();
       const next = new RequestCache();
+      next.openScope('account');
       next.set('home:v1', 'live');
       await next.hydrate();
       expect(next.get<string>('home:v1')).toBe('live');
+    });
+
+    it('ignores unscoped snapshots and snapshots owned by another account', async () => {
+      cache.set('home:v1', 'first account');
+      await waitForIdbValue('home:v1', 'first account');
+      cache.openScope('other-server/other-account');
+      await cache.hydrate();
+      expect(cache.get('home:v1')).toBeUndefined();
+
+      cache.openScope('account');
+      await cache.hydrate();
+      expect(cache.get('home:v1')).toBe('first account');
     });
 
     it('clear() wipes the IDB store', async () => {
@@ -184,7 +199,7 @@ describe('RequestCache', () => {
       }
       expect(homeV1).toBeNull();
       expect(homeMetrics).toBeNull();
-      expect((await idbGet<number>('statistic:v1'))?.data).toBe(3);
+      expect((await idbGet<number>('v2:account:statistic:v1'))?.data).toBe(3);
     });
   });
 });

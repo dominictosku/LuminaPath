@@ -1,14 +1,15 @@
 
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import {
   IonButton,
   IonContent,
   IonIcon,
   IonToggle,
+  NavController,
 } from '@ionic/angular/standalone';
-import { firstValueFrom, finalize } from 'rxjs';
+import { catchError, firstValueFrom, finalize, of } from 'rxjs';
 import { AuthService } from 'src/app/core/auth/services/auth.service';
 import { DataExportService } from 'src/app/shared/services/data-export.service';
 import { ReleaseNotificationService } from 'src/app/shared/services/release-notification.service';
@@ -46,7 +47,7 @@ export class SettingsPage {
   private themePreference = inject(ThemePreferenceService);
   private requestCache = inject(RequestCache);
   private authService = inject(AuthService);
-  private router = inject(Router);
+  private navigation = inject(NavController);
   private readonly cdr = inject(ChangeDetectorRef);
 
   passwordDraft = {
@@ -160,7 +161,7 @@ export class SettingsPage {
     this.offlineCacheState = 'working';
     this.offlineCacheMessage = '';
     try {
-      this.requestCache.clear();
+      await this.requestCache.clear();
       this.offlineCacheMessage = 'Offline cache cleared.';
     } catch {
       this.offlineCacheMessage = 'Could not clear the offline cache.';
@@ -176,17 +177,11 @@ export class SettingsPage {
     this.isLoggingOut = true;
     this.cdr.markForCheck();
     this.authService.logout()
-      .pipe(finalize(() => {
+      .pipe(catchError(() => of(undefined)), finalize(() => {
         this.isLoggingOut = false;
         this.cdr.markForCheck();
       }))
-      .subscribe({
-        next: () => this.router.navigate(['/auth/login'], { replaceUrl: true }),
-        error: () => {
-          this.authService.clearSession();
-          this.router.navigate(['/auth/login'], { replaceUrl: true });
-        },
-      });
+      .subscribe(() => void this.navigation.navigateRoot(['/auth/login'], { replaceUrl: true }));
   }
 }
 

@@ -96,20 +96,22 @@ export async function idbDelete(key: string): Promise<void> {
 }
 
 /** Wipe the entire store. Used on sign-out and from the Settings "clear" action. */
-export async function idbClear(): Promise<void> {
+export async function idbClear(prefix?: string): Promise<void> {
   const db = await openDb();
   if (!db) return;
-  await promisifyRequest(tx(db, 'readwrite').clear());
+  const store = tx(db, 'readwrite');
+  await promisifyRequest(prefix ? store.delete(keyRange(prefix)) : store.clear());
 }
 
 /** Return all entries. Used to hydrate the in-memory cache on startup. */
-export async function idbAll(): Promise<{ key: string; data: unknown; fetchedAt: number }[]> {
+export async function idbAll(prefix?: string): Promise<{ key: string; data: unknown; fetchedAt: number }[]> {
   const db = await openDb();
   if (!db) return [];
 
   const store = tx(db, 'readonly');
-  const keysReq = store.getAllKeys();
-  const valuesReq = store.getAll();
+  const range = prefix ? keyRange(prefix) : undefined;
+  const keysReq = store.getAllKeys(range);
+  const valuesReq = store.getAll(range);
 
   const [keys, values] = await Promise.all([
     promisifyRequest<IDBValidKey[]>(keysReq),
@@ -126,6 +128,10 @@ export async function idbAll(): Promise<{ key: string; data: unknown; fetchedAt:
     entries.push({ key, data: value.data, fetchedAt: Number(value.fetchedAt) || 0 });
   }
   return entries;
+}
+
+function keyRange(prefix: string): IDBKeyRange {
+  return IDBKeyRange.bound(prefix, prefix + '\uffff');
 }
 
 /** Internal: reset the cached connection. Exposed for tests. */

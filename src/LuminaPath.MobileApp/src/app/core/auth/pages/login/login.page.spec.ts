@@ -18,6 +18,7 @@ describe('LoginPage', () => {
   beforeEach(async () => {
     authService = createSpyObj<AuthService>([
       'login',
+      'logoutPending',
       'clearSession',
       'getLoginBlockedReason',
     ]);
@@ -75,7 +76,7 @@ describe('LoginPage', () => {
     const payload = authService.login.mock.lastCall![0] as Credentials;
     expect(payload.twoFactorCode).toBe('123456');
     expect(payload.twoFactorRecoveryCode).toBeUndefined();
-    expect(navigateSpy).toHaveBeenCalledWith(['/home']);
+    expect(navigateSpy).toHaveBeenCalledWith(['/home'], expect.objectContaining({ replaceUrl: true }));
   });
 
   it('submits a normalized recovery code when recovery mode is selected', async () => {

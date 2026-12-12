@@ -84,4 +84,26 @@ test.describe('LuminaPath smoke E2E', () => {
     await expect(page.locator('app-settings')).toBeVisible();
     await expect(page.locator('app-library-import-card')).toBeVisible();
   });
+
+  test('reopens a verified account in read-only mode when its API is unreachable', async ({ page }) => {
+    let unreachable = false;
+    await page.route('**/api/**', async (route) => {
+      if (unreachable) return route.abort('internetdisconnected');
+      const url = new URL(route.request().url());
+      const body = url.pathname.endsWith('/manage/info') ? { email: 'offline@example.test' }
+        : url.pathname.endsWith('/manage/roles') ? { roles: ['Administrator'] }
+        : [];
+      return route.fulfill({ status: 200, json: body });
+    });
+
+    await page.goto('/home');
+    await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeVisible();
+    unreachable = true;
+
+    await page.goto('/settings');
+    await expect(page).toHaveURL(/\/home$/);
+    await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeVisible();
+    await expect(page.getByText('Cached pages are available in read-only mode.')).toBeVisible();
+    await expect(page.locator('app-ai-chat')).toHaveCount(0);
+  });
 });

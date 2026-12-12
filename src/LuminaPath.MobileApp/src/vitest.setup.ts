@@ -30,6 +30,13 @@ if (typeof window !== 'undefined' && typeof window.matchMedia !== 'function') {
 
 if (typeof globalThis !== 'undefined' && !('indexedDB' in globalThis)) {
   const databases = new Map<string, Map<string, Map<string, unknown>>>();
+  type KeyRange = { includes(key: string): boolean };
+  Object.defineProperty(globalThis, 'IDBKeyRange', {
+    configurable: true,
+    value: {
+      bound: (lower: string, upper: string): KeyRange => ({ includes: (key) => lower <= key && key <= upper }),
+    },
+  });
 
   const makeRequest = <T>(compute: () => T): IDBRequest<T> => {
     const req = {
@@ -82,9 +89,10 @@ if (typeof globalThis !== 'undefined' && !('indexedDB' in globalThis)) {
                   store.set(key, structuredClone(value));
                   return key;
                 }),
-              delete: (key: string) =>
+              delete: (key: string | KeyRange) =>
                 makeRequest(() => {
-                  store.delete(key);
+                  if (typeof key === 'string') store.delete(key);
+                  else for (const item of store.keys()) if (key.includes(item)) store.delete(item);
                   return undefined;
                 }),
               clear: () =>
@@ -92,8 +100,9 @@ if (typeof globalThis !== 'undefined' && !('indexedDB' in globalThis)) {
                   store.clear();
                   return undefined;
                 }),
-              getAllKeys: () => makeRequest(() => Array.from(store.keys())),
-              getAll: () => makeRequest(() => Array.from(store.values()).map((v) => structuredClone(v))),
+              getAllKeys: (range?: KeyRange) => makeRequest(() => [...store.keys()].filter((key) => !range || range.includes(key))),
+              getAll: (range?: KeyRange) => makeRequest(() =>
+                [...store.entries()].filter(([key]) => !range || range.includes(key)).map(([, value]) => structuredClone(value))),
             };
           },
         }),

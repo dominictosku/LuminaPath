@@ -1,6 +1,8 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Capacitor } from '@capacitor/core';
 import { LocalNotifications, ScheduleOptions } from '@capacitor/local-notifications';
+import { SessionScope } from 'src/app/core/auth/services/session-scope.service';
 
 export interface ReleaseNotificationGame {
   id: number;
@@ -20,8 +22,18 @@ const REMINDER_OFFSETS: Record<ReminderKind, number> = {
 
 @Injectable({ providedIn: 'root' })
 export class ReleaseNotificationService {
+  private readonly session = inject(SessionScope);
   private permissionGranted: boolean | null = null;
   private channelEnsured = false;
+  private work = Promise.resolve();
+  private scopeRevision = 0;
+
+  constructor() {
+    this.session.changed$.pipe(takeUntilDestroyed()).subscribe(() => {
+      this.scopeRevision++;
+      void this.clearAll();
+    });
+  }
 
   async init(): Promise<void> {
     if (!this.isSupported()) {
@@ -32,7 +44,15 @@ export class ReleaseNotificationService {
     await this.ensureChannel();
   }
 
-  async syncForGames(games: ReleaseNotificationGame[]): Promise<void> {
+  syncForGames(games: ReleaseNotificationGame[]): Promise<void> {
+    const revision = this.scopeRevision;
+    return this.enqueue(async () => {
+      if (revision !== this.scopeRevision || !this.session.owner() || this.session.offline()) return;
+      await this.scheduleForGames(games);
+    });
+  }
+
+  private async scheduleForGames(games: ReleaseNotificationGame[]): Promise<void> {
     if (!this.isSupported()) {
       return;
     }
@@ -43,7 +63,7 @@ export class ReleaseNotificationService {
     }
 
     await this.ensureChannel();
-    await this.cancelTracked();
+    if (!await this.cancelTracked()) return;
 
     const now = Date.now();
     const schedule: ScheduleOptions['notifications'] = [];
@@ -92,11 +112,17 @@ export class ReleaseNotificationService {
     this.persistIds(scheduledIds);
   }
 
-  async clearAll(): Promise<void> {
-    if (!this.isSupported()) {
-      return;
-    }
-    await this.cancelTracked();
+  clearAll(): Promise<void> {
+    return this.enqueue(async () => {
+      if (this.isSupported()) await this.cancelTracked();
+    });
+  }
+
+  private enqueue(action: () => Promise<void>): Promise<void> {
+    this.work = this.work.then(action).catch((error: unknown) => {
+      console.warn('Could not update release notifications', error);
+    });
+    return this.work;
   }
 
   private async ensurePermission(): Promise<boolean> {
@@ -140,10 +166,10 @@ export class ReleaseNotificationService {
     this.channelEnsured = true;
   }
 
-  private async cancelTracked(): Promise<void> {
+  private async cancelTracked(): Promise<boolean> {
     const ids = this.readIds();
     if (ids.length === 0) {
-      return;
+      return true;
     }
 
     try {
@@ -152,9 +178,11 @@ export class ReleaseNotificationService {
       });
     } catch (error) {
       console.warn('Failed to cancel release notifications', error);
+      return false;
     }
 
     this.persistIds([]);
+    return true;
   }
 
   private notificationId(gameId: number, kind: ReminderKind): number {
@@ -184,6 +212,7 @@ export class ReleaseNotificationService {
   }
 
   private isSupported(): boolean {
+    if (!Capacitor.isNativePlatform() && globalThis.navigator?.onLine === false) return false;
     return Capacitor.isPluginAvailable('LocalNotifications');
   }
 }

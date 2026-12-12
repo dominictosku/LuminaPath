@@ -1,5 +1,7 @@
 import { Injectable, inject } from '@angular/core';
-import { Observable, catchError, combineLatest, finalize, map, of, shareReplay } from 'rxjs';
+import { Observable, catchError, combineLatest, finalize, map, of, shareReplay, takeUntil } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { SessionScope } from 'src/app/core/auth/services/session-scope.service';
 import { startOfDay } from 'src/app/shared/utils/date-helpers';
 import { Game } from 'src/app/features/games/models/games.model';
 import { GameService } from 'src/app/features/games/services/game.service';
@@ -36,8 +38,8 @@ const POST_RELEASE_WINDOW_DAYS = 3;
 const MAX_ITEMS = 6;
 const MAX_HISTORY_ITEMS = 60;
 const ACTIVE_CACHE_TTL_MS = 60_000;
-const PREFS_KEY = 'luminapath.notification-preferences.v1';
-const HISTORY_KEY = 'luminapath.notification-history.v1';
+const PREFS_KEY = 'luminapath.notification-preferences.v2';
+const HISTORY_KEY = 'luminapath.notification-history.v2';
 
 const CATEGORY_DEFINITIONS: Omit<NotificationCategoryPreference, 'enabled'>[] = [
   {
@@ -76,11 +78,16 @@ type NotificationPreferenceState = Partial<Record<NotificationCategory, boolean>
 
 @Injectable({ providedIn: 'root' })
 export class NotificationsService {
+  private session = inject(SessionScope);
   private gameService = inject(GameService);
   private sessionService = inject(GamingSessionService);
   private cachedActiveItems: NotificationItem[] | null = null;
   private cachedActiveAt = 0;
   private inFlightActive$: Observable<NotificationItem[]> | null = null;
+
+  constructor() {
+    this.session.changed$.pipe(takeUntilDestroyed()).subscribe(() => this.invalidate());
+  }
 
   load(forceRefresh = false): Observable<NotificationItem[]> {
     return this.loadActive(MAX_ITEMS, forceRefresh);
@@ -89,9 +96,11 @@ export class NotificationsService {
   invalidate(): void {
     this.cachedActiveItems = null;
     this.cachedActiveAt = 0;
+    this.inFlightActive$ = null;
   }
 
   loadActive(limit?: number, forceRefresh = false): Observable<NotificationItem[]> {
+    if (!this.session.owner() || this.session.offline()) return of([]);
     const slice = (items: NotificationItem[]) => items.slice(0, limit ?? items.length);
 
     if (
@@ -127,10 +136,11 @@ export class NotificationsService {
         this.cachedActiveAt = Date.now();
         return activeItems.sort((a, b) => a.sortAt - b.sortAt);
       }),
+      takeUntil(this.session.changed$),
       finalize(() => {
-        this.inFlightActive$ = null;
+        if (this.inFlightActive$ === request$) this.inFlightActive$ = null;
       }),
-      shareReplay(1),
+      shareReplay({ bufferSize: 1, refCount: true }),
     );
 
     this.inFlightActive$ = request$;
@@ -298,8 +308,10 @@ export class NotificationsService {
   }
 
   private readPreferenceState(): NotificationPreferenceState {
+    const key = this.storageKey(PREFS_KEY);
+    if (!key) return {};
     try {
-      const raw = localStorage.getItem(PREFS_KEY);
+      const raw = localStorage.getItem(key);
       if (!raw) return {};
       const parsed = JSON.parse(raw);
       if (!parsed || typeof parsed !== 'object') return {};
@@ -317,16 +329,20 @@ export class NotificationsService {
   }
 
   private writePreferenceState(state: NotificationPreferenceState): void {
+    const key = this.storageKey(PREFS_KEY);
+    if (!key || this.session.offline()) return;
     try {
-      localStorage.setItem(PREFS_KEY, JSON.stringify(state));
+      localStorage.setItem(key, JSON.stringify(state));
     } catch {
       // ignore private mode / quota errors
     }
   }
 
   private readHistory(): NotificationItem[] {
+    const key = this.storageKey(HISTORY_KEY);
+    if (!key) return [];
     try {
-      const raw = localStorage.getItem(HISTORY_KEY);
+      const raw = localStorage.getItem(key);
       if (!raw) return [];
       const parsed = JSON.parse(raw);
       if (!Array.isArray(parsed)) return [];
@@ -351,9 +367,16 @@ export class NotificationsService {
     }
   }
 
+  private storageKey(prefix: string): string | null {
+    const owner = this.session.owner();
+    return owner === null ? null : `${prefix}:${encodeURIComponent(owner)}`;
+  }
+
   private writeHistory(items: NotificationItem[]): void {
+    const key = this.storageKey(HISTORY_KEY);
+    if (!key || this.session.offline()) return;
     try {
-      localStorage.setItem(HISTORY_KEY, JSON.stringify(items));
+      localStorage.setItem(key, JSON.stringify(items));
     } catch {
       // ignore private mode / quota errors
     }

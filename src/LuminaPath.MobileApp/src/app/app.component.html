@@ -2,9 +2,9 @@
   <app-error-banner />
   <app-offline-banner />
   <app-nav-bar />
-  <app-global-search />
-  <ion-router-outlet [class.app-router-outlet--detail]="!showShellNavigation()" [class.app-router-outlet--offset]="showShellNavigation()"></ion-router-outlet>
-  @if (isAuthenticated()) {
+  <ion-router-outlet [style.visibility]="isAuthPage() || isAuthenticated() ? null : 'hidden'" [class.app-router-outlet--detail]="!showShellNavigation()" [class.app-router-outlet--offset]="showShellNavigation()"></ion-router-outlet>
+  @if (isAuthenticated() && !offline()) {
+    <app-global-search />
     <app-ai-chat [class.ai-chat--above-tabs]="showShellNavigation()" />
   }
 </ion-app>

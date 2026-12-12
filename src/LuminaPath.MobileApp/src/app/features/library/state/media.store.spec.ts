@@ -2,6 +2,8 @@ import { SpyObj, createSpyObj } from 'src/app/testing/vitest-helpers';
 import { TestBed } from '@angular/core/testing';
 import { of, Subject, throwError } from 'rxjs';
 
+import { SessionScope } from 'src/app/core/auth/services/session-scope.service';
+import { RequestCache } from 'src/app/shared/services/request-cache.service';
 import { MediaStore } from './media.store';
 import { MediaLibraryFacade } from '../services/media-library.facade';
 import { MediaModeService } from 'src/app/shared/services/media-mode.service';
@@ -66,6 +68,8 @@ describe('MediaStore', () => {
     TestBed.configureTestingModule({
       providers: [{ provide: MediaLibraryFacade, useValue: facade }],
     });
+    TestBed.inject(SessionScope).open('account-a', false);
+    TestBed.inject(RequestCache).openScope('account-a');
     store = TestBed.inject(MediaStore);
     mediaMode = TestBed.inject(MediaModeService);
   });
@@ -103,6 +107,21 @@ describe('MediaStore', () => {
   });
 
   describe('request ordering and query isolation', () => {
+    it('resets entities immediately and ignores a response from a previous account', async () => {
+      facade.getAll.mockReturnValueOnce(of(pageOf([makeItem({ id: 1 })])));
+      await store.loadCatalog();
+      const delayed = new Subject<PaginateResult<MediaItem>>();
+      facade.getAll.mockReturnValueOnce(delayed);
+      const previous = store.loadCatalog();
+
+      TestBed.inject(SessionScope).open('account-b', false);
+      expect(store.items()).toEqual([]);
+      expect(store.matchesCatalog()).toBe(false);
+
+      delayed.next(pageOf([makeItem({ id: 2 })]));
+      await previous;
+      expect(store.items()).toEqual([]);
+    });
     it('keeps newer search results when an older request finishes last', async () => {
       const old = new Subject<PaginateResult<MediaItem>>();
       const fresh = new Subject<PaginateResult<MediaItem>>();

@@ -10,10 +10,10 @@ describe('authGuard / authChildGuard', () => {
   let auth: SpyObj<AuthService>;
   let router: SpyObj<Router>;
   const route = {} as ActivatedRouteSnapshot;
-  const state = {} as RouterStateSnapshot;
+  const state = { url: '/home' } as RouterStateSnapshot;
 
   beforeEach(() => {
-    auth = createSpyObj<AuthService>(['isLoggedIn']);
+    auth = createSpyObj<AuthService>(['isLoggedIn', 'offline']);
     router = createSpyObj<Router>(['createUrlTree']);
     router.createUrlTree.mockReturnValue({} as never);
 

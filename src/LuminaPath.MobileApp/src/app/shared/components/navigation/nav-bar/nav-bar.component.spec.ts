@@ -4,6 +4,7 @@ import { provideRouter } from '@angular/router';
 import { IonicModule } from '@ionic/angular';
 import { of } from 'rxjs';
 
+import { SessionScope } from 'src/app/core/auth/services/session-scope.service';
 import { NavBarComponent } from './nav-bar.component';
 import { NotificationsService } from 'src/app/shared/services/notifications.service';
 import { LiveSessionTrackerService } from 'src/app/shared/services/live-session-tracker.service';
@@ -26,6 +27,7 @@ describe('NavBarComponent', () => {
       ],
     }).compileComponents();
 
+    TestBed.inject(SessionScope).open('account-a', false);
     fixture = TestBed.createComponent(NavBarComponent);
     component = fixture.componentInstance;
     liveSessionTracker = TestBed.inject(LiveSessionTrackerService);
@@ -42,7 +44,7 @@ describe('NavBarComponent', () => {
   });
 
   it('shows running live sessions from local storage', () => {
-    window.localStorage.setItem('luminapath.liveSession.games.42', JSON.stringify({
+    window.localStorage.setItem('luminapath.liveSession.games.v2:account-a:42', JSON.stringify({
       gameId: 42,
       myGameId: 7,
       gameName: 'Hades',
@@ -54,5 +56,7 @@ describe('NavBarComponent', () => {
     fixture.detectChanges();
 
     expect(component.liveSessions().length).toBe(1);
+    TestBed.inject(SessionScope).open('account-b', false);
+    expect(component.liveSessions()).toEqual([]);
   });
 });

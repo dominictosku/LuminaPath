@@ -1,9 +1,11 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, HostListener, OnDestroy, OnInit, effect, inject, signal } from '@angular/core';
-import { IonIcon, IonHeader } from '@ionic/angular/standalone';
+import { IonIcon, IonHeader, NavController } from '@ionic/angular/standalone';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { SessionScope } from 'src/app/core/auth/services/session-scope.service';
 import { AuthService } from 'src/app/core/auth/services/auth.service';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
 
-import { Subscription, filter, finalize } from 'rxjs';
+import { Subscription, catchError, filter, finalize, of } from 'rxjs';
 import { NotificationItem, NotificationsService } from 'src/app/shared/services/notifications.service';
 import { shouldHideAppNavigation } from 'src/app/shared/utils/app-shell-navigation';
 import { MediaMode, MediaModeOption, MediaModeService } from 'src/app/shared/services/media-mode.service';
@@ -19,6 +21,7 @@ import { LiveGameSession, LiveSessionTrackerService } from 'src/app/shared/servi
 })
 export class NavBarComponent implements OnInit, OnDestroy {
   private authService = inject(AuthService);
+  private navigation = inject(NavController);
   router = inject(Router);
   private notificationsService = inject(NotificationsService);
   private mediaModeService = inject(MediaModeService);
@@ -34,6 +37,7 @@ export class NavBarComponent implements OnInit, OnDestroy {
   mediaMode: MediaModeOption;
   readonly mediaModes: MediaModeOption[];
   readonly liveSessions = this.liveSessionTracker.sessions;
+  readonly offline = this.authService.offline;
   private readonly liveSessionNow = signal(Date.now());
 
   private routerSub?: Subscription;
@@ -41,6 +45,13 @@ export class NavBarComponent implements OnInit, OnDestroy {
   private liveSessionTimerId: number | null = null;
 
   constructor() {
+    inject(SessionScope).changed$.pipe(takeUntilDestroyed()).subscribe(() => {
+      this.notificationsSub?.unsubscribe();
+      this.notifications = [];
+      this.notificationsLoading = false;
+      this.closeMenus();
+      this.cdr.markForCheck();
+    });
     this.mediaMode = this.mediaModeService.mode();
     this.mediaModes = this.mediaModeService.options;
     effect(() => {
@@ -92,7 +103,7 @@ export class NavBarComponent implements OnInit, OnDestroy {
   }
 
   get showShellNavigation() {
-    return !shouldHideAppNavigation(this.router.url);
+    return this.authService.isAuthenticated() && !shouldHideAppNavigation(this.router.url);
   }
 
   isActive(path: string): boolean {
@@ -141,17 +152,11 @@ export class NavBarComponent implements OnInit, OnDestroy {
     this.isLoggingOut = true;
     this.closeMenus();
     this.authService.logout()
-      .pipe(finalize(() => {
+      .pipe(catchError(() => of(undefined)), finalize(() => {
         this.isLoggingOut = false;
         this.cdr.markForCheck();
       }))
-      .subscribe({
-        next: () => this.router.navigate(['/auth/login'], { replaceUrl: true }),
-        error: () => {
-          this.authService.clearSession();
-          this.router.navigate(['/auth/login'], { replaceUrl: true });
-        },
-      });
+      .subscribe(() => void this.navigation.navigateRoot(['/auth/login'], { replaceUrl: true }));
   }
 
   trackByNotification(_: number, item: NotificationItem): string {

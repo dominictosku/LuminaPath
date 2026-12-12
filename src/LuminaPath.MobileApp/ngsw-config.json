@@ -10,6 +10,18 @@
           "/index.html",
           "/manifest.webmanifest",
           "/*.css",
+          "/assets/icon/favicon.png",
+          "/assets/png/Placeholder.png",
+          "/media/*-latin-wght-normal-*.woff2"
+        ]
+      }
+    },
+    {
+      "name": "code",
+      "installMode": "lazy",
+      "updateMode": "lazy",
+      "resources": {
+        "files": [
           "/*.js"
         ]
       }
@@ -21,6 +33,7 @@
       "resources": {
         "files": [
           "/assets/**",
+          "!/assets/env.js",
           "/media/*.(svg|cur|jpg|jpeg|png|apng|webp|avif|gif|otf|ttf|woff|woff2)"
         ]
       }

@@ -9,7 +9,8 @@ import {
   withEntities,
 } from '@ngrx/signals/entities';
 import { firstValueFrom } from 'rxjs';
-import { AuthService } from 'src/app/core/auth/services/auth.service';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { SessionScope } from 'src/app/core/auth/services/session-scope.service';
 import { MediaFilter } from 'src/app/core/entities/mediaFilter';
 import { MediaModeService } from 'src/app/shared/services/media-mode.service';
 import { RequestCache } from 'src/app/shared/services/request-cache.service';
@@ -73,6 +74,11 @@ export const MediaStore = signalStore(
     const mediaMode = inject(MediaModeService);
     const cache = inject(RequestCache);
     let requestRevision = 0;
+    let sessionRevision = 0;
+    inject(SessionScope).changed$.pipe(takeUntilDestroyed()).subscribe(() => {
+      sessionRevision++;
+      clear();
+    });
     let activeQuery: string | null = null;
     const queryKey = (kind: MediaKind, filter = new MediaFilter()) =>
       `library:query:${kind}:${JSON.stringify({ ...filter, Paging: { ...filter.Paging, PageIndex: 1 } })}`;
@@ -119,6 +125,12 @@ export const MediaStore = signalStore(
           items: store.entities(), page: store.page(), totalPages: store.totalPages(),
         });
       }
+    }
+
+    function clear(): void {
+      ++requestRevision;
+      activeQuery = null;
+      patchState(store, setAllEntities<MediaItem>([]), { ...initialMediaState });
     }
 
     const extractError = (error: unknown) => extractErrorMessage(error, 'Operation failed.');
@@ -197,15 +209,17 @@ export const MediaStore = signalStore(
       /** Add the catalog item to the user's library and patch the cached entity. */
       async addToLibrary(mediaId: number, details: LibraryEntryDetails): Promise<UserMediaEntry> {
         const kind = mediaMode.mode().id;
+        const session = sessionRevision;
         patchState(store, { isMutating: true, error: null });
         try {
           const entry = await firstValueFrom(facade.addToLibrary(mediaId, details));
+          if (session !== sessionRevision) return entry;
           if (store.loadedKind() === kind) patchEntry(mediaId, { libraryEntry: entry });
           patchState(store, { isMutating: false });
           invalidateDerivedCaches();
           return entry;
         } catch (error) {
-          patchState(store, { isMutating: false, error: extractError(error) });
+          if (session === sessionRevision) patchState(store, { isMutating: false, error: extractError(error) });
           throw error;
         }
       },
@@ -217,17 +231,19 @@ export const MediaStore = signalStore(
         details: LibraryEntryDetails,
       ): Promise<UserMediaEntry> {
         const kind = mediaMode.mode().id;
+        const session = sessionRevision;
         patchState(store, { isMutating: true, error: null });
         try {
           const entry = await firstValueFrom(
             facade.updateLibraryEntry(libraryEntryId, mediaId, details),
           );
+          if (session !== sessionRevision) return entry;
           if (store.loadedKind() === kind) patchEntry(mediaId, { libraryEntry: entry });
           patchState(store, { isMutating: false });
           invalidateDerivedCaches();
           return entry;
         } catch (error) {
-          patchState(store, { isMutating: false, error: extractError(error) });
+          if (session === sessionRevision) patchState(store, { isMutating: false, error: extractError(error) });
           throw error;
         }
       },
@@ -235,14 +251,16 @@ export const MediaStore = signalStore(
       /** Remove an item from the user's personal library and keep the catalog card visible. */
       async removeFromLibrary(libraryEntryId: number, mediaId: number): Promise<void> {
         const kind = mediaMode.mode().id;
+        const session = sessionRevision;
         patchState(store, { isMutating: true, error: null });
         try {
           await firstValueFrom(facade.removeFromLibrary(libraryEntryId));
+          if (session !== sessionRevision) return;
           if (store.loadedKind() === kind) patchEntry(mediaId, { libraryEntry: null });
           patchState(store, { isMutating: false });
           invalidateDerivedCaches();
         } catch (error) {
-          patchState(store, { isMutating: false, error: extractError(error) });
+          if (session === sessionRevision) patchState(store, { isMutating: false, error: extractError(error) });
           throw error;
         }
       },
@@ -280,19 +298,12 @@ export const MediaStore = signalStore(
         return store.entityMap()[mediaId];
       },
 
-      /** Reset the cache and all flags. */
-      clear(): void {
-        ++requestRevision;
-        activeQuery = null;
-        patchState(store, setAllEntities<MediaItem>([]), { ...initialMediaState });
-      },
+      clear,
     };
   }),
   withHooks({
     onInit(store) {
       const mediaMode = inject(MediaModeService);
-      const auth = inject(AuthService, { optional: true });
-      let wasAuthenticated = false;
       effect(() => {
         const kind = mediaMode.mode().id;
         untracked(() => {
@@ -300,17 +311,6 @@ export const MediaStore = signalStore(
           if (loaded !== null && loaded !== kind) store.clear();
         });
       });
-      if (auth) {
-        effect(() => {
-          const authenticated = auth.isAuthenticated();
-          untracked(() => {
-            if (wasAuthenticated && !authenticated) {
-              store.clear();
-            }
-            wasAuthenticated = authenticated;
-          });
-        });
-      }
     },
   }),
 );
