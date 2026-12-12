@@ -11,34 +11,24 @@
 @inject ILogger<LoginWith2fa> Logger
 @inject AuditLogService AuditLog
 
-<PageTitle>Two-factor authentication</PageTitle>
+<PageTitle>Two-factor authentication — LuminaPath</PageTitle>
 
-<h1>Two-factor authentication</h1>
-<hr />
+<h1>Verify sign-in</h1>
+<p class="account-hint">Enter the code from your authenticator app.</p>
 <StatusMessage Message="@message" />
-<p>Your login is protected with an authenticator app. Enter your authenticator code below.</p>
-<div class="row">
-    <div class="col-md-4">
-        <EditForm Model="Input" FormName="login-with-2fa" OnValidSubmit="OnValidSubmitAsync" method="post">
-            <input type="hidden" name="ReturnUrl" value="@ReturnUrl" />
-            <input type="hidden" name="RememberMe" value="@RememberMe" />
-            <DataAnnotationsValidator />
-            <ValidationSummary class="text-danger" role="alert" />
-            <div class="form-floating mb-3">
-                <InputText @bind-Value="Input.TwoFactorCode" class="form-control" autocomplete="one-time-code" inputmode="numeric" />
-                <label for="two-factor-code" class="form-label">Authenticator code</label>
-                <ValidationMessage For="() => Input.TwoFactorCode" class="text-danger" />
-            </div>
-            <div>
-                <button type="submit" class="w-100 btn btn-lg btn-primary">Log in</button>
-            </div>
-        </EditForm>
+<EditForm Model="Input" class="account-form" FormName="login-with-2fa" OnValidSubmit="OnValidSubmitAsync" method="post">
+    <input type="hidden" name="ReturnUrl" value="@ReturnUrl" />
+    <input type="hidden" name="RememberMe" value="@RememberMe" />
+    <DataAnnotationsValidator />
+    <ValidationSummary class="text-danger" role="alert" />
+    <div class="account-field">
+        <label for="two-factor-code">Authenticator code</label>
+        <InputText id="two-factor-code" @bind-Value="Input.TwoFactorCode" inputmode="numeric" class="form-control" autocomplete="one-time-code" aria-required="true" />
+        <ValidationMessage For="() => Input.TwoFactorCode" class="text-danger" />
     </div>
-</div>
-<p>
-    Don't have access to your authenticator device? You can
-    <a href="Account/LoginWithRecoveryCode?ReturnUrl=@ReturnUrl">log in with a recovery code</a>.
-</p>
+    <button type="submit" class="btn btn-primary">Verify code</button>
+</EditForm>
+<p class="account-alternate"><a href="Account/LoginWithRecoveryCode?ReturnUrl=@ReturnUrl">Use a recovery code</a></p>
 
 @code {
     private string? message;

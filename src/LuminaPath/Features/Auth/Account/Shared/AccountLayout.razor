@@ -3,27 +3,20 @@
 
 <main class="account-page-shell">
     <section class="account-page-panel">
-        <a class="account-page-brand" href="/">
-            <span class="account-page-brand__mark">
-                <img src="/Images/luminapath-logo.png" alt="" />
-            </span>
-            <span>
-                <strong>LuminaPath</strong>
-                <small>Account center</small>
-            </span>
+        <a class="account-page-brand" href="/" aria-label="LuminaPath home">
+            <img src="/Images/luminapath-logo.png" alt="" />
+            <strong>LuminaPath</strong>
         </a>
 
         @if (HttpContext is null)
         {
-            <div class="account-page-loading">
-                <span class="account-page-spinner"></span>
-                <p>Loading account page...</p>
-            </div>
+            <p class="account-page-loading" role="status">Loading account page…</p>
         }
         else
         {
             @Body
         }
+
         <footer class="account-page-footer">
             <a href="/legal/index.html">License &amp; source</a>
         </footer>
@@ -32,166 +25,196 @@
 
 <style>
     .account-page-shell {
+        display: grid;
+        align-items: center;
+        justify-items: center;
         min-height: 100vh;
-        padding: clamp(24px, 4vw, 56px) clamp(16px, 3vw, 32px);
-        color: var(--text, #f0f4f1);
-        background: transparent;
+        min-height: 100dvh;
+        padding: clamp(16px, 5vw, 48px);
+        color: var(--text);
+        background: var(--bg);
     }
 
     .account-page-panel {
-        width: min(1120px, 100%);
-        margin: 0 auto;
-        padding: 0;
-        border: none;
-        border-radius: 0;
-        background: transparent;
-        box-shadow: none;
+        width: min(100%, 448px);
+        padding: clamp(20px, 5vw, 32px);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--panel);
+        overflow-wrap: anywhere;
     }
 
-    .account-page-panel > .row,
-    .account-page-panel > form {
-        padding: clamp(20px, 3vw, 34px);
-        border: 1px solid var(--line, #252c2d);
-        border-radius: 18px;
-        background: var(--panel, #13191a);
-        box-shadow: 0 16px 46px rgba(0, 0, 0, .2);
+    .account-page-panel:has(.manage-account) {
+        align-self: start;
+        width: min(100%, 1120px);
+        padding: 0;
+        border: 0;
+        background: transparent;
     }
 
     .account-page-brand {
         display: inline-flex;
         align-items: center;
-        gap: 12px;
+        gap: 10px;
         margin-bottom: 24px;
-        color: inherit;
+        color: var(--text);
         text-decoration: none;
     }
 
-    .account-page-brand__mark {
-        display: grid;
-        width: 38px;
-        height: 38px;
-        place-items: center;
-        overflow: hidden;
-        border-radius: 12px;
-    }
-
-    .account-page-brand__mark img {
-        width: 100%;
-        height: 100%;
+    .account-page-brand img {
+        width: 32px;
+        height: 32px;
+        border-radius: 8px;
         object-fit: cover;
     }
 
-    .account-page-brand span:last-child {
+    .account-page-panel > h1 {
+        font-size: clamp(1.5rem, 4vw, 1.875rem);
+        line-height: 1.2;
+        margin-bottom: 12px;
+    }
+
+    .account-page-panel > :is(h1, p) {
+        color: var(--text);
+    }
+
+    .account-page-panel > p,
+    .account-hint,
+    .account-alternate {
+        color: var(--muted-light);
+        line-height: 1.5;
+        font-size: .875rem;
+    }
+
+    .account-form,
+    .account-field {
         display: grid;
-        gap: 2px;
+        min-width: 0;
     }
 
-    .account-page-brand strong {
-        color: var(--text, #f0f4f1);
-        font-size: 15px;
-        line-height: 1;
+    .account-form {
+        gap: 16px;
+        margin-top: 20px;
     }
 
-    .account-page-brand small {
-        color: var(--mint, #b2f5cf);
-        font-size: .75rem;
-        font-weight: 700;
-        letter-spacing: .06em;
-        text-transform: uppercase;
-    }
-
-    .account-page-footer {
-        margin-top: 36px;
-        text-align: center;
-        font-size: 12px;
-    }
-
-    .account-page-footer a {
-        color: var(--muted, #858e8e);
-        text-decoration: none;
-        transition: color .18s ease;
-    }
-
-    .account-page-footer a:hover {
-        color: var(--mint, #b2f5cf);
-    }
-
-    .account-page-panel h1,
-    .account-page-panel h2,
-    .account-page-panel h3,
-    .account-page-panel label {
-        color: var(--text, #f0f4f1);
-    }
-
-    .account-page-panel hr {
-        border-color: var(--line, #252c2d);
-        opacity: 1;
-    }
-
-    .account-page-panel .btn-primary {
-        background: var(--mint, #b2f5cf);
-        color: var(--mint-contrast, #082419);
-        border-color: var(--mint, #b2f5cf);
-        font-weight: 800;
-        border-radius: 8px;
-    }
-
-    .account-page-panel .btn-primary:hover {
-        background: var(--accent, #c0ffd9);
-        border-color: var(--accent, #c0ffd9);
-        color: var(--mint-contrast, #082419);
-    }
-
-    .account-page-panel .form-control {
-        color: var(--text, #f0f4f1);
-        border-color: var(--line, #252c2d);
-        background-color: var(--bg-subtle, #101617);
-    }
-
-    .account-page-panel .form-control:disabled {
-        color: var(--muted, #858e8e);
-        background-color: rgba(255, 255, 255, .03);
-    }
-
-    .account-page-panel .form-floating > label {
-        color: var(--muted, #858e8e);
-    }
-
-    .account-page-panel .nav-pills {
+    .account-field {
         gap: 6px;
     }
 
-    .account-page-panel .nav-pills .nav-link {
-        color: var(--muted-light, #b8c3c0);
-        border-radius: 12px;
+    .account-form :is(label, .account-field__label) {
+        color: var(--text);
+        font-weight: 650;
     }
 
-    .account-page-panel .nav-pills .nav-link.active {
-        color: #fff;
-        background: var(--accent-gradient, linear-gradient(135deg, #184b39, #2cb57e));
+    .account-page-panel .form-control {
+        min-width: 0;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background-color: var(--bg-subtle);
+        color: var(--text);
+    }
+
+    .account-form .form-control {
+        width: 100%;
+        min-height: 44px;
+        padding: 10px 12px;
+        font-size: 1rem;
+    }
+
+    .account-page-panel .form-control::placeholder {
+        color: var(--muted-light);
+    }
+
+    .account-page-panel .form-control:focus {
+        outline: 2px solid var(--mint);
+        outline-offset: -1px;
+        box-shadow: none;
+    }
+
+    .account-page-panel .form-control:disabled {
+        color: var(--muted);
+        background-color: var(--panel-soft);
+    }
+
+    .account-page-panel :is(a, button, input[type="checkbox"]):focus-visible {
+        outline: 2px solid var(--mint);
+        outline-offset: 2px;
+    }
+
+    .account-page-panel .form-floating > label {
+        color: var(--muted-light);
+    }
+
+    .account-page-panel .form-floating > label::after {
+        background: transparent !important;
+    }
+
+    .account-page-panel .btn-primary,
+    .account-page-panel .btn-primary:hover {
+        min-height: 44px;
+        border-radius: 8px;
+        border-color: var(--mint);
+        background: var(--mint);
+        color: var(--mint-contrast);
+        box-shadow: none;
+        transform: none;
+        font-size: .9rem;
+    }
+
+    .account-page-panel .btn-primary:hover {
+        background: var(--accent);
+        border-color: var(--accent);
+    }
+
+    .account-options,
+    .account-alternate {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px 16px;
+    }
+
+    .account-options {
+        justify-content: space-between;
+    }
+
+    .account-remember {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .account-remember input {
+        accent-color: var(--mint);
+    }
+
+    .account-alternate {
+        margin: 16px 0 0;
+    }
+
+    .account-alternate a,
+    .account-options a,
+    .account-page-panel > p a {
+        color: var(--mint);
+        text-underline-offset: 3px;
+    }
+
+    .account-page-footer {
+        display: block;
+        margin-top: 20px;
+        padding: 14px 0 0;
+        border-top: 1px solid var(--line);
+        color: var(--muted-light);
+        font-size: .8rem;
+        text-align: left;
+    }
+
+    .account-page-footer a {
+        color: inherit;
     }
 
     .account-page-loading {
-        display: grid;
-        min-height: 220px;
-        place-items: center;
-        gap: 12px;
-        color: var(--mint, #b2f5cf);
-    }
-
-    .account-page-spinner {
-        width: 38px;
-        height: 38px;
-        border: 3px solid var(--accent-soft, rgba(178, 245, 207, .2));
-        border-top-color: var(--mint, #b2f5cf);
-        border-radius: 50%;
-        animation: account-spin .9s linear infinite;
-    }
-
-    @@keyframes account-spin {
-        to {
-            transform: rotate(360deg);
-        }
+        margin: 0;
     }
 </style>
 

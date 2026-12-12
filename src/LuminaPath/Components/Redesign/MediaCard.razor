@@ -7,7 +7,14 @@
          aria-label="@($"{Item.Title}, {Item.KindLabel}, {Item.StatusDisplayLabel}")"
          @onclick="HandleClick"
          @onkeydown="HandleKeyDown">
-    <img src="@Item.CoverUrl" alt="@Item.Title" loading="lazy" />
+    @if (Item.GetDisplayCoverUrl(IsAuthenticated) is { } coverUrl)
+    {
+        <img src="@coverUrl" alt="" loading="lazy" />
+    }
+    else
+    {
+        <div class="media-card__placeholder" aria-hidden="true"><MudIcon Icon="@Icons.Material.Outlined.Image" /></div>
+    }
     <div class="card-top">
         <span class="media-tag">@Item.KindIcon @Item.KindLabel</span>
         <button class="more-btn"
@@ -37,6 +44,7 @@
 
 @code {
     [Parameter, EditorRequired] public UnifiedMediaItem Item { get; set; } = default!;
+    [Parameter] public bool IsAuthenticated { get; set; } = true;
     [Parameter] public EventCallback<UnifiedMediaItem> OnSelect { get; set; }
 
     private Task HandleClick() => OnSelect.InvokeAsync(Item);

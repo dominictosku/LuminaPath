@@ -19,9 +19,7 @@
     var filteredItems = GetFilteredItems();
 }
 <section class="view active">
-    <PageIntro Eyebrow="YOUR LIBRARY"
-               Title="Every world, in one place."
-               Subtitle="Games, movies, series, and anime you own, play, watch, and love.">
+    <PageIntro Title="Library">
         <div class="intro-actions">
             <button class="btn btn-ghost" type="button" @onclick="ExportLibraryAsync" disabled="@_exporting">
                 ↓ @(_exporting ? "Exporting…" : "Export library")
@@ -31,29 +29,6 @@
             </button>
         </div>
     </PageIntro>
-
-    <section class="stats" aria-label="Library summary">
-        <div class="stat">
-            <span>Showing in view</span>
-            <strong>@filteredItems.Count</strong>
-            <small class="up">@filteredItems.Count(i => i.IsActiveJourney) active right now</small>
-        </div>
-        <div class="stat">
-            <span>Manual time logged</span>
-            <strong>@($"{Math.Round(filteredItems.Sum(i => i.ManualHours), 1)}h")</strong>
-            <small>Personal sessions &amp; episodes</small>
-        </div>
-        <div class="stat">
-            <span>Imported playtime</span>
-            <strong>@($"{Math.Round(filteredItems.Sum(i => i.TrackedHours), 1)}h")</strong>
-            <small class="up">Steam &amp; PlayStation sync</small>
-        </div>
-        <div class="stat">
-            <span>Completed stories</span>
-            <strong>@filteredItems.Count(i => i.IsCompleted)</strong>
-            <small>Finished in this view</small>
-        </div>
-    </section>
 
     <MediaFilterBar @bind-SelectedKind="_selectedKind"
                     @bind-SearchQuery="_searchQuery"
@@ -71,6 +46,35 @@
                     TabsAriaLabel="Library media type"
                     TabCounts="@_tabCounts" />
 
+    @if (!_loading && filteredItems.Count > 0)
+    {
+        <details class="library-summary">
+            <summary>Library summary</summary>
+            <section class="stats" aria-label="Library summary">
+                <div class="stat">
+                    <span>Showing in view</span>
+                    <strong>@filteredItems.Count</strong>
+                    <small class="up">@filteredItems.Count(i => i.IsActiveJourney) active right now</small>
+                </div>
+                <div class="stat">
+                    <span>Manual time logged</span>
+                    <strong>@($"{Math.Round(filteredItems.Sum(i => i.ManualHours), 1)}h")</strong>
+                    <small>Personal sessions &amp; episodes</small>
+                </div>
+                <div class="stat">
+                    <span>Imported playtime</span>
+                    <strong>@($"{Math.Round(filteredItems.Sum(i => i.TrackedHours), 1)}h")</strong>
+                    <small class="up">Steam &amp; PlayStation sync</small>
+                </div>
+                <div class="stat">
+                    <span>Completed stories</span>
+                    <strong>@filteredItems.Count(i => i.IsCompleted)</strong>
+                    <small>Finished in this view</small>
+                </div>
+            </section>
+        </details>
+    }
+
     @if (_loading)
     {
         <div class="empty-state">
@@ -81,8 +85,8 @@
     else if (filteredItems.Count == 0)
     {
         <div class="empty-state">
-            <strong>No library entries match your current filter</strong>
-            <p style="margin:6px 0 14px">Try switching tabs, clearing your search filter, or adding a new world from the catalog.</p>
+            <strong>@(_allItems.Count == 0 ? "Your library is empty" : "No titles match your filters")</strong>
+            <p style="margin:6px 0 14px">@(_allItems.Count == 0 ? "Add a title to start tracking your library." : "Try a different search or adjust your filters.")</p>
             <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
                 <button class="btn btn-primary" type="button" @onclick="@(() => OpenCreateLibraryEntryDialogAsync(_selectedKind))">
                     + Add @AddButtonKindLabel

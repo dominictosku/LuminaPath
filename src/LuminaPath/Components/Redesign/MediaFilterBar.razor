@@ -48,7 +48,8 @@
                     class="btn btn-ghost"
                     aria-expanded="@(_showAdvanced ? "true" : "false")"
                     @onclick="ToggleAdvanced">
-                ⚙ Filters @(HasActiveAdvancedFilters ? "•" : "")
+                <MudIcon Icon="@Icons.Material.Outlined.FilterList" Size="Size.Small" />
+                @(HasActiveAdvancedFilters ? "Filters active" : "Filters")
             </button>
         }
 
@@ -59,6 +60,7 @@
                         class="view-mode-btn @(ViewMode == "grid" ? "active" : "")"
                         title="Card grid"
                         aria-label="Card grid"
+                        aria-pressed="@(ViewMode == "grid" ? "true" : "false")"
                         @onclick='() => SetViewMode("grid")'>
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor">
                         <path d="M3 3h8v8H3V3zm10 0h8v8h-8V3zM3 13h8v8H3v-8zm10 0h8v8h-8v-8z"/>
@@ -69,6 +71,7 @@
                         class="view-mode-btn @(ViewMode == "table" ? "active" : "")"
                         title="Table list"
                         aria-label="Table list"
+                        aria-pressed="@(ViewMode == "table" ? "true" : "false")"
                         @onclick='() => SetViewMode("table")'>
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor">
                         <path d="M4 5h16v2H4V5zm0 6h16v2H4v-2zm0 6h16v2H4v-2z"/>

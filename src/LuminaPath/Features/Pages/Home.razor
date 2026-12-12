@@ -12,221 +12,184 @@
 
 <PageTitle>LuminaPath — Overview</PageTitle>
 
+@{
+    var featured = FeaturedItem;
+    var featuredCover = featured?.GetDisplayCoverUrl(IsAuthenticated);
+    var overviewItems = OverviewItems;
+    var sectionTitle = ActiveJourneyCount > 0 ? "In progress" : _libraryItems.Count > 0 ? "Your library" : "Catalog preview";
+}
+
 <section class="view active">
-    <PageIntro Eyebrow="A LITTLE TIME. A WHOLE NEW WORLD."
-               Title="@WelcomeHeading"
-               Subtitle="Your next great story is waiting. Pick up where you left off.">
-        <div class="date-pill">@DateTime.Now.ToString("ddd, dd MMM yyyy", CultureInfo.InvariantCulture)</div>
+    <PageIntro Title="Overview">
+        <time class="date-pill" datetime="@DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)">
+            @DateTime.Today.ToString("dddd, MMMM d", CultureInfo.CurrentCulture)
+        </time>
     </PageIntro>
 
-    <div class="hero-grid">
-        <article class="feature-hero tilt-light">
-            @if (!string.IsNullOrWhiteSpace(FeaturedItem?.CoverUrl) && FeaturedItem.CoverUrl != "/Images/Placeholder.png")
+    <div class="hero-grid @(!IsAuthenticated ? "hero-grid--single" : "")">
+        <article class="feature-hero @(featuredCover is not null ? "feature-hero--with-art" : "")">
+            @if (featuredCover is not null)
             {
-                <img src="@FeaturedItem.CoverUrl" alt="@(FeaturedItem.Title)" />
+                <img src="@featuredCover" alt="" fetchpriority="high" />
             }
-            <div class="hero-scrim"></div>
             <div class="hero-content">
-                <p class="feature-label"><span class="pulse"></span> YOUR NEXT ADVENTURE</p>
-                <h2>Get lost. Find your next world.</h2>
-                <p>Every game you play, movie you watch, and story you love — all in one quiet, beautiful place. No rush. Just your universe.</p>
-                <div class="hero-actions">
-                    @if (FeaturedItem is not null)
-                    {
-                        <button class="btn btn-primary" type="button" @onclick="@(() => OpenDetail(FeaturedItem))">Jump back in</button>
-                    }
-                    else
-                    {
-                        <a class="btn btn-primary" href="library">Jump back in</a>
-                    }
-                    <a class="btn btn-ghost" href="catalog">Explore catalog ↗</a>
-                </div>
-            </div>
-            <div class="hero-bottom">
-                <div class="now-playing">
-                    <span class="status-chip">@(FeaturedItem?.StatusDisplayLabel.ToUpperInvariant() ?? "UNIVERSE")</span>
-                    <strong>@(FeaturedItem?.Title ?? "Choose your next story")</strong>
-                    <em>· @(FeaturedItem is not null ? $"{FeaturedItem.PrimaryGenre} · {FeaturedItem.Platform}" : "Browse games, movies, series, and anime")</em>
-                </div>
-                @if (FeaturedItem is not null)
+                @if (featured is not null)
                 {
-                    <button class="link-btn" type="button" @onclick="@(() => OpenDetail(FeaturedItem))">@FeaturedItem.CardFootText →</button>
+                    <p class="feature-label">@(featured.IsActiveJourney ? "In progress" : featured.InLibrary ? "From your library" : "From the catalog")</p>
+                    <h2>@featured.Title</h2>
+                    <p class="feature-meta">
+                        @(featured.InLibrary ? featured.StatusDisplayLabel : featured.KindLabel)@if (featured.Genres.Count > 0)
+                        {
+                            <span> · @featured.PrimaryGenre</span>
+                        }
+                    </p>
+                    <div class="intro-actions">
+                        <button class="btn btn-primary" type="button" @onclick="() => OpenDetail(featured)">
+                            @(featured.IsActiveJourney ? "Continue" : "View details")
+                        </button>
+                        @if (!IsAuthenticated)
+                        {
+                            <a class="btn btn-ghost" href="Account/Login">Sign in</a>
+                        }
+                    </div>
+                }
+                else if (_loading)
+                {
+                    <h2>Loading overview…</h2>
+                }
+                else if (IsAuthenticated)
+                {
+                    <h2>Add your first title</h2>
+                    <p>Find a game, film, series, or anime and save it to your library.</p>
+                    <a class="btn btn-primary" href="catalog">Browse catalog</a>
                 }
                 else
                 {
-                    <a class="link-btn" href="catalog">Discover →</a>
+                    <h2>Welcome to LuminaPath</h2>
+                    <p>Sign in to track your library and quests.</p>
+                    <a class="btn btn-primary" href="Account/Login">Sign in</a>
                 }
             </div>
         </article>
 
-        <aside class="quest-spotlight">
-            <div class="quest-copy">
-                <p class="eyebrow">✧ THE ADVENTURE IS YOU</p>
-                <h2>Level up your everyday.</h2>
-                <p>Turn small routines, reading goals, and creative habits into gentle daily quests.</p>
-            </div>
-            <div class="orbit" aria-hidden="true">
-                <div class="ring r1"></div>
-                <div class="ring r2"></div>
-                <div class="orbit-core">✧</div>
-            </div>
-            <div class="quest-foot">
-                <span>+XP TO DISCOVER</span>
-                <a class="btn btn-ghost" href="quests">Quest board ↗</a>
-            </div>
-        </aside>
+        @if (IsAuthenticated)
+        {
+            <section class="panel overview-quests">
+                <div class="section-head">
+                    <h2>Quests</h2>
+                    <a class="link-btn" href="quests">Open quest board</a>
+                </div>
+                @if (_questBoard.Quests.Count == 0)
+                {
+                    <p class="feature-meta">No quests yet.</p>
+                }
+                else
+                {
+                    <ul class="quest-list">
+                        @foreach (var quest in OverviewQuests)
+                        {
+                            <li>
+                                <button type="button"
+                                        class="quest-item @(quest.Completed ? "done" : "")"
+                                        aria-pressed="@(quest.Completed ? "true" : "false")"
+                                        @onclick="() => ToggleQuestAsync(quest)">
+                                    <span class="quest-check" aria-hidden="true">@(quest.Completed ? "✓" : "")</span>
+                                    <span>@quest.Title</span>
+                                    <b>+@quest.RewardXp XP</b>
+                                </button>
+                            </li>
+                        }
+                    </ul>
+                }
+            </section>
+        }
     </div>
 
-    <section class="stats" aria-label="Universe summary">
-        <div class="stat">
-            <span>In your library</span>
-            <strong>@_libraryItems.Count</strong>
-            <small class="up">@ActiveJourneyCount active right now</small>
-        </div>
-        <div class="stat">
-            <span>Time well spent</span>
-            <strong>@($"{Math.Round(TotalHours, 0)}h")</strong>
-            <small class="up">@($"{Math.Round(ManualHoursTotal, 0)}h manual · {Math.Round(TrackedHoursTotal, 0)}h tracked")</small>
-        </div>
-        <div class="stat">
-            <span>Stories completed</span>
-            <strong>@CompletedCount</strong>
-            <small class="up">Across games &amp; media</small>
-        </div>
-        <div class="stat">
-            <span>Active quests</span>
-            <strong>@ActiveQuestCount</strong>
-            <small>@(_questBoard.CurrentStreakDays > 0 ? $"{_questBoard.CurrentStreakDays}d streak · Level {QuestLevel}" : $"Level {QuestLevel} · +{_questBoard.Xp} XP")</small>
-        </div>
-    </section>
+    @if (IsAuthenticated)
+    {
+        <section class="stats" aria-label="Library and quest summary">
+            <div class="stat">
+                <span>In your library</span>
+                <strong>@_libraryItems.Count</strong>
+                <small>@ActiveJourneyCount in progress</small>
+            </div>
+            <div class="stat">
+                <span>Time logged</span>
+                <strong>@($"{Math.Round(TotalHours, 0)}h")</strong>
+                <small>@($"{Math.Round(ManualHoursTotal, 0)}h manual · {Math.Round(TrackedHoursTotal, 0)}h imported")</small>
+            </div>
+            <div class="stat">
+                <span>Completed titles</span>
+                <strong>@CompletedCount</strong>
+            </div>
+            <div class="stat">
+                <span>Active quests</span>
+                <strong>@ActiveQuestCount</strong>
+                <small>@(_questBoard.CurrentStreakDays > 0 ? $"{_questBoard.CurrentStreakDays}d streak · Level {QuestLevel}" : $"Level {QuestLevel} · {_questBoard.Xp} XP")</small>
+            </div>
+        </section>
+    }
 
     <section class="section-block">
         <div class="section-head">
-            <div class="title-row">
-                <h2>Continue your journey</h2>
-                <span class="count-badge">@ContinueItems.Count active</span>
-            </div>
-            <a class="link-btn" href="library">View library →</a>
+            <h2>@sectionTitle</h2>
+            @if (IsAuthenticated)
+            {
+                <a class="link-btn" href="@(_libraryItems.Count > 0 ? "library" : "catalog")">
+                    @(_libraryItems.Count > 0 ? "View library" : "Browse catalog")
+                </a>
+            }
+            else
+            {
+                <a class="link-btn" href="Account/Login">Sign in to save titles</a>
+            }
         </div>
-
-        <MediaTypeTabs SelectedKind="@_continueKind"
-                       SelectedKindChanged="OnContinueKindChanged"
-                       AriaLabel="Continue media filter" />
 
         @if (_loading)
         {
-            <div class="empty-state">
-                <strong>Loading your universe…</strong>
-                <span>Gathering your active games, movies, series, and anime.</span>
-            </div>
-        }
-        else if (ContinueItems.Count == 0)
-        {
-            <div class="empty-state">
-                <strong>No active stories in this tab yet</strong>
-                <p style="margin:6px 0 14px">Start a game, movie, series, or anime in your library or explore the catalog.</p>
-                <a class="btn btn-primary" href="catalog">Explore the catalog →</a>
-            </div>
+            <div class="empty-state" role="status">Loading titles…</div>
         }
         else
         {
-            <div class="continue-grid">
-                @foreach (var item in ContinueItems.Take(5))
-                {
-                    <MediaCard Item="item" OnSelect="OpenDetail" />
-                }
-            </div>
+            <MediaTypeTabs SelectedKind="@_continueKind"
+                           SelectedKindChanged="OnContinueKindChanged"
+                           AriaLabel="Overview media type" />
+
+            @if (overviewItems.Count == 0)
+            {
+                <div class="empty-state">No titles in this view.</div>
+            }
+            else
+            {
+                <div class="continue-grid">
+                    @foreach (var item in overviewItems.Take(5))
+                    {
+                        <MediaCard @key="(item.Kind, item.MediaId)" Item="item" IsAuthenticated="@IsAuthenticated" OnSelect="OpenDetail" />
+                    }
+                </div>
+            }
         }
     </section>
 
-    <div class="lower-grid">
+    @if (IsAuthenticated && _friends.Count > 0)
+    {
         <section class="panel friends-panel">
-            <p class="eyebrow">✧ SHARED WORLDS</p>
-            <h2>Better together</h2>
-            <p>Share recommendations, compare libraries, and celebrate milestones with friends.</p>
-
-            @if (_friends.Count == 0)
-            {
-                <div class="friends-empty">
-                    <div class="empty-icon">✦</div>
-                    <strong>Your circle starts here</strong>
-                    <p>Connect with friends to see what worlds they're exploring right now.</p>
-                    @if (!IsAuthenticated)
-                    {
-                        <a class="btn btn-primary" href="Account/Login">Sign in to connect</a>
-                    }
-                    else
-                    {
-                        <a class="btn btn-ghost" href="catalog">Explore community favorites</a>
-                    }
-                </div>
-            }
-            else
-            {
-                <div class="friends-list-compact">
-                    @foreach (var friend in _friends.Take(4))
-                    {
-                        var displayName = !string.IsNullOrWhiteSpace(friend.User.FullName) ? friend.User.FullName : friend.User.UserName;
-                        <div class="friend-row">
-                            <span class="avatar">@GetInitial(displayName)</span>
-                            <span class="friend-info">
-                                <strong>@displayName</strong>
-                                <small>@(string.Equals(friend.Status, "Accepted", StringComparison.OrdinalIgnoreCase) ? "Connected explorer" : "Pending invite")</small>
-                            </span>
-                            <span class="status-chip">@friend.Status.ToUpperInvariant()</span>
-                        </div>
-                    }
-                </div>
-            }
-        </section>
-
-        <section class="panel journey-panel">
-            <div class="journey-head">
-                <div>
-                    <p class="eyebrow">✧ YOUR JOURNEY</p>
-                    <h2>A little progress, every day.</h2>
-                </div>
-                <span class="xp-pill">+@_questBoard.Xp XP</span>
+            <h2>Friends</h2>
+            <div class="friends-list-compact">
+                @foreach (var friend in _friends.Take(4))
+                {
+                    var displayName = !string.IsNullOrWhiteSpace(friend.User.FullName) ? friend.User.FullName : friend.User.UserName;
+                    <div class="friend-row">
+                        <span class="avatar">@GetInitial(displayName)</span>
+                        <span class="friend-info">
+                            <strong>@displayName</strong>
+                            <small>@(string.Equals(friend.Status, "Accepted", StringComparison.OrdinalIgnoreCase) ? "Connected" : "Pending invite")</small>
+                        </span>
+                    </div>
+                }
             </div>
-            <p>Small steps count. Check off a quest to earn XP right from your overview.</p>
-
-            @if (_questBoard.Quests.Count == 0)
-            {
-                <div class="friends-empty" style="margin-bottom:12px">
-                    <strong>No quests on your board yet</strong>
-                    <p>Create daily or main quests to track habits alongside your backlog.</p>
-                    <a class="btn btn-ghost" href="quests">Create your first quest →</a>
-                </div>
-            }
-            else
-            {
-                <ul class="quest-list">
-                    @foreach (var quest in OverviewQuests)
-                    {
-                        <li class="quest-item @(quest.Completed ? "done" : "")"
-                            role="checkbox"
-                            aria-checked="@(quest.Completed ? "true" : "false")"
-                            tabindex="0"
-                            @onclick="@(() => ToggleQuestAsync(quest))">
-                            <span class="quest-check">@(quest.Completed ? "✓" : "")</span>
-                            <span>@quest.Title</span>
-                            <b>+@quest.RewardXp XP</b>
-                        </li>
-                    }
-                </ul>
-            }
-
-            <a class="link-btn" href="quests">Open full quest board →</a>
         </section>
-    </div>
-
-    <section class="discovery-strip">
-        <div>
-            <p class="eyebrow">✧ LOOKING FOR SOMETHING NEW?</p>
-            <h3>Your next favorite is out there.</h3>
-        </div>
-        <a class="btn btn-primary" href="catalog">Browse the catalog →</a>
-    </section>
+    }
 </section>
 
 <MediaDetailDialog Item="@ActiveDetailItem"
@@ -255,22 +218,6 @@
 
     private bool IsAuthenticated => !string.IsNullOrWhiteSpace(UserId);
 
-    private string WelcomeHeading
-    {
-        get
-        {
-            if (string.IsNullOrWhiteSpace(User?.UserName))
-            {
-                return "Welcome to LuminaPath.";
-            }
-
-            var name = User.UserName;
-            var at = name.IndexOf('@');
-            var shortName = at > 0 ? name[..at] : name;
-            return $"Welcome back, {shortName}.";
-        }
-    }
-
     private UnifiedMediaItem? FeaturedItem =>
         _libraryItems.FirstOrDefault(i => i.IsActiveJourney)
         ?? _libraryItems.FirstOrDefault()
@@ -284,19 +231,16 @@
     private int ActiveQuestCount => _questBoard.Quests.Count(q => !q.Completed);
     private int QuestLevel => Math.Max(1, (_questBoard.Xp / 200) + 1);
 
-    private List<UnifiedMediaItem> ContinueItems
+    private List<UnifiedMediaItem> OverviewItems
     {
         get
         {
-            var activeSource = _libraryItems.Where(i => i.IsActiveJourney).ToList();
-            if (activeSource.Count == 0)
-            {
-                activeSource = _libraryItems.Count > 0 ? _libraryItems : _catalogPreviewItems;
-            }
+            var activeItems = _libraryItems.Where(i => i.IsActiveJourney).ToList();
+            var source = activeItems.Count > 0 ? activeItems : _libraryItems.Count > 0 ? _libraryItems : _catalogPreviewItems;
 
             return _continueKind == "all"
-                ? activeSource
-                : activeSource.Where(i => string.Equals(i.Kind, _continueKind, StringComparison.OrdinalIgnoreCase)).ToList();
+                ? source
+                : source.Where(i => string.Equals(i.Kind, _continueKind, StringComparison.OrdinalIgnoreCase)).ToList();
         }
     }
 

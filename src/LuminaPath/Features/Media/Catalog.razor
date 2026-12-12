@@ -16,9 +16,7 @@
     var filteredItems = GetFilteredItems();
 }
 <section class="view active">
-    <PageIntro Eyebrow="THE CATALOG"
-               Title="Follow your curiosity."
-               Subtitle="Explore critically acclaimed worlds, hidden gems, and timeless classics across every medium.">
+    <PageIntro Title="Discover">
         @if (CanUserEdit)
         {
             <div class="intro-actions">
@@ -28,14 +26,6 @@
             </div>
         }
     </PageIntro>
-
-    <div class="catalog-banner">
-        <div>
-            <p class="eyebrow">✧ CURATED FOR THE CURIOUS</p>
-            <h2>One more world to fall into.</h2>
-        </div>
-        <p>Click any cover to inspect details, ratings, playtime estimates, or add it straight to your personal library.</p>
-    </div>
 
     <MediaFilterBar @bind-SelectedKind="_selectedKind"
                     @bind-SearchQuery="_searchQuery"
@@ -59,13 +49,13 @@
     {
         <div class="empty-state">
             <strong>Loading catalog…</strong>
-            <span>Exploring games, movies, series, and anime in the LuminaPath catalog.</span>
+            <span>Fetching available titles.</span>
         </div>
     }
     else if (filteredItems.Count == 0)
     {
         <div class="empty-state">
-            <strong>No catalog titles match your filter</strong>
+            <strong>@(_allItems.Count == 0 ? "The catalog is empty" : "No titles match your filters")</strong>
             <p style="margin:6px 0 14px">Try switching media tabs, broadening your search, or creating a new catalog entry.</p>
             @if (CanUserEdit)
             {

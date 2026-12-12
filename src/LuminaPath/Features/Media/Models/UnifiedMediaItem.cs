@@ -5,6 +5,8 @@ namespace LuminaPath.Features.Media.Models;
 
 public sealed class UnifiedMediaItem
 {
+    private const string CoverPlaceholderUrl = "/Images/Placeholder.png";
+
     public string Kind { get; init; } = "game"; // "game", "movie", "series", "anime"
     public int MediaId { get; init; }
     public int? UserMediaId { get; set; }
@@ -18,7 +20,7 @@ public sealed class UnifiedMediaItem
     public string PrimaryGenre => Genres.FirstOrDefault(g => !string.IsNullOrWhiteSpace(g)) ?? KindLabel;
     public string Source { get; init; } = "Lumina";
     public string Platform { get; init; } = "PC";
-    public string CoverUrl { get; init; } = "/Images/Placeholder.png";
+    public string CoverUrl { get; init; } = CoverPlaceholderUrl;
 
     // Status & Ratings
     public GameStatus? GameStatus { get; set; }
@@ -396,11 +398,22 @@ public sealed class UnifiedMediaItem
         return FromAnime(anime, myAnime);
     }
 
+    public string? GetDisplayCoverUrl(bool isAuthenticated)
+    {
+        if (string.IsNullOrWhiteSpace(CoverUrl) || string.Equals(CoverUrl, CoverPlaceholderUrl, StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        var path = Uri.TryCreate(CoverUrl, UriKind.Absolute, out var uri) ? uri.AbsolutePath : CoverUrl;
+        return !isAuthenticated && path.StartsWith("/api/files/", StringComparison.OrdinalIgnoreCase) ? null : CoverUrl;
+    }
+
     public static string ResolveCoverUrl(string? rawUrl)
     {
         if (string.IsNullOrWhiteSpace(rawUrl))
         {
-            return "/Images/Placeholder.png";
+            return CoverPlaceholderUrl;
         }
 
         var trimmed = rawUrl.Trim();

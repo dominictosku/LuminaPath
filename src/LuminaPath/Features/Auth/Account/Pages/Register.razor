@@ -20,44 +20,34 @@
 @inject AuditLogService AuditLog
 @inject IOptionsMonitor<AuthRegistrationOptions> RegistrationOptions
 
-<PageTitle>Register</PageTitle>
+<PageTitle>Create an account — LuminaPath</PageTitle>
 
-<h1>Register</h1>
-
-<div class="row">
-    <div class="col-md-4">
-        <StatusMessage Message="@Message" />
-        <EditForm Model="Input" asp-route-returnUrl="@ReturnUrl" method="post" OnValidSubmit="RegisterUser" FormName="register">
-            <DataAnnotationsValidator />
-            <h2>Create a new account.</h2>
-            <hr />
-            <ValidationSummary class="text-danger" role="alert" />
-            <div class="form-floating mb-3">
-                <InputText @bind-Value="Input.Email" class="form-control" autocomplete="username" aria-required="true" placeholder="name@example.com" />
-                <label for="email">Email</label>
-                <ValidationMessage For="() => Input.Email" class="text-danger" />
-            </div>
-            <div class="form-floating mb-3">
-                <InputText type="password" @bind-Value="Input.Password" class="form-control" autocomplete="new-password" aria-required="true" placeholder="password" />
-                <label for="password">Password</label>
-                <ValidationMessage For="() => Input.Password" class="text-danger" />
-            </div>
-            <div class="form-floating mb-3">
-                <InputText type="password" @bind-Value="Input.ConfirmPassword" class="form-control" autocomplete="new-password" aria-required="true" placeholder="password" />
-                <label for="confirm-password">Confirm Password</label>
-                <ValidationMessage For="() => Input.ConfirmPassword" class="text-danger" />
-            </div>
-            <button type="submit" class="w-100 btn btn-lg btn-primary">Register</button>
-        </EditForm>
+<h1>Create an account</h1>
+<StatusMessage Message="@Message" />
+<EditForm Model="Input" class="account-form" asp-route-returnUrl="@ReturnUrl" method="post" OnValidSubmit="RegisterUser" FormName="register">
+    <DataAnnotationsValidator />
+    <ValidationSummary class="text-danger" role="alert" />
+    <div class="account-field">
+        <label for="email">Email</label>
+        <InputText id="email" @bind-Value="Input.Email" type="email" class="form-control" autocomplete="username" aria-required="true" />
+        <ValidationMessage For="() => Input.Email" class="text-danger" />
     </div>
-    <div class="col-md-6 col-md-offset-2">
-        <section>
-            <h3>Use another service to register.</h3>
-            <hr />
-            <ExternalLoginPicker />
-        </section>
+    <div class="account-field">
+        <label for="password">Password</label>
+        <InputText id="password" @bind-Value="Input.Password" type="password" class="form-control" autocomplete="new-password" aria-required="true" />
+        <ValidationMessage For="() => Input.Password" class="text-danger" />
     </div>
-</div>
+    <div class="account-field">
+        <label for="confirm-password">Confirm password</label>
+        <InputText id="confirm-password" @bind-Value="Input.ConfirmPassword" type="password" class="form-control" autocomplete="new-password" aria-required="true" />
+        <ValidationMessage For="() => Input.ConfirmPassword" class="text-danger" />
+    </div>
+    <button type="submit" class="btn btn-primary">Create account</button>
+</EditForm>
+<p class="account-alternate">
+    <a href="@(NavigationManager.GetUriWithQueryParameters("Account/Login", new Dictionary<string, object?> { ["ReturnUrl"] = ReturnUrl }))">Already have an account? Sign in</a>
+</p>
+<ExternalLoginPicker />
 
 @code {
     private IEnumerable<IdentityError>? identityErrors;

@@ -4,22 +4,25 @@
 
 @if (Item is not null)
 {
+    var coverUrl = Item.GetDisplayCoverUrl(IsAuthenticated);
     <div class="lumina-modal-backdrop" @onclick="Close">
         <div class="dialog-card" role="dialog" aria-modal="true" aria-labelledby="detail-dialog-title" @onclick:stopPropagation="true" @onkeydown="HandleKeyDown">
             <MudFocusTrap>
-                <div class="dialog-banner">
-                    <img src="@Item.CoverUrl" alt="@Item.Title" />
+                <div class="dialog-banner @(coverUrl is null ? "dialog-banner--compact" : "")">
+                    @if (coverUrl is not null)
+                    {
+                        <img src="@coverUrl" alt="" />
+                    }
                     <button class="dialog-close" type="button" aria-label="Close" @onclick="Close">✕</button>
                 </div>
                 <div class="dialog-body">
                     <p class="eyebrow">@BadgeText</p>
                     <h2 id="detail-dialog-title">@Item.Title</h2>
                     <p class="dialog-meta">@MetaText</p>
-                    <p class="dialog-desc">
-                        @(string.IsNullOrWhiteSpace(Item.Description)
-                            ? "A hand-picked world in your LuminaPath universe. Track your time, episodes, ratings, and personal notes."
-                            : Item.Description)
-                    </p>
+                    @if (!string.IsNullOrWhiteSpace(Item.Description))
+                    {
+                        <p class="dialog-desc">@Item.Description</p>
+                    }
 
                     @if (Item.Kind == "game")
                     {
