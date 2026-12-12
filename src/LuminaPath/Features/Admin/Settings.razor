@@ -46,46 +46,43 @@
 	<MudTabs Class="settings-tabs" Rounded="true">
 		<MudTabPanel Text="General" Icon="@Icons.Material.Filled.Settings">
 			<div class="settings-grid settings-grid--single">
-				<section class="settings-panel settings-panel--theme">
-					<div class="settings-panel__header">
+				<section class="settings-panel">
+					<div class="settings-theme-header">
+						<span class="settings-theme-header__icon" aria-hidden="true">
+							<MudIcon Icon="@Icons.Material.Outlined.Palette" Size="Size.Small" />
+						</span>
 						<div>
-							<MudText Typo="Typo.overline">Appearance</MudText>
-							<MudText Typo="Typo.h5">Theme Preset</MudText>
-							<MudText Typo="Typo.body2">
-								Choose between the redesigned Lumina Emerald look and the original Classic Blue theme. Changes apply across the entire application.
-							</MudText>
-						</div>
-						<div class="settings-panel__icon settings-panel__icon--blue">
-							<MudIcon Icon="@Icons.Material.Filled.Palette" />
+							<h2 id="settings-theme-title">Appearance</h2>
+							<p>Choose a theme for LuminaPath.</p>
 						</div>
 					</div>
 
-					<div class="settings-theme-selector">
-						<div class="theme-card @(_currentTheme == "default" ? "active" : "")"
-							 @onclick="@(() => SetThemeAsync("default"))">
-							<div class="theme-card__swatch theme-card__swatch--mint"></div>
-							<div class="theme-card__content">
-								<strong>Lumina Emerald</strong>
-								<small>Modern obsidian backdrop with fresh mint and emerald highlights (Current)</small>
-							</div>
-							@if (_currentTheme == "default")
-							{
-								<span class="theme-card__badge">Active</span>
-							}
-						</div>
+					<div class="settings-theme-selector" role="radiogroup" aria-labelledby="settings-theme-title">
+						<label class="theme-card">
+							<input class="theme-card__input" type="radio" name="settings-theme" value="default"
+								   checked="@(_currentTheme == "default")"
+								   aria-labelledby="settings-theme-emerald" aria-describedby="settings-theme-emerald-description"
+								   @onchange="@(() => SetThemeAsync("default"))" />
+							<span class="theme-card__preview theme-card__preview--mint" aria-hidden="true"></span>
+							<span class="theme-card__content">
+								<strong id="settings-theme-emerald">Lumina Emerald</strong>
+								<small id="settings-theme-emerald-description">Obsidian with mint accents</small>
+							</span>
+							<span class="theme-card__indicator" aria-hidden="true"></span>
+						</label>
 
-						<div class="theme-card @(_currentTheme == "blue" ? "active" : "")"
-							 @onclick="@(() => SetThemeAsync("blue"))">
-							<div class="theme-card__swatch theme-card__swatch--blue"></div>
-							<div class="theme-card__content">
-								<strong>Classic Sapphire</strong>
-								<small>Original midnight navy backdrop with cool blue accents and borders (Old blue)</small>
-							</div>
-							@if (_currentTheme == "blue")
-							{
-								<span class="theme-card__badge">Active</span>
-							}
-						</div>
+						<label class="theme-card">
+							<input class="theme-card__input" type="radio" name="settings-theme" value="blue"
+								   checked="@(_currentTheme == "blue")"
+								   aria-labelledby="settings-theme-sapphire" aria-describedby="settings-theme-sapphire-description"
+								   @onchange="@(() => SetThemeAsync("blue"))" />
+							<span class="theme-card__preview theme-card__preview--blue" aria-hidden="true"></span>
+							<span class="theme-card__content">
+								<strong id="settings-theme-sapphire">Classic Sapphire</strong>
+								<small id="settings-theme-sapphire-description">Midnight navy with blue accents</small>
+							</span>
+							<span class="theme-card__indicator" aria-hidden="true"></span>
+						</label>
 					</div>
 				</section>
 
@@ -378,7 +375,7 @@
 		try
 		{
 			await Js.InvokeVoidAsync("luminaUi.applyTheme", theme);
-			Snackbar.Add(theme == "blue" ? "Classic Blue theme activated" : "Lumina Emerald theme activated", Severity.Success);
+			Snackbar.Add(theme == "blue" ? "Classic Sapphire theme activated" : "Lumina Emerald theme activated", Severity.Success);
 		}
 		catch (Exception ex)
 		{
