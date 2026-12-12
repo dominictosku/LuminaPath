@@ -68,7 +68,7 @@ export function buildMetrics(input: MetricsInput): DashboardMetric[] {
     {
       label: 'Library',
       value: String(ownedItems),
-      detail: `${ownedItems} in your collection`,
+      detail: 'Saved titles',
       icon: 'library-outline',
       tone: 'blue',
     },
@@ -87,9 +87,9 @@ export function buildMetrics(input: MetricsInput): DashboardMetric[] {
       tone: 'amber',
     },
     {
-      label: 'Ahead',
-      value: input.remainingHours === null ? 'Estimate unavailable' : `${input.remainingHours}h`,
-      detail: 'estimated backlog',
+      label: 'Backlog time',
+      value: input.remainingHours === null ? 'Unavailable' : `${input.remainingHours}h`,
+      detail: 'Estimated time remaining',
       icon: 'hourglass-outline',
       tone: 'rose',
     },

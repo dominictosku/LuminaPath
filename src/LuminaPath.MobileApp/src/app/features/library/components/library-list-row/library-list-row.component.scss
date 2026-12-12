@@ -10,10 +10,8 @@
   align-items: center;
   padding: 10px 58px 10px 10px;
   border: 1px solid var(--line);
-  border-radius: 20px;
+  border-radius: var(--app-panel-radius);
   background: var(--surface);
-  box-shadow: 0 18px 46px rgba(16, 24, 40, 0.08);
-  backdrop-filter: blur(18px);
 }
 
 .list-row--selecting {
@@ -22,7 +20,7 @@
 
 .list-row--selected {
   border-color: var(--accent-border);
-  box-shadow: 0 0 0 2px var(--accent-soft), 0 18px 46px rgba(16, 24, 40, 0.08);
+  box-shadow: 0 0 0 2px var(--accent-soft);
 }
 
 .quick-add-button {
@@ -38,16 +36,15 @@
   --padding-start: 0;
   --padding-top: 0;
   --border-radius: 14px;
-  --background: rgba(17, 24, 39, 0.86);
-  --background-hover: rgba(31, 41, 55, 0.96);
-  --background-focused: rgba(31, 41, 55, 0.96);
-  --box-shadow: 0 12px 28px rgba(15, 23, 42, 0.2);
+  --background: var(--app-field);
+  --background-hover: var(--app-surface-raised);
+  --background-focused: var(--app-surface-raised);
+  --box-shadow: none;
   --color: var(--accent);
-  backdrop-filter: blur(16px);
 }
 
 .quick-add-button::part(native) {
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid var(--line);
 }
 
 .quick-add-button--edit {
@@ -74,12 +71,10 @@
   width: 42px;
   height: 42px;
   place-items: center;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid var(--line);
   border-radius: 14px;
   color: var(--muted);
-  background: rgba(17, 24, 39, 0.86);
-  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.2);
-  backdrop-filter: blur(16px);
+  background: var(--app-field);
 
   ion-icon {
     width: 22px;

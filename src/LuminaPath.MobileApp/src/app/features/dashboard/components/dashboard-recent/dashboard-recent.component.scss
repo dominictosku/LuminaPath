@@ -13,9 +13,14 @@
   background: var(--surface-strong);
 }
 
-.mini-card img {
+.mini-card img,
+.cover-placeholder {
   width: 100%;
-  aspect-ratio: 16 / 10;
+  aspect-ratio: 3 / 4;
+}
+
+.mini-card img {
+  display: block;
   object-fit: cover;
 }
 
@@ -53,10 +58,6 @@
 
 .mini-card:hover {
   border-color: var(--accent);
-}
-
-.mini-card img {
-  aspect-ratio: 3 / 4;
 }
 
 .mini-card h3 {

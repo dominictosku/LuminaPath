@@ -1,6 +1,6 @@
 import { RouterLink } from '@angular/router';
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
-import { IonIcon, IonSkeletonText } from '@ionic/angular/standalone';
+import { IonIcon } from '@ionic/angular/standalone';
 
 import { mediaImageUrl } from 'src/app/shared/utils/media-url';
 import { DashboardMediaItem } from '../../models/dashboard.model';
@@ -9,13 +9,13 @@ import { progressSummary, statusLabel } from '../../domain/dashboard-view.helper
 
 /**
  * Hero card at the top of the dashboard: featured media artwork, name, status,
- * and a progress strip. Shows a skeleton while the parent is loading.
+ * and a progress strip.
  */
 @Component({
   selector: 'app-dashboard-hero',
   templateUrl: './dashboard-hero.component.html',
   styleUrls: ['./dashboard-hero.component.scss'],
-  imports: [RouterLink, IonIcon, IonSkeletonText],
+  imports: [RouterLink, IonIcon],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DashboardHeroComponent {
@@ -23,12 +23,11 @@ export class DashboardHeroComponent {
 
   readonly featuredItem = input<DashboardMediaItem | null>(null);
   readonly heroProgress = input<number>(0);
-  readonly isLoading = input<boolean>(false);
 
-  readonly imageSrc = computed(() => mediaImageUrl(this.featuredItem()?.image));
+  readonly imageSrc = computed(() => mediaImageUrl(this.featuredItem()?.image, ''));
   readonly subtitle = computed(() => {
     const item = this.featuredItem();
-    return item ? `${statusLabel(item)} · ${item.context}` : 'Games, films, anime, and series. Bring the stories you love together and find your next adventure.';
+    return item ? [statusLabel(item), item.context].filter(Boolean).join(' · ') : '';
   });
   readonly playedSummary = computed(() => {
     const item = this.featuredItem();

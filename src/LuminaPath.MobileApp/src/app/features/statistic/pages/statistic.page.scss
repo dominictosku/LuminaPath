@@ -3,13 +3,12 @@
 // Using the component tag selector keeps the same scoping (every variable
 // is defined on the page's host element) but uses a real CSS selector.
 app-statistic {
-  --page-bg: #03081a;
-  --page-bg-soft: #081935;
-  --surface: var(--app-chrome-bg, rgba(8, 22, 48, 0.86));
-  --surface-strong: var(--app-chrome-bg-strong, rgba(12, 31, 64, 0.94));
-  --line: var(--app-chrome-border, rgba(137, 180, 255, 0.16));
-  --ink: var(--app-chrome-text, #eef6ff);
-  --muted: var(--app-chrome-muted, #9fb6d4);
+  --page-bg: var(--app-bg);
+  --surface: var(--app-surface);
+  --surface-strong: var(--app-surface-raised);
+  --line: var(--app-border);
+  --ink: var(--app-text);
+  --muted: var(--app-muted);
   --accent: var(--app-theme-accent, #60a5fa);
   --accent-2: var(--app-theme-accent-2, #22d3ee);
   --accent-soft: var(--app-theme-accent-soft, rgba(96, 165, 250, 0.14));
@@ -17,9 +16,7 @@ app-statistic {
 }
 
 .statistic-shell {
-  --background:
-    radial-gradient(circle at 18% -8%, var(--accent-soft), transparent 38%),
-    linear-gradient(180deg, var(--page-bg-soft), var(--page-bg) 54%, #02060f);
+  --background: var(--page-bg);
 }
 
 .statistic-page {
@@ -59,18 +56,19 @@ app-statistic-psn-trophies {
 .section-block,
 .notice {
   border: 1px solid var(--line);
-  background: linear-gradient(145deg, var(--surface-strong), var(--surface));
-  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.3);
-  backdrop-filter: blur(18px);
+  background: var(--surface);
 }
 
 /* ─── Hero ────────────────────────────────────────────────────────────────── */
 
 .hero {
-  display: grid;
-  gap: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
   padding: 22px;
-  border-radius: 28px;
+  border-radius: var(--app-panel-radius);
 }
 
 .hero h1,
@@ -85,9 +83,7 @@ app-statistic-psn-trophies {
 }
 
 .hero h1 {
-  font-size: clamp(2.35rem, 10vw, 4.8rem);
-  line-height: 0.94;
-  font-weight: 860;
+  font: 750 clamp(1.6rem, 3.2vw, 2.5rem)/1.2 Manrope, sans-serif;
 }
 
 .hero p,
@@ -117,13 +113,14 @@ app-statistic-psn-trophies {
 
 .health-orbit {
   display: grid;
-  width: 136px;
-  height: 136px;
+  flex: 0 0 112px;
+  width: 112px;
+  height: 112px;
   place-items: center;
   border-radius: 50%;
   background:
-    radial-gradient(circle at center, var(--surface-strong) 56%, transparent 58%),
-    conic-gradient(var(--accent) calc(var(--score, 100) * 1%), rgba(137, 180, 255, 0.14) 0);
+    radial-gradient(circle at center, var(--surface) 56%, transparent 58%),
+    conic-gradient(var(--accent) calc(var(--score, 100) * 1%), var(--line) 0);
 }
 
 .health-orbit strong,
@@ -137,11 +134,10 @@ app-statistic-psn-trophies {
 }
 
 .health-orbit span {
-  margin-top: 42px;
+  margin-top: 36px;
   color: var(--muted);
-  font-size: 0.72rem;
-  font-weight: 800;
-  text-transform: uppercase;
+  font-size: 0.68rem;
+  font-weight: 700;
 }
 
 .health-orbit--steady {
@@ -153,8 +149,8 @@ app-statistic-psn-trophies {
 }
 
 .health-skeleton {
-  width: 136px;
-  height: 136px;
+  width: 112px;
+  height: 112px;
   border-radius: 50%;
 }
 
@@ -171,7 +167,7 @@ app-statistic-psn-trophies {
   gap: 7px;
   min-height: 126px;
   padding: 15px;
-  border-radius: 22px;
+  border-radius: var(--app-panel-radius);
 }
 
 .metric__icon {
@@ -180,8 +176,8 @@ app-statistic-psn-trophies {
   height: 40px;
   place-items: center;
   border-radius: 14px;
-  background: linear-gradient(135deg, var(--accent), var(--accent-2));
-  color: #04111f;
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 .metric strong {
@@ -193,7 +189,7 @@ app-statistic-psn-trophies {
   width: 100%;
   height: 100%;
   margin: 0;
-  border-radius: 18px;
+  border-radius: var(--app-panel-radius);
 }
 
 /* ─── Section blocks ──────────────────────────────────────────────────────── */
@@ -202,7 +198,7 @@ app-statistic-psn-trophies {
   display: grid;
   gap: 14px;
   padding: 17px;
-  border-radius: 24px;
+  border-radius: var(--app-panel-radius);
 }
 
 .section-heading {
@@ -445,7 +441,7 @@ ion-badge {
 .genre-row__fill {
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  background: var(--accent);
   transition: width 0.3s ease;
 }
 
@@ -527,7 +523,7 @@ ion-badge {
 .stat-item,
 .breakdown-card {
   border: 1px solid rgba(137, 180, 255, 0.14);
-  border-radius: 18px;
+  border-radius: var(--app-panel-radius);
   background: rgba(3, 8, 26, 0.36);
 }
 
@@ -581,7 +577,7 @@ ion-progress-bar {
   border-radius: 999px;
   overflow: hidden;
   --background: rgba(137, 180, 255, 0.14);
-  --progress-background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  --progress-background: var(--accent);
 }
 
 /* ─── Breakdown grid ──────────────────────────────────────────────────────── */
@@ -620,7 +616,7 @@ ion-progress-bar {
   align-items: center;
   gap: 10px;
   padding: 16px;
-  border-radius: 18px;
+  border-radius: var(--app-panel-radius);
   color: var(--muted);
 }
 

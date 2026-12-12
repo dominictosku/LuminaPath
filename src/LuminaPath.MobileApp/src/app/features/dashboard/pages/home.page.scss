@@ -1,14 +1,14 @@
 :host {
-  --dashboard-bg: #0c1017;
-  --ink: #edf1f7;
-  --muted: #a0aaba;
-  --line: rgba(172, 191, 215, .12);
-  --surface: #131a24;
-  --surface-strong: #19222e;
-  --accent: #8be0cb;
-  --success: #8be0cb;
-  --warning: #ebcd94;
-  --danger: #eaa2b5;
+  --dashboard-bg: var(--app-bg);
+  --ink: var(--app-text);
+  --muted: var(--app-muted);
+  --line: var(--app-border);
+  --surface: var(--app-surface);
+  --surface-strong: var(--app-surface-raised);
+  --accent: var(--app-primary);
+  --success: var(--app-success);
+  --warning: var(--app-warning);
+  --danger: var(--app-danger);
 }
 
 .dashboard-shell {
@@ -18,11 +18,10 @@
 .dashboard {
   display: grid;
   gap: 22px;
-  max-width: 1480px;
+  max-width: var(--app-page-width);
   margin-inline: auto;
-  padding: 32px clamp(16px, 3vw, 48px) 100px;
+  padding: 28px var(--app-page-gutter) 72px;
   color: var(--ink);
-  background: radial-gradient(ellipse at 80% 0, rgba(77, 128, 122, .07), transparent 40%);
 }
 
 .dash-cell {
@@ -34,51 +33,14 @@
   justify-content: space-between;
   align-items: center;
   gap: 24px;
-  padding-block: 4px 12px;
-}
-
-.dashboard-kicker {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--accent);
-  font-size: .65rem;
-  font-weight: 750;
-  letter-spacing: .16em;
-}
-
-.dashboard-kicker span {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 12px #8be0cb55;
+  padding-bottom: 10px;
 }
 
 h1 {
-  margin: 12px 0 8px;
+  margin: 6px 0 0;
   color: var(--ink);
-  font-size: clamp(1.55rem, 2.4vw, 2.4rem);
-  font-weight: 750;
-  line-height: 1.2;
-  letter-spacing: -.045em;
-}
-
-h1 span {
-  color: var(--muted);
-}
-
-.dashboard-header p {
-  margin: 0;
-  color: var(--muted);
-  font-size: .88rem;
-}
-
-.dashboard-header__actions {
-  display: grid;
-  justify-items: end;
-  gap: 12px;
-  flex-shrink: 0;
+  font: 750 clamp(1.75rem, 3vw, 2.5rem)/1.15 'Manrope', sans-serif;
+  letter-spacing: -.035em;
 }
 
 time {
@@ -127,18 +89,10 @@ a:focus-visible, button:focus-visible {
   margin-top: 16px;
 }
 
-.chapter-heading span {
-  color: var(--muted);
-  font-size: .6rem;
-  letter-spacing: .16em;
-  font-weight: 700;
-}
-
 .chapter-heading h2 {
-  margin: 7px 0 0;
-  font-size: 1.65rem;
-  font-weight: 750;
-  letter-spacing: -.035em;
+  margin: 0;
+  font: 700 1.4rem/1.2 'Manrope', sans-serif;
+  letter-spacing: -.025em;
 }
 
 .chapter-heading a {
@@ -155,53 +109,27 @@ a:focus-visible, button:focus-visible {
   align-items: center;
   gap: 12px;
   padding: 16px;
-  border: 1px solid #eaa2b544;
+  border: 1px solid var(--line);
   border-radius: 12px;
-  color: #f3bfd0;
-  background: #30202a;
+  color: var(--danger);
+  background: var(--surface);
 }
 
 .notice button {
   margin-left: auto;
   padding: 10px 14px;
   border-radius: 8px;
-  background: #ffffff12;
+  background: var(--surface-strong);
   color: inherit;
   cursor: pointer;
 }
 
 .loading-state {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
   padding: 28px;
   border: 1px solid var(--line);
-  border-radius: 20px;
+  border-radius: var(--app-panel-radius);
   background: var(--surface);
-}
-
-.loading-state ion-icon {
-  color: var(--accent);
-  font-size: 28px;
-}
-
-.loading-state h2 {
-  font-size: 1.25rem;
-}
-
-.loading-state p {
   color: var(--muted);
-}
-
-.dashboard-footer {
-  padding-top: 10px;
-  color: var(--muted);
-  font-size: .75rem;
-  text-align: center;
-}
-
-.dashboard-footer span {
-  color: var(--accent);
 }
 
 @media (min-width: 1000px) {
@@ -228,19 +156,13 @@ a:focus-visible, button:focus-visible {
     padding-top: 22px;
   }
   .dashboard-header {
-    align-items: start;
-    flex-direction: column;
-    gap: 18px;
+    gap: 12px;
+    padding-bottom: 2px;
   }
-  .dashboard-header__actions {
-    width: 100%;
-    display: flex;
-    flex-direction: row-reverse;
-    justify-content: space-between;
-    align-items: center;
-  }
-  h1 span {
-    display: block;
+  .browse-link {
+    gap: 8px;
+    padding-inline: 10px;
+    white-space: nowrap;
   }
   .chapter-heading h2 {
     font-size: 1.4rem;

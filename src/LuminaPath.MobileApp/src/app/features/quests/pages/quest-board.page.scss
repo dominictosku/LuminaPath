@@ -3,20 +3,20 @@
 // match. Targeting the component's tag selector keeps the same scoping (these
 // vars only apply while the quest-board route is mounted) with valid CSS.
 app-quest-board {
-  --quest-bg: linear-gradient(180deg, rgba(8, 22, 48, 0.98) 0%, rgba(6, 16, 35, 1) 100%);
-  --ink: var(--app-chrome-text, #eef6ff);
-  --muted: var(--app-chrome-muted, #9fb6d4);
-  --line: var(--app-chrome-border, rgba(137, 180, 255, 0.16));
-  --surface: var(--app-chrome-bg, rgba(8, 22, 48, 0.86));
-  --solid: var(--app-chrome-bg-strong, rgba(12, 31, 64, 0.94));
-  --field: rgba(255, 255, 255, 0.06);
+  --quest-bg: var(--app-bg);
+  --ink: var(--app-text);
+  --muted: var(--app-muted);
+  --line: var(--app-border);
+  --surface: var(--app-surface);
+  --solid: var(--app-surface-raised);
+  --field: var(--app-field);
   --accent: var(--app-chrome-accent, #60a5fa);
   --accent-2: var(--app-theme-accent-2, #22d3ee);
   --accent-soft: var(--app-theme-accent-soft, rgba(96, 165, 250, 0.16));
   --accent-border: var(--app-theme-accent-border, rgba(96, 165, 250, 0.34));
-  --danger: #fb7185;
-  --warning: #fbbf24;
-  --success: #34d399;
+  --danger: var(--app-danger);
+  --warning: var(--app-warning);
+  --success: var(--app-success);
 }
 
 .quest-shell { --background: var(--quest-bg); background: var(--quest-bg); }
@@ -49,8 +49,6 @@ app-quest-board {
 .quest-detail-sheet {
   border: 1px solid var(--line);
   background: var(--surface);
-  box-shadow: 0 24px 54px rgba(8, 22, 48, 0.18);
-  backdrop-filter: blur(18px);
 }
 
 .quest-hero {
@@ -58,16 +56,13 @@ app-quest-board {
   gap: 18px;
   overflow: hidden;
   padding: 22px;
-  border-radius: 28px;
-  color: #fff;
-  background:
-    linear-gradient(135deg, var(--app-theme-hero-start, rgba(15, 23, 42, 0.92)), var(--app-theme-hero-end, rgba(37, 99, 235, 0.78))),
-    url("/assets/png/Placeholder.png") center / cover;
+  border-radius: var(--app-panel-radius);
+  color: var(--ink);
 }
 
 h1, h2, h3, p { margin: 0; letter-spacing: 0; }
-.quest-hero h1 { max-width: 650px; font-size: clamp(2.1rem, 9vw, 4.4rem); line-height: .96; font-weight: 850; }
-.quest-hero p { color: rgba(255,255,255,.78); line-height: 1.45; }
+.quest-hero h1 { max-width: 650px; font: 750 clamp(1.6rem, 3vw, 2.25rem)/1.2 Manrope, sans-serif; }
+.quest-hero p { color: var(--muted); line-height: 1.45; }
 
 .eyebrow {
   display: inline-flex;
@@ -80,7 +75,7 @@ h1, h2, h3, p { margin: 0; letter-spacing: 0; }
   letter-spacing: .08em;
   text-transform: uppercase;
 }
-.quest-hero .eyebrow, .achievement-toast .eyebrow { color: rgba(255,255,255,.82); }
+.achievement-toast .eyebrow { color: rgba(255,255,255,.82); }
 
 .quest-hero__copy,
 .quest-hero__panel,
@@ -98,9 +93,9 @@ label {
 
 .quest-hero__panel {
   padding: 16px;
-  border: 1px solid rgba(255,255,255,.16);
-  border-radius: 22px;
-  background: rgba(255,255,255,.13);
+  border: 1px solid var(--line);
+  border-radius: var(--app-panel-radius);
+  background: var(--field);
 }
 
 .rank-row,
@@ -120,7 +115,7 @@ label {
 
 .rank-row, .stat-row, .quest-section__header, .section-header { justify-content: space-between; }
 .rank-row span, .stat-row, .quest-section p, label span, .detail-heading p { color: var(--muted); font-size: .82rem; }
-.quest-hero .rank-row span, .quest-hero .stat-row { color: rgba(255,255,255,.75); }
+.quest-hero .rank-row span, .quest-hero .stat-row { color: var(--muted); }
 .rank-row strong { display: block; margin-top: 2px; font-size: 2.2rem; line-height: 1; }
 
 ion-progress-bar {
@@ -128,11 +123,9 @@ ion-progress-bar {
   border-radius: 999px;
   overflow: hidden;
   --background: color-mix(in srgb, var(--accent) 13%, transparent);
-  --progress-background: linear-gradient(90deg, var(--accent), var(--accent-2), #34d399);
+  --progress-background: var(--accent);
 }
-.quest-hero ion-progress-bar { --background: rgba(255,255,255,.18); --progress-background: #fff; }
 ion-badge { --background: var(--accent-soft); --color: var(--accent); font-weight: 760; }
-.quest-hero ion-badge { --background: rgba(255,255,255,.17); --color: #fff; }
 
 .streak-row { margin-top: 2px; }
 .streak-pill {
@@ -147,10 +140,10 @@ ion-badge { --background: var(--accent-soft); --color: var(--accent); font-weigh
   font-weight: 800;
 }
 
-.mode-panel { padding: 8px; border-radius: 20px; }
+.mode-panel { padding: 8px; border-radius: var(--app-panel-radius); }
 ion-segment {
   min-height: 48px;
-  border-radius: 16px;
+  border-radius: var(--app-panel-radius);
   background: var(--solid);
 }
 /* Scrollable segments (mode-panel + board-toolbar on mobile) need a
@@ -172,7 +165,7 @@ ion-segment-button {
   text-transform: none;
 }
 
-.quick-add-card, .board-toolbar, .quest-section { padding: 14px; border-radius: 22px; }
+.quick-add-card, .board-toolbar, .quest-section { padding: 14px; border-radius: var(--app-panel-radius); }
 
 /* Deferred-section placeholder: matches the rough height of a few quest
    cards so the page doesn't reflow when the real cards mount on scroll-in. */
@@ -182,7 +175,7 @@ ion-segment-button {
 }
 .quest-stack__skeleton {
   height: 64px;
-  border-radius: 18px;
+  border-radius: var(--app-panel-radius);
   background: linear-gradient(
     90deg,
     rgba(255, 255, 255, 0.04),
@@ -374,7 +367,6 @@ input, textarea, select { min-width: 0; color: var(--ink); }
     18px
     calc(110px + env(safe-area-inset-bottom));
   background: rgba(15,23,42,.44);
-  backdrop-filter: blur(10px);
 }
 .quest-modal, .quest-detail-sheet {
   position: relative;
@@ -392,7 +384,7 @@ input, textarea, select { min-width: 0; color: var(--ink); }
   margin-inline: auto;
   overflow: auto;
   padding: 22px;
-  border-radius: 26px;
+  border-radius: var(--app-panel-radius);
   background: var(--solid);
 }
 .quest-detail-sheet { width: min(760px, 100%); }
@@ -431,7 +423,7 @@ input, textarea, select { min-width: 0; color: var(--ink); }
   min-height: 64px;
   padding: 9px 5px;
   border: 1px solid var(--line);
-  border-radius: 16px;
+  border-radius: var(--app-panel-radius);
   color: var(--muted);
   background: rgba(148, 163, 184, 0.08);
   cursor: pointer;
@@ -484,14 +476,14 @@ input, textarea, select { min-width: 0; color: var(--ink); }
   outline-offset: 3px;
 }
 
-.achievement-toast, .undo-toast, .toast { position: fixed; left: 50%; transform: translateX(-50%); z-index: 1200; color: #fff; background: rgba(15,23,42,.94); border-radius: 18px; padding: 12px; }
+.achievement-toast, .undo-toast, .toast { position: fixed; left: 50%; transform: translateX(-50%); z-index: 1200; color: #fff; background: rgba(15,23,42,.94); border-radius: var(--app-panel-radius); padding: 12px; }
 .achievement-toast { bottom: calc(150px + env(safe-area-inset-bottom)); display: grid; grid-template-columns: 56px 1fr; gap: 14px; }
 .undo-toast { bottom: calc(90px + env(safe-area-inset-bottom)); display: grid; gap: 8px; pointer-events: none; }
 .toast { bottom: calc(100px + env(safe-area-inset-bottom)); }
 
 @media (min-width: 760px) {
   .quest-page { width: min(1180px, calc(100% - 40px)); margin-inline: auto; padding-top: 24px; }
-  .quest-hero { grid-template-columns: minmax(0, 1.2fr) minmax(320px, .8fr); align-items: end; min-height: 300px; padding: 32px; }
+  .quest-hero { grid-template-columns: minmax(0, 1.2fr) minmax(320px, .8fr); align-items: center; padding: 24px; }
   .quest-board { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
   .modal-backdrop { align-items: center; }
 }
@@ -672,11 +664,20 @@ input, textarea, select { min-width: 0; color: var(--ink); }
 
 @media (max-width: 759px) {
   .quest-page { gap: 10px; }
-  .quest-hero { grid-template-columns: 1fr auto; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 16px; }
+  .quest-hero { grid-template-columns: 1fr auto; align-items: center; gap: 12px; padding: 12px 16px; border-radius: var(--app-panel-radius); }
   .quest-hero h1 { font-size: 1.2rem; }
   .quest-hero__copy, .quest-hero__panel { gap: 5px; }
   .quest-hero__panel { padding: 0; border: 0; background: none; }
-  .quest-hero__copy p, .quest-hero .stat-row, .quest-hero .rank-row > div { display: none; }
+  .quest-hero__copy p { font-size: .82rem; }
+  .quest-hero .stat-row, .quest-hero .rank-row > div { display: none; }
   .quest-hero ion-progress-bar { height: 4px; }
+  .mode-panel ion-segment-button {
+    --padding-start: 4px;
+    --padding-end: 4px;
+    flex: 1 1 0;
+    min-width: 0;
+    font-size: .75rem;
+    letter-spacing: 0;
+  }
   .board-toolbar ion-segment-button ion-icon { display: none; }
 }

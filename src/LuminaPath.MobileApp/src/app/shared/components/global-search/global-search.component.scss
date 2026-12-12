@@ -1,21 +1,12 @@
 :host {
-  --search-bg: rgba(9, 18, 36, 0.92);
-  --search-panel: rgba(14, 29, 57, 0.96);
-  --search-panel-strong: rgba(20, 42, 78, 0.98);
-  --search-border: rgba(148, 180, 255, 0.2);
-  --search-text: #eef6ff;
-  --search-muted: #9fb6d4;
-  --search-accent: var(--app-theme-accent, #60a5fa);
-  --search-accent-soft: var(--app-theme-accent-soft, rgba(96, 165, 250, 0.16));
-}
-
-:host-context(.theme-light) {
-  --search-bg: rgba(15, 23, 42, 0.3);
-  --search-panel: rgba(255, 255, 255, 0.97);
-  --search-panel-strong: rgba(248, 250, 252, 0.98);
-  --search-border: rgba(37, 99, 235, 0.18);
-  --search-text: #0f172a;
-  --search-muted: #52627a;
+  --search-bg: rgb(6 9 13 / 56%);
+  --search-panel: var(--app-surface);
+  --search-panel-strong: var(--app-field);
+  --search-border: var(--app-border);
+  --search-text: var(--app-text);
+  --search-muted: var(--app-muted);
+  --search-accent: var(--app-theme-accent);
+  --search-accent-soft: var(--app-theme-accent-soft);
 }
 
 .global-search {
@@ -25,9 +16,8 @@
   display: grid;
   align-items: start;
   justify-items: center;
-  padding: calc(82px + env(safe-area-inset-top)) 14px 24px;
+  padding: calc(var(--app-nav-offset) + 14px) 14px 24px;
   background: var(--search-bg);
-  backdrop-filter: blur(12px);
 }
 
 .global-search__panel {
@@ -37,9 +27,9 @@
   max-height: min(720px, calc(100vh - 120px));
   padding: 12px;
   border: 1px solid var(--search-border);
-  border-radius: 24px;
+  border-radius: var(--app-panel-radius);
   background: var(--search-panel);
-  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.36);
+  box-shadow: var(--app-overlay-shadow);
   overflow: hidden;
 }
 
@@ -47,10 +37,14 @@
   display: grid;
   grid-template-columns: 42px 1fr;
   align-items: center;
-  min-height: 56px;
+  min-height: 50px;
   border: 1px solid var(--search-border);
-  border-radius: 18px;
+  border-radius: var(--app-radius);
   background: var(--search-panel-strong);
+
+  &:focus-within {
+    border-color: var(--search-accent);
+  }
 
   ion-icon {
     justify-self: center;
@@ -120,7 +114,7 @@
   min-height: 76px;
   padding: 10px 12px;
   border: 1px solid transparent;
-  border-radius: 18px;
+  border-radius: var(--app-radius);
   color: var(--search-text);
   background: transparent;
   text-align: left;

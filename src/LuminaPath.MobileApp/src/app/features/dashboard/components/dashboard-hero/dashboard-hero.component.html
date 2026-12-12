@@ -1,27 +1,32 @@
-@if (!isLoading()) {
-  <section class="hero" [class.hero--empty]="!featuredItem()">
-    @if (featuredItem()?.image) {
-      <div class="hero__media"><img [src]="imageSrc()" alt="" fetchpriority="high" /></div>
-    }
+@if (featuredItem(); as item) {
+  <section class="hero" [class.hero--with-art]="imageSrc()">
     <div class="hero__content">
-      <span class="eyebrow"><span class="live-dot"></span>{{ featuredItem() ? 'IN YOUR SPOTLIGHT' : 'THE NEXT CHAPTER STARTS HERE' }}</span>
-      @if (featuredItem(); as item) {
-        <span class="hero__kind">{{ item.kind }} <span> / </span> {{ item.genre || 'From your collection' }}</span>
-      }
-      <h2>{{ featuredItem()?.name || 'Good stories.
-Great adventures.' }}</h2>
-      <p>{{ subtitle() }}</p>
-      @if (featuredItem(); as item) {
-        <div class="hero__progress">
-          <div class="hero__progress-label"><span>{{ playedSummary() }}</span></div>
-        </div>
-        <a class="hero__button" [routerLink]="itemRoute(item)">Open {{ item.kind.toLowerCase() }} <ion-icon name="arrow-forward-outline" aria-hidden="true"></ion-icon></a>
-      } @else {
-        <a class="hero__button" routerLink="/discover">Find your next favorite <ion-icon name="arrow-forward-outline" aria-hidden="true"></ion-icon></a>
-      }
+      <span class="hero__label">Featured title</span>
+      <h2>{{ item.name }}</h2>
+      <p>{{ item.kind }} · {{ subtitle() }}</p>
+      <div class="hero__progress">
+        <span>{{ playedSummary() }}</span>
+        @if (item.estimatedHours > 0) {
+          <progress [value]="heroProgress()" max="100" aria-label="Estimated completion"></progress>
+        }
+      </div>
+      <a class="hero__button" [routerLink]="itemRoute(item)">
+        Open {{ item.kind.toLowerCase() }} <ion-icon name="arrow-forward-outline" aria-hidden="true"></ion-icon>
+      </a>
     </div>
-    <span class="hero__signature" aria-hidden="true">LUMINAPATH / YOUR WORLD, EXPANDED</span>
+    @if (imageSrc(); as image) {
+      <div class="hero__media"><img [src]="image" alt="" fetchpriority="high" /></div>
+    }
   </section>
 } @else {
-  <section class="hero hero--loading" aria-label="Loading featured title"><ion-skeleton-text animated></ion-skeleton-text></section>
+  <section class="hero hero--empty">
+    <div class="hero__content">
+      <ion-icon class="hero__empty-icon" name="library-outline" aria-hidden="true"></ion-icon>
+      <h2>Add a title to get started</h2>
+      <p>Save a game, film, series, or anime to track your progress.</p>
+      <a class="hero__button" routerLink="/discover">
+        Browse catalog <ion-icon name="arrow-forward-outline" aria-hidden="true"></ion-icon>
+      </a>
+    </div>
+  </section>
 }

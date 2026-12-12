@@ -5,13 +5,8 @@
 @include collection.feedback;
 .eyebrow { display: flex; align-items: center; gap: 8px; text-transform: uppercase; color: var(--collection-muted); font-size: 11px; }
 .eyebrow ion-icon { color: var(--collection-accent); font-size: 17px; }
-.page-intro h1 { font: 600 clamp(26px, 2.7vw, 36px)/1.25 Manrope, sans-serif; margin: 18px 0 12px; letter-spacing: -1.3px; }
-.page-intro p { font-size: 14px; color: var(--collection-muted); margin: 0; line-height: 1.7; }
-.catalog-banner { position: relative; isolation: isolate; overflow: hidden; padding: 30px 34px; border: 1px solid var(--app-theme-accent-border); border-radius: 12px; background: radial-gradient(ellipse at 85% 10%, var(--app-theme-accent-soft), transparent 65%), var(--collection-surface); }
-.catalog-banner .eyebrow { color: var(--collection-accent); font-size: 10px; letter-spacing: 1.5px; }
-.catalog-banner h2 { font: 500 clamp(23px, 2.6vw, 30px)/1.3 Manrope, sans-serif; letter-spacing: -1px; margin: 16px 0 10px; }
-.catalog-banner p { max-width: 490px; color: var(--collection-muted); line-height: 1.7; font-size: 13px; margin: 0; }
-.big-spark { position: absolute; right: 7%; top: -48px; font-size: 230px; line-height: 1.3; color: var(--collection-accent); opacity: .13; z-index: -1; animation: orbit 65s linear infinite; }
+.page-intro h1 { font: 750 clamp(26px, 3vw, 40px)/1.15 Manrope, sans-serif; margin: 0 0 8px; letter-spacing: -1.3px; }
+.page-intro p { font-size: 14px; color: var(--collection-muted); margin: 0 0 10px; line-height: 1.5; }
 .browse-controls, .browse-fields { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
 .browse-fields input, .browse-fields select { border: 1px solid var(--collection-line); border-radius: 8px; min-height: 44px; padding: 10px 14px; background: var(--collection-surface); color: var(--collection-muted); font: inherit; font-size: 13px; }
 .browse-fields input { width: 240px; }
@@ -21,6 +16,8 @@
 .period-actions { display: flex; gap: 8px; }
 .release-grid { @include collection.grid; }
 .section-caption { color: var(--collection-muted); text-transform: uppercase; letter-spacing: 1.3px; font-size: 10px; }
-@keyframes orbit { to { transform: rotate(360deg); } }
-@media (max-width: 600px) { .catalog-banner { padding: 24px; } .big-spark { right: -30px; } .browse-fields { display: grid; grid-template-columns: 1fr 140px; width: 100%; } .browse-fields input, .browse-fields select { min-width: 0; width: 100%; } .period-actions { gap: 0; } }
-@media (prefers-reduced-motion: reduce) { .big-spark, .release-page { animation: none; } }
+@media (max-width: 600px) {
+  .browse-fields { display: grid; grid-template-columns: 1fr 140px; width: 100%; }
+  .browse-fields input, .browse-fields select { min-width: 0; width: 100%; }
+  .period-actions { gap: 0; }
+}

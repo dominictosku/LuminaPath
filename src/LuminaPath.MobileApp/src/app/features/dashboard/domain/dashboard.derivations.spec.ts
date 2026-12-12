@@ -158,7 +158,7 @@ describe('dashboard.derivations', () => {
         completionRate: 42,
         remainingHours: 80,
       });
-      expect(cards.map((c) => c.label)).toEqual(['Library', 'Active', 'Completed', 'Ahead']);
+      expect(cards.map((c) => c.label)).toEqual(['Library', 'Active', 'Completed', 'Backlog time']);
       expect(cards[0].value).toBe('50');
       expect(cards[1].detail).toBe('currently active item');
       expect(cards[2].detail).toBe('42% completion rate');

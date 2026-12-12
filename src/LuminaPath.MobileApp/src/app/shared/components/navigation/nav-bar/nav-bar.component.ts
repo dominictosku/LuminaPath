@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnDestroy, OnInit, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, HostListener, OnDestroy, OnInit, effect, inject, signal } from '@angular/core';
 import { IonIcon, IonHeader } from '@ionic/angular/standalone';
 import { AuthService } from 'src/app/core/auth/services/auth.service';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
@@ -25,6 +25,7 @@ export class NavBarComponent implements OnInit, OnDestroy {
   private globalSearch = inject(GlobalSearchService);
   private liveSessionTracker = inject(LiveSessionTrackerService);
   private cdr = inject(ChangeDetectorRef);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   isLoggingOut = false;
   openMenu: 'media' | 'liveSessions' | 'notifications' | 'apps' | 'profile' | null = null;
@@ -109,6 +110,14 @@ export class NavBarComponent implements OnInit, OnDestroy {
 
   closeMenus() {
     this.openMenu = null;
+  }
+
+  @HostListener('document:keydown.escape')
+  dismissMenu(): void {
+    if (this.openMenu) {
+      this.host.nativeElement.querySelector<HTMLButtonElement>('button[aria-expanded="true"]')?.focus();
+      this.closeMenus();
+    }
   }
 
   openSearch(): void {

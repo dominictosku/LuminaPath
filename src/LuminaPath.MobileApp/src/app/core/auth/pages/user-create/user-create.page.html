@@ -1,15 +1,7 @@
-<ion-content [fullscreen]="true" class="register-content">
+<ion-content [fullscreen]="true" class="auth-content">
 
-  <!-- Same orb + grid scaffolding as the login page so toggling between
-       /auth/login and /auth/create reads as one continuous flow. -->
-  <div class="register-bg">
-    <div class="orb orb-1"></div>
-    <div class="orb orb-2"></div>
-    <div class="grid-lines"></div>
-  </div>
-
-  <div class="register-wrapper">
-    <div class="register-card">
+  <main class="auth-wrapper">
+    <div class="auth-card">
 
       <div class="brand">
         <div class="brand-mark">
@@ -25,7 +17,6 @@
              admin-approval gate would just bounce them back. -->
         <div class="card-header">
           <h1 class="card-title">Account created</h1>
-          <p class="card-subtitle">Your sign-up is in — almost there.</p>
         </div>
 
         <div class="success-panel">
@@ -50,8 +41,7 @@
         </button>
       } @else {
         <div class="card-header">
-          <h1 class="card-title">Create your account</h1>
-          <p class="card-subtitle">Start tracking your library across every platform</p>
+          <h1 class="card-title">Create an account</h1>
         </div>
 
         <!-- ngSubmit handles Enter from any field, same pattern as the
@@ -96,7 +86,7 @@
                 />
             </div>
             <p class="field-help">
-              Must contain upper + lower case letters, a digit, and a symbol.
+              Use uppercase and lowercase letters, a number, and a symbol.
             </p>
           </div>
 
@@ -120,7 +110,7 @@
           </div>
 
           @if (errorMessage) {
-            <div class="error-box">
+            <div class="error-box" role="alert">
               <svg viewBox="0 0 20 20" fill="currentColor">
                 <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-8-5a.75.75 0 01.75.75v4.5a.75.75 0 01-1.5 0v-4.5A.75.75 0 0110 5zm0 10a1 1 0 100-2 1 1 0 000 2z" clip-rule="evenodd"/>
               </svg>
@@ -137,9 +127,9 @@
             </div>
           }
 
-          <button type="submit" class="primary-btn" [disabled]="isSubmitting" [class.loading]="isSubmitting">
+          <button type="submit" class="primary-btn" [disabled]="isSubmitting">
             <span class="btn-text">{{ isSubmitting ? 'Creating account…' : 'Create account' }}</span>
-            <span class="btn-shimmer"></span>
+
           </button>
 
           <div class="divider">
@@ -155,6 +145,5 @@
         </form>
       }
     </div>
-  </div>
-
+  </main>
 </ion-content>

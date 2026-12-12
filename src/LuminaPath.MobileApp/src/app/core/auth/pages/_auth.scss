@@ -1,0 +1,266 @@
+.auth-content {
+  --background: var(--app-bg);
+  --color: var(--app-text);
+}
+
+.auth-wrapper {
+  display: grid;
+  place-items: center;
+  min-height: 100%;
+  padding: max(32px, env(safe-area-inset-top)) 16px max(32px, env(safe-area-inset-bottom));
+}
+
+.auth-card {
+  width: min(100%, 440px);
+  padding: clamp(20px, 5vw, 36px);
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-panel-radius);
+  background: var(--app-surface);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 28px;
+  font: 750 1rem 'Manrope', sans-serif;
+}
+
+.brand-mark img {
+  display: block;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--app-radius);
+  object-fit: cover;
+}
+
+.card-header {
+  margin-bottom: 22px;
+}
+
+.card-title {
+  margin: 0;
+  color: var(--app-text);
+  font: 750 1.75rem/1.2 'Manrope', sans-serif;
+  letter-spacing: -0.035em;
+}
+
+.form-fields,
+.field-group {
+  display: grid;
+}
+
+.form-fields {
+  gap: 16px;
+}
+
+.field-group {
+  gap: 6px;
+}
+
+.field-label {
+  color: var(--app-text);
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+
+.field-wrap {
+  position: relative;
+}
+
+.field-icon {
+  position: absolute;
+  inset: 50% auto auto 12px;
+  width: 16px;
+  height: 16px;
+  transform: translateY(-50%);
+  color: var(--app-muted);
+  pointer-events: none;
+}
+
+.field-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px 10px 36px;
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius);
+  background: var(--app-field);
+  color: var(--app-text);
+  font: inherit;
+  font-size: 1rem;
+
+  &::placeholder {
+    color: var(--app-muted);
+  }
+
+  &:focus {
+    outline: 2px solid var(--app-primary);
+    outline-offset: -1px;
+  }
+}
+
+.field-help,
+.api-settings-help,
+.success-panel p,
+.two-factor-panel p {
+  margin: 0;
+  color: var(--app-muted);
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+
+.sign-in-btn,
+.primary-btn,
+.register-btn,
+.secondary-btn,
+.api-save-btn,
+.api-reset-btn {
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid transparent;
+  border-radius: var(--app-radius);
+  background: var(--app-primary);
+  color: var(--app-on-primary);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: var(--ion-color-primary-tint);
+  }
+
+  &:disabled {
+    opacity: 0.65;
+    cursor: wait;
+  }
+}
+
+.register-btn,
+.secondary-btn,
+.api-reset-btn {
+  border-color: var(--app-border);
+  background: transparent;
+  color: var(--app-text);
+
+  &:hover:not(:disabled) {
+    background: var(--app-surface-raised);
+  }
+}
+
+.divider {
+  margin-bottom: -8px;
+  color: var(--app-muted);
+  font-size: 0.85rem;
+  text-align: center;
+}
+
+.error-box,
+.success-panel,
+.two-factor-panel {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius);
+  background: var(--app-field);
+  font-size: 0.875rem;
+
+  svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  h2 {
+    margin: 0 0 4px;
+    font-size: 0.875rem;
+    font-weight: 700;
+  }
+}
+
+.error-box {
+  color: var(--app-danger);
+  border-color: color-mix(in srgb, var(--app-danger) 36%, var(--app-border));
+}
+
+.success-panel {
+  margin-bottom: 16px;
+}
+
+.success-icon {
+  color: var(--app-success);
+}
+
+.two-factor-icon {
+  color: var(--app-primary);
+}
+
+.field-error-list {
+  margin: 6px 0 0;
+  padding-inline-start: 18px;
+}
+
+.two-factor-actions,
+.api-settings-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.text-link,
+.api-settings-toggle {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--app-primary);
+  font: inherit;
+  font-size: 0.82rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.auth-footer {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid var(--app-border);
+}
+
+.api-server-strip {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  width: 100%;
+  color: var(--app-muted);
+  font-size: 0.75rem;
+
+  div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    overflow-wrap: anywhere;
+  }
+
+  strong {
+    font-weight: 600;
+  }
+}
+
+.api-settings-panel {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  padding: 12px;
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius);
+}
+
+.api-settings-message {
+  color: var(--app-muted);
+  font-size: 0.82rem;
+}

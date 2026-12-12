@@ -66,14 +66,19 @@ test.describe('LuminaPath smoke E2E', () => {
       return route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
     });
 
-    await page.goto('/tabs/home');
-    await expect(page.locator('app-root')).toBeVisible();
+    await page.goto('/home');
+    await expect(page.getByRole('heading', { name: 'Home' })).toBeVisible();
+    const navigation = page.getByRole('navigation', { name: 'Main navigation' });
+    await expect(navigation.getByRole('link', { name: 'Home', exact: true })).toHaveAttribute('aria-current', 'page');
 
-    await page.goto('/tabs/library');
-    await expect(page.locator('app-library')).toBeVisible();
+    await navigation.getByRole('link', { name: 'Library', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
 
-    await page.goto('/tabs/quests');
-    await expect(page.locator('app-quest-board')).toBeVisible();
+    await page.setViewportSize({ width: 390, height: 844 });
+    const mobileTabs = page.locator('ion-tab-bar');
+    await expect(mobileTabs).toBeVisible();
+    await mobileTabs.getByText('Quests', { exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Quests', exact: true })).toBeVisible();
 
     await page.goto('/settings');
     await expect(page.locator('app-settings')).toBeVisible();

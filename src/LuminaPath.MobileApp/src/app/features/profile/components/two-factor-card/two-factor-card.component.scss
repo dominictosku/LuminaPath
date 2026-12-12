@@ -1,15 +1,7 @@
-/* All styling is local — no inheritance from settings.page.scss, so the
-   card looks the same whether dropped into Settings or any other host
-   page later. Uses Ionic CSS vars so it adapts to light + dark themes. */
+@use "../settings-card";
 
 :host {
   display: contents;
-}
-
-.two-factor-card {
-  /* `.settings-card` chrome (border, padding, gap, etc.) lives on the
-     parent class — see settings.page.scss. We only add 2FA-specific
-     extras here. */
 }
 
 .two-factor-card__title {

@@ -3,11 +3,11 @@ import { MediaFile } from 'src/app/features/library/models/mediaFile.model';
 
 export const placeholderImage = 'assets/png/Placeholder.png';
 
-export function mediaImageUrl(image: MediaFile | null | undefined): string {
+export function mediaImageUrl(image: MediaFile | null | undefined, fallback = placeholderImage): string {
   const source = image?.uri || image?.url;
 
   if (!source) {
-    return placeholderImage;
+    return fallback;
   }
 
   if (source.startsWith('http://') || source.startsWith('https://') || source.startsWith('data:') || source.startsWith('assets/')) {

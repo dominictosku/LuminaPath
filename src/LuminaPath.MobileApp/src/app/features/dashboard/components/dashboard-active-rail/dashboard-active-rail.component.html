@@ -1,11 +1,7 @@
 <section class="section-block">
   <div class="section-heading">
     <div>
-      <span class="eyebrow">
-        <ion-icon name="game-controller-outline"></ion-icon>
-        Active
-      </span>
-      <h2>Pick up where you left off</h2>
+      <h2>In progress</h2>
     </div>
     <ion-badge class="active-count">{{ items().length }}</ion-badge>
   </div>
@@ -15,13 +11,16 @@
       @for (item of items(); track trackByItem($index, item)) {
         <article class="game-card game-card--large">
           <a [routerLink]="itemRoute(item)" class="game-card__link">
-          <img [src]="imageFor(item)" alt="" loading="lazy" decoding="async" />
-          <div class="game-card__body">
-            <ion-badge>{{ item.kind }}</ion-badge>
-            <h3>{{ item.name }}</h3>
-            <p>{{ progressSummary(item) }}</p>
-
-          </div>
+            @if (imageFor(item); as image) {
+              <img [src]="image" alt="" loading="lazy" decoding="async" />
+            } @else {
+              <div class="cover-placeholder" aria-hidden="true"><ion-icon name="albums-outline" /></div>
+            }
+            <div class="game-card__body">
+              <ion-badge>{{ item.kind }}</ion-badge>
+              <h3>{{ item.name }}</h3>
+              <p>{{ progressSummary(item) }}</p>
+            </div>
           </a>
           <div class="game-card__actions">
             @if (item.kind === 'Game') {

@@ -6,17 +6,17 @@
 .section-block {
   display: grid;
   align-content: start;
-  gap: 22px;
+  gap: 14px;
   height: 100%;
   padding: 24px;
   border: 1px solid var(--line);
-  border-radius: 20px;
+  border-radius: var(--app-panel-radius);
   background: var(--surface);
   color: var(--ink);
 }
 
 .section-block h2 {
-  margin: 7px 0 0;
+  margin: 0;
   color: inherit;
   font-size: 1.2rem;
   font-weight: 720;
@@ -30,29 +30,14 @@
   gap: 16px;
 }
 
-.eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  color: var(--muted);
-  font-size: .62rem;
-  font-weight: 700;
-  letter-spacing: .13em;
-  text-transform: uppercase;
-}
-
-.eyebrow ion-icon {
-  font-size: .9rem;
-}
-
 .empty-state {
   display: flex;
   align-items: center;
   gap: 12px;
   min-height: 100px;
   padding: 18px;
-  border: 1px dashed var(--line);
-  border-radius: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--app-radius);
   color: var(--muted);
   font-size: .86rem;
   line-height: 1.6;
@@ -62,6 +47,14 @@
   flex-shrink: 0;
   font-size: 1.4rem;
   color: var(--accent);
+}
+
+.cover-placeholder {
+  display: grid;
+  place-items: center;
+  background: var(--app-field);
+  color: var(--muted);
+  font-size: 1.5rem;
 }
 
 a {

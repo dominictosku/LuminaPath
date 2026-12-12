@@ -1,9 +1,3 @@
 :host {
-  --app-nav-offset: 88px;
-}
-
-@media (max-width: 640px) {
-  :host {
-    --app-nav-offset: 76px;
-  }
+  --app-nav-offset: calc(var(--app-nav-height) + env(safe-area-inset-top) + 1px);
 }

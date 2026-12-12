@@ -18,7 +18,7 @@ app-library-hero, app-library-toolbar { display: block; min-width: 0; }
 @include collection.feedback;
 .game-grid { @include collection.grid; }
 .results-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-.results-heading h2 { margin: 0; color: var(--collection-muted); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 2px; }
+.results-heading h2 { margin: 0; color: var(--collection-muted); font-size: 0.9rem; font-weight: 650; }
 .results-heading__actions { display: flex; align-items: center; gap: 8px; }
 .collection-summary { color: var(--collection-muted); font-size: 12px; margin-top: 18px; }
 .collection-summary summary { cursor: pointer; padding: 6px 0; }
@@ -36,6 +36,5 @@ app-library-hero, app-library-toolbar { display: block; min-width: 0; }
 .game-list { position: relative; }
 .game-list__virtual-row { position: absolute; left: 0; right: 0; }
 @media (max-width: 600px) { .results-heading { flex-wrap: wrap; gap: 8px; } .results-heading__actions { gap: 0; } }
-@media (prefers-reduced-motion: reduce) { .library-page { animation: none; } }
 
 @media (max-width: 600px) { .library-page { gap: 14px; } }

@@ -4,5 +4,7 @@
   <app-nav-bar />
   <app-global-search />
   <ion-router-outlet [class.app-router-outlet--detail]="!showShellNavigation()" [class.app-router-outlet--offset]="showShellNavigation()"></ion-router-outlet>
-  <app-ai-chat />
+  @if (isAuthenticated()) {
+    <app-ai-chat [class.ai-chat--above-tabs]="showShellNavigation()" />
+  }
 </ion-app>

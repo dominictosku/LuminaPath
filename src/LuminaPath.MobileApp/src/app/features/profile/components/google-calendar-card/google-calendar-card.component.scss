@@ -1,6 +1,4 @@
-/* Local styling only. The `.settings-card` chrome (border, padding, gap) comes
-   from the host settings page; we add Google-Calendar-specific extras here and
-   stay theme-aware via Ionic CSS vars. */
+@use "../settings-card";
 
 :host {
   display: contents;

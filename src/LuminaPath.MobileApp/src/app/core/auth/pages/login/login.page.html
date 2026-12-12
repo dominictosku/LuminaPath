@@ -1,13 +1,7 @@
-<ion-content [fullscreen]="true" class="login-content">
+<ion-content [fullscreen]="true" class="auth-content">
 
-  <div class="login-bg">
-    <div class="orb orb-1"></div>
-    <div class="orb orb-2"></div>
-    <div class="grid-lines"></div>
-  </div>
-
-  <div class="login-wrapper">
-    <div class="login-card">
+  <main class="auth-wrapper">
+    <div class="auth-card">
 
       <div class="brand">
         <div class="brand-mark">
@@ -17,48 +11,8 @@
       </div>
 
       <div class="card-header">
-        <h1 class="card-title">{{ twoFactorRequired ? 'Verify sign in' : 'Welcome back' }}</h1>
-        <p class="card-subtitle">
-          {{ twoFactorRequired ? 'Your account requires a second factor' : 'Sign in to continue your journey' }}
-        </p>
+        <h1 class="card-title">{{ twoFactorRequired ? 'Verify sign-in' : 'Sign in' }}</h1>
       </div>
-
-      <div class="api-server-strip">
-        <div>
-          <span>API server</span>
-          <strong>{{ currentApiEndpoint }}</strong>
-        </div>
-        <button type="button" class="api-settings-toggle" (click)="toggleApiSettings()">
-          {{ apiSettingsOpen ? 'Close' : 'Change' }}
-        </button>
-      </div>
-
-      @if (apiSettingsOpen) {
-        <div class="api-settings-panel">
-          <label class="field-label" for="apiEndpoint">Backend URL</label>
-          <div class="field-wrap api-field-wrap">
-            <svg class="field-icon" viewBox="0 0 20 20" fill="currentColor">
-              <path fill-rule="evenodd" d="M4.25 5.5A2.75 2.75 0 017 2.75h6a2.75 2.75 0 012.75 2.75v9A2.75 2.75 0 0113 17.25H7a2.75 2.75 0 01-2.75-2.75v-9zM7 4.25A1.25 1.25 0 005.75 5.5v9A1.25 1.25 0 007 15.75h6a1.25 1.25 0 001.25-1.25v-9A1.25 1.25 0 0013 4.25H7zm1 2.5A.75.75 0 018.75 6h2.5a.75.75 0 010 1.5h-2.5A.75.75 0 018 6.75zm0 3A.75.75 0 018.75 9h2.5a.75.75 0 010 1.5h-2.5A.75.75 0 018 9.75z" clip-rule="evenodd"/>
-            </svg>
-            <input
-              id="apiEndpoint"
-              [(ngModel)]="apiEndpointDraft"
-              name="apiEndpoint"
-              autocomplete="url"
-              placeholder="https://your-domain.com/api"
-              class="field-input"
-              />
-          </div>
-          <p class="api-settings-help">Use your self-hosted backend URL. If you enter the server root, /api is added automatically.</p>
-          <div class="api-settings-actions">
-            <button type="button" class="api-save-btn" (click)="saveApiEndpoint()">Save server</button>
-            <button type="button" class="api-reset-btn" (click)="resetApiEndpoint()">Use default</button>
-          </div>
-          @if (apiSettingsMessage) {
-            <div class="api-settings-message">{{ apiSettingsMessage }}</div>
-          }
-        </div>
-      }
 
       <!--
         Real `<form>` (not a div) so the browser fires submit on Enter
@@ -78,6 +32,7 @@
                 id="email"
                 [(ngModel)]="credentials.email"
                 name="email"
+                inputmode="email"
                 required
                 autocomplete="username"
                 placeholder="your@email.com"
@@ -87,10 +42,7 @@
           </div>
 
           <div class="field-group">
-            <div class="field-label-row">
-              <label class="field-label" for="password">Password</label>
-              <button type="button" class="forgot-link">Forgot password?</button>
-            </div>
+            <label class="field-label" for="password">Password</label>
             <div class="field-wrap">
               <svg class="field-icon" viewBox="0 0 20 20" fill="currentColor">
                 <path fill-rule="evenodd" d="M8 7a4 4 0 118 0v1h1a2 2 0 012 2v5a2 2 0 01-2 2H3a2 2 0 01-2-2v-5a2 2 0 012-2h1V7a4 4 0 014-4zm0 2a2 2 0 012-2 2 2 0 012 2v1H8V7zm1 5a1 1 0 112 0v2a1 1 0 11-2 0v-2z" clip-rule="evenodd"/>
@@ -101,7 +53,6 @@
                 name="password"
                 type="password"
                 autocomplete="current-password"
-                placeholder="********"
                 required
                 class="field-input"
                 />
@@ -168,7 +119,7 @@
         }
 
         @if (errorMessage) {
-          <div class="error-box">
+          <div class="error-box" role="alert">
             <svg viewBox="0 0 20 20" fill="currentColor">
               <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-8-5a.75.75 0 01.75.75v4.5a.75.75 0 01-1.5 0v-4.5A.75.75 0 0110 5zm0 10a1 1 0 100-2 1 1 0 000 2z" clip-rule="evenodd"/>
             </svg>
@@ -176,9 +127,9 @@
           </div>
         }
 
-        <button type="submit" class="sign-in-btn" [disabled]="isSubmitting" [class.loading]="isSubmitting">
+        <button type="submit" class="sign-in-btn" [disabled]="isSubmitting">
           <span class="btn-text">{{ isSubmitting ? (twoFactorRequired ? 'Verifying...' : 'Signing in...') : (twoFactorRequired ? 'Verify code' : 'Sign in') }}</span>
-          <span class="btn-shimmer"></span>
+
         </button>
 
         @if (!twoFactorRequired) {
@@ -193,8 +144,45 @@
           </button>
         }
       </form>
-      <p><a class="text-link" href="assets/legal/index.html">License &amp; source</a></p>
-    </div>
-  </div>
+      <footer class="auth-footer">
+        <div class="api-server-strip">
+          <div>
+            <span>API server</span>
+            <strong>{{ currentApiEndpoint }}</strong>
+          </div>
+          <button type="button" class="api-settings-toggle" [attr.aria-expanded]="apiSettingsOpen" (click)="toggleApiSettings()">
+            {{ apiSettingsOpen ? 'Close server settings' : 'Server settings' }}
+          </button>
+        </div>
 
+        @if (apiSettingsOpen) {
+          <div class="api-settings-panel">
+            <label class="field-label" for="apiEndpoint">Backend URL</label>
+            <div class="field-wrap api-field-wrap">
+              <svg class="field-icon" viewBox="0 0 20 20" fill="currentColor">
+                <path fill-rule="evenodd" d="M4.25 5.5A2.75 2.75 0 017 2.75h6a2.75 2.75 0 012.75 2.75v9A2.75 2.75 0 0113 17.25H7a2.75 2.75 0 01-2.75-2.75v-9zM7 4.25A1.25 1.25 0 005.75 5.5v9A1.25 1.25 0 007 15.75h6a1.25 1.25 0 001.25-1.25v-9A1.25 1.25 0 0013 4.25H7zm1 2.5A.75.75 0 018.75 6h2.5a.75.75 0 010 1.5h-2.5A.75.75 0 018 6.75zm0 3A.75.75 0 018.75 9h2.5a.75.75 0 010 1.5h-2.5A.75.75 0 018 9.75z" clip-rule="evenodd"/>
+              </svg>
+              <input
+                id="apiEndpoint"
+                [(ngModel)]="apiEndpointDraft"
+                name="apiEndpoint"
+                autocomplete="url"
+                placeholder="https://your-domain.com/api"
+                class="field-input"
+                />
+            </div>
+            <p class="api-settings-help">Use your self-hosted backend URL. If you enter the server root, /api is added automatically.</p>
+            <div class="api-settings-actions">
+              <button type="button" class="api-save-btn" (click)="saveApiEndpoint()">Save server</button>
+              <button type="button" class="api-reset-btn" (click)="resetApiEndpoint()">Use default</button>
+            </div>
+            @if (apiSettingsMessage) {
+              <div class="api-settings-message" role="status">{{ apiSettingsMessage }}</div>
+            }
+          </div>
+        }
+        <a class="text-link" href="assets/legal/index.html">License &amp; source</a>
+      </footer>
+    </div>
+  </main>
 </ion-content>

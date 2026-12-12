@@ -1,104 +1,54 @@
 @use "../dashboard-panel";
-.focus-grid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 12px;
-}
 
 .focus-card {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr) auto;
   gap: 12px;
   align-items: center;
   min-width: 0;
-  padding: 13px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--surface-strong);
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+
+  &:last-child {
+    border-bottom: 0;
+  }
+
+  &:hover h3 {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
 }
 
 .focus-card__icon {
   display: grid;
-  width: 38px;
-  height: 38px;
+  width: 34px;
+  height: 34px;
   place-items: center;
-  border-radius: 14px;
-  color: #101b23;
+  border-radius: var(--app-radius);
+  background: var(--surface-strong);
+  color: var(--accent);
 }
 
-.focus-card--blue .focus-card__icon {
-  background: var(--accent);
-}
-
-.focus-card--green .focus-card__icon {
-  background: var(--success);
-}
-
-.focus-card--amber .focus-card__icon {
-  background: var(--warning);
-}
-
-.focus-card--rose .focus-card__icon {
-  background: var(--danger);
-}
+.focus-card--green .focus-card__icon { color: var(--success); }
+.focus-card--amber .focus-card__icon { color: var(--warning); }
+.focus-card--rose .focus-card__icon { color: var(--danger); }
 
 .focus-card h3 {
   margin: 0;
-  overflow: hidden;
   color: var(--ink);
-  font-size: 0.96rem;
+  font-size: 0.9rem;
   font-weight: 650;
-  text-overflow: ellipsis;
-  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .focus-card p {
-  margin: 4px 0 0;
-  overflow: hidden;
+  margin: 3px 0 0;
   color: var(--muted);
-  font-size: 0.82rem;
-  text-overflow: ellipsis;
-  white-space: normal;
+  font-size: 0.8rem;
+  line-height: 1.45;
 }
 
-@media (max-width: 620px) {
-  .focus-grid {
-    grid-template-columns: 1fr;
-  }
+.focus-action {
+  color: var(--muted);
+  font-size: 0.875rem;
 }
-
-.focus-card {
-  padding: 12px 0;
-  border: 0;
-  border-bottom: 1px solid var(--line);
-  border-radius: 0;
-  background: transparent;
-}
-
-.focus-card:last-child {
-  border-bottom: 0;
-}
-
-.focus-grid {
-  gap: 0;
-}
-
-.focus-card__icon {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-}
-
-.focus-card h3 {
-  font-size: .86rem;
-}
-
-.focus-card p {
-  font-size: .75rem;
-  line-height: 1.5;
-}
-
-.focus-card { text-decoration: none; }
-.focus-card:hover { background: var(--surface-strong); }
-.focus-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-.focus-action { display: inline-block; margin-top: 6px; color: var(--accent); font-size: .75rem; }

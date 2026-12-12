@@ -1,14 +1,14 @@
 :host {
-  --ai-bg: rgba(8, 16, 32, 0.94);
-  --ai-bg-soft: rgba(20, 32, 56, 0.94);
-  --ai-border: rgba(120, 170, 255, 0.18);
-  --ai-text: #edf5ff;
-  --ai-muted: #a9bdd8;
-  --ai-accent: #48a7ff;
-  --ai-accent-strong: #75c7ff;
-  --ai-error: #fda4af;
-  --ai-user-bg: linear-gradient(135deg, #2563eb, #1d4ed8);
-  --ai-assistant-bg: rgba(255, 255, 255, 0.06);
+  --ai-bg: var(--app-surface);
+  --ai-border: var(--app-border);
+  --ai-text: var(--app-text);
+  --ai-muted: var(--app-muted);
+  --ai-accent: var(--app-primary);
+  --ai-accent-strong: var(--app-primary);
+  --ai-error: var(--app-danger);
+  --ai-user-bg: var(--app-primary);
+  --ai-assistant-bg: var(--app-surface-raised);
+  --launcher-bottom: calc(12px + env(safe-area-inset-bottom));
 
   position: fixed;
   inset: 0;
@@ -23,74 +23,44 @@
 
 .ai-chat-fab {
   position: fixed;
-  right: max(18px, env(safe-area-inset-right));
-  bottom: max(20px, env(safe-area-inset-bottom));
-  width: 56px;
-  height: 56px;
+  right: max(12px, env(safe-area-inset-right));
+  bottom: var(--launcher-bottom);
+  width: 44px;
+  height: 44px;
   display: grid;
   place-items: center;
-  border: 0;
-  border-radius: 18px;
-  background: linear-gradient(135deg, #2563eb, #0891b2);
-  color: #fff;
-  box-shadow: 0 18px 38px rgba(15, 23, 42, 0.36);
+  border: 1px solid var(--ai-border);
+  border-radius: var(--app-radius);
+  background: var(--ai-bg);
+  color: var(--ai-muted);
   cursor: pointer;
-  transition: transform 180ms ease;
 
   ion-icon {
-    width: 26px;
-    height: 26px;
-  }
-
-  &:hover {
-    transform: translateY(-2px);
-  }
-}
-
-.ai-chat-fab--open {
-  background: linear-gradient(135deg, #0f172a, #1e293b);
-}
-
-.ai-chat-fab--docked {
-  top: auto;
-  right: 0;
-  bottom: calc(112px + env(safe-area-inset-bottom));
-  width: 48px;
-  height: 56px;
-  border-radius: 18px 0 0 18px;
-  border: 1px solid rgba(120, 170, 255, 0.24);
-  border-right: 0;
-  background: linear-gradient(160deg, rgba(37, 99, 235, 0.96), rgba(8, 145, 178, 0.96));
-  box-shadow: -10px 18px 34px rgba(0, 0, 0, 0.34);
-  transform: translateX(8px);
-  backdrop-filter: blur(18px);
-
-  ion-icon {
-    width: 24px;
-    height: 24px;
+    width: 22px;
+    height: 22px;
   }
 
   &:hover,
-  &:focus-visible {
-    transform: translateX(0);
+  &[aria-expanded='true'] {
+    background: var(--app-surface-raised);
+    color: var(--ai-accent);
   }
 }
 
 .ai-chat-panel {
   position: fixed;
-  right: max(18px, env(safe-area-inset-right));
-  bottom: calc(max(20px, env(safe-area-inset-bottom)) + 70px);
+  right: max(12px, env(safe-area-inset-right));
+  bottom: calc(var(--launcher-bottom) + 54px);
   display: grid;
   grid-template-rows: auto 1fr auto;
   width: min(380px, calc(100vw - 24px));
-  height: min(560px, calc(100vh - 130px));
+  height: min(560px, calc(100dvh - var(--launcher-bottom) - 72px));
   border: 1px solid var(--ai-border);
-  border-radius: 22px;
-  background: linear-gradient(160deg, var(--ai-bg-soft), var(--ai-bg));
-  box-shadow: 0 30px 60px rgba(0, 0, 0, 0.42);
+  border-radius: var(--app-panel-radius);
+  background: var(--ai-bg);
+  box-shadow: var(--app-overlay-shadow);
   color: var(--ai-text);
   overflow: hidden;
-  backdrop-filter: blur(22px);
 }
 
 .ai-chat-panel__header {
@@ -216,7 +186,7 @@
 
 .ai-chat-message--user .ai-chat-message__bubble {
   background: var(--ai-user-bg);
-  color: #fff;
+  color: var(--app-on-primary);
   border-bottom-right-radius: 4px;
 }
 
@@ -273,7 +243,7 @@
     padding: 10px 12px;
     border: 1px solid var(--ai-border);
     border-radius: 14px;
-    background: rgba(255, 255, 255, 0.05);
+    background: var(--app-field);
     color: var(--ai-text);
     font: inherit;
     font-size: 14px;
@@ -297,8 +267,8 @@
   place-items: center;
   border: 0;
   border-radius: 14px;
-  background: linear-gradient(135deg, #2563eb, #0891b2);
-  color: #fff;
+  background: var(--app-primary);
+  color: var(--app-on-primary);
   cursor: pointer;
   font-size: 16px;
 
@@ -308,30 +278,16 @@
   }
 }
 
+@media (max-width: 1100px) {
+  :host(.ai-chat--above-tabs) {
+    --launcher-bottom: calc(70px + env(safe-area-inset-bottom));
+  }
+}
+
 @media (max-width: 540px) {
   .ai-chat-panel {
-    right: 10px;
-    left: 10px;
+    right: max(12px, env(safe-area-inset-right));
+    left: max(12px, env(safe-area-inset-left));
     width: auto;
-    bottom: calc(164px + env(safe-area-inset-bottom));
-    height: min(62vh, calc(100vh - 230px));
-  }
-
-  .ai-chat-fab {
-    right: 14px;
-    bottom: calc(102px + env(safe-area-inset-bottom));
-    width: 52px;
-    height: 52px;
-    border-radius: 17px;
-  }
-
-  .ai-chat-fab--docked {
-    top: auto;
-    right: 0;
-    bottom: calc(104px + env(safe-area-inset-bottom));
-    width: 46px;
-    height: 54px;
-    border-radius: 17px 0 0 17px;
-    transform: translateX(7px);
   }
 }

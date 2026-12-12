@@ -14,10 +14,7 @@
     </app-quest-board-hero>
 
     <section class="mode-panel">
-      <!-- scrollable="true" so labels like "Skill Tree" don't truncate on
-           narrow viewports — segment buttons opt out of even-flex sizing
-           and the segment becomes horizontally scrollable instead. -->
-      <ion-segment scrollable="true" [ngModel]="store.mode()" (ngModelChange)="store.setMode($event)">
+      <ion-segment [ngModel]="store.mode()" (ngModelChange)="store.setMode($event)">
         <ion-segment-button value="overview">
           <ion-label>Overview</ion-label>
         </ion-segment-button>

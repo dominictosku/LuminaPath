@@ -10,8 +10,7 @@
   <main class="library-page">
     <app-library-hero [discover]="isDiscover">
       @if (!isDiscover) {
-
-      <ion-button (click)="browseMedia()"><ion-icon slot="start" name="add-outline" />Add media</ion-button>
+        <ion-button (click)="browseMedia()"><ion-icon slot="start" name="add-outline" />Add media</ion-button>
       } @else {
         <ion-button fill="outline" routerLink="/discover/releases">Releases</ion-button>
         <ion-button routerLink="/library">My library</ion-button>
@@ -52,7 +51,7 @@
       </ion-button>
     }
     <details class="collection-summary">
-      <summary>Your collection at a glance</summary>
+      <summary>Collection summary</summary>
       <div><span><strong>{{ totalGames }}</strong> loaded titles</span><span><strong>{{ ownedGames }}</strong> in your library</span><span><strong>{{ playingGames }}</strong> in progress</span><span>Remaining · <strong>{{ remainingHours === null ? 'Estimate unavailable' : remainingHours + 'h' }}</strong></span></div>
     </details>
 
@@ -176,7 +175,6 @@
       <section class="game-grid">
         @for (game of filteredGames(); track trackByGameId($index, game)) {
           <app-library-card
-            [style.--card-index]="$index % 5"
             [item]="game"
             [mediaMode]="mediaMode"
             [isAdding]="isAdding(game)"

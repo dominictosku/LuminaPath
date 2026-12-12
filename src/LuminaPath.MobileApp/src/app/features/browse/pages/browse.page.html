@@ -1,9 +1,8 @@
 <ion-content [fullscreen]="true" class="release-shell">
   <main class="release-page">
     <header class="page-intro">
-      <span class="eyebrow"><ion-icon name="sparkles-outline" /> Discover / Releases</span>
-      <h1>Explore releases.</h1>
-      <p>Games by month and anime by season. Looking for an older title, film, or series?</p>
+      <h1>Releases</h1>
+      <p>Browse games by month and anime by season.</p>
       <ion-button fill="outline" routerLink="/discover">Search the full catalog</ion-button>
     </header>
     <div class="browse-controls">
@@ -31,11 +30,11 @@
       </section>
     }
     @if (!isLoading && !errorMessage) {
-      <app-collection-section [heading]="visibleItems.length + (visibleItems.length === 1 ? ' story to explore' : ' stories to explore')">
+      <app-collection-section [heading]="visibleItems.length + (visibleItems.length === 1 ? ' release' : ' releases')">
         <span section-actions class="section-caption">{{ sortCaption }}</span>
         <div class="release-grid">
           @for (item of visibleItems; track trackByItem($index, item)) {
-            <app-media-poster [style.--card-index]="$index % 5" [title]="item.name" [image]="imageFor(item)"
+            <app-media-poster [title]="item.name" [image]="imageFor(item)"
               [kind]="item.kind === 'games' ? 'Game' : 'Anime'" [icon]="item.kind === 'games' ? 'game-controller-outline' : 'sparkles-outline'"
               [subtitle]="detailsLabel(item)" [meta]="item.addedCount + ' in libraries'"
               [status]="browseStatus(item)" [progress]="browseProgress(item)" [disabled]="isAdding(item)"
@@ -47,8 +46,8 @@
         @if (!visibleItems.length) {
           <section class="empty-state">
             <ion-icon name="albums-outline" />
-            <h2>{{ searchTerm ? 'No stories found.' : 'No releases in ' + periodLabel }}</h2>
-            <p>{{ searchTerm ? 'Try another title or clear your search.' : 'Explore a nearby ' + (selectedKind === 'games' ? 'month' : 'season') + ' to find your next story.' }}</p>
+            <h2>{{ searchTerm ? 'No matching releases' : 'No releases in ' + periodLabel }}</h2>
+            <p>{{ searchTerm ? 'Try another title or clear your search.' : 'Explore a nearby ' + (selectedKind === 'games' ? 'month' : 'season') + '.' }}</p>
             <ion-button fill="clear" routerLink="/discover">Search the full catalog</ion-button>
             @if (searchTerm) { <ion-button fill="outline" (click)="searchTerm = ''">Clear search</ion-button> }
           </section>

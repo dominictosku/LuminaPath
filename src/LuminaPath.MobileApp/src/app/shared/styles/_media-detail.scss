@@ -14,18 +14,18 @@ app-series-details-modal {
   height: 100%;
   min-height: 0;
   position: relative;
-  --page-bg: var(--collection-bg, #0b1019);
-  --page-bg-soft: var(--collection-surface, #151d2b);
-  --card-bg: var(--collection-surface, #151d2b);
-  --card-bg-strong: var(--collection-surface, #151d2b);
-  --card-border: var(--collection-line, rgba(164, 183, 211, 0.19));
-  --text: var(--collection-text, #edf2fa);
-  --muted: var(--collection-muted, #9aa8bb);
+  --page-bg: var(--collection-bg, var(--app-bg));
+  --page-bg-soft: var(--collection-surface, var(--app-surface));
+  --card-bg: var(--collection-surface, var(--app-surface));
+  --card-bg-strong: var(--collection-surface, var(--app-surface));
+  --card-border: var(--collection-line, var(--app-border));
+  --text: var(--collection-text, var(--app-text));
+  --muted: var(--collection-muted, var(--app-muted));
   --accent: var(--app-theme-accent, #60a5fa);
   --accent-strong: var(--app-theme-accent-2, var(--accent));
   --accent-soft: var(--app-theme-accent-soft, rgba(96, 165, 250, 0.14));
   --accent-border: var(--app-theme-accent-border, rgba(96, 165, 250, 0.32));
-  --success: #4ade80;
+  --success: var(--app-success);
   color: var(--text);
   font-family: 'DM Sans', var(--ion-font-family, sans-serif);
 

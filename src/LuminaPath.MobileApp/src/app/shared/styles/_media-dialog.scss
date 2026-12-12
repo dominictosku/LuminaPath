@@ -8,14 +8,14 @@
     --max-width: 800px;
     --height: auto;
     --max-height: calc(100dvh - 48px);
-    --border-radius: 20px;
+    --border-radius: var(--app-panel-radius);
     --border-width: 1px;
     --border-style: solid;
     --border-color: var(--collection-line);
-    --box-shadow: 0 30px 120px #0009;
+    --box-shadow: var(--app-overlay-shadow);
     --backdrop-opacity: .78;
   }
-  ion-modal::part(backdrop) { background: #030914; backdrop-filter: blur(12px); }
+  ion-modal::part(backdrop) { background: #030914; }
   .media-dialog {
     display: block;
     max-height: calc(100dvh - 48px);
@@ -31,7 +31,7 @@
   .dialog-field--full { grid-column: 1 / -1; }
   .dialog-field input, .dialog-field select, .dialog-field textarea {
     width: 100%; min-width: 0; min-height: 46px; border: 1px solid var(--collection-line); border-radius: 8px;
-    padding: 11px 14px; background: #ffffff03; color: var(--collection-text); font: inherit; color-scheme: dark;
+    padding: 11px 14px; background: var(--app-field); color: var(--collection-text); font: inherit;
   }
   .dialog-field option { background: var(--collection-surface); }
   .dialog-field textarea { min-height: 96px; resize: vertical; }
@@ -39,7 +39,7 @@
   .dialog-field small, .dialog-hint { font-size: 11px; color: var(--collection-muted); line-height: 1.7; margin: 0; }
   .dialog-actions { position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; padding: 18px 36px; border-top: 1px solid var(--collection-line); background: var(--collection-surface); }
   .dialog-actions ion-button { min-height: 44px; }
-  .dialog-notice { padding: 12px 14px; border: 1px solid #fb718544; background: #fb718510; border-radius: 8px; color: #fecdd3; font-size: 13px; }
+  .dialog-notice { padding: 12px 14px; border: 1px solid #fb718544; background: #fb718510; border-radius: 8px; color: var(--app-danger); font-size: 13px; }
   @media (max-width: 600px) {
     ion-modal { --width: calc(100vw - 20px); --max-height: calc(100dvh - 24px); --border-radius: 16px; }
     .media-dialog { max-height: calc(100dvh - 24px); }

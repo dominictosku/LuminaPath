@@ -25,7 +25,7 @@ export class DashboardActiveRailComponent {
   readonly items = input<DashboardMediaItem[]>([]);
 
   imageFor(item: DashboardMediaItem): string {
-    return mediaImageUrl(item.image);
+    return mediaImageUrl(item.image, '');
   }
 
   progressOf(item: DashboardMediaItem): number {

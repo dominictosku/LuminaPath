@@ -1,29 +1,28 @@
 @if (showShellNavigation) {
   <ion-header class="app-header">
-    <nav class="mobile-shell">
+    <nav class="shell-bar" aria-label="Main navigation">
       <a class="brand" [routerLink]="['/home']" aria-label="LuminaPath home">
         <span class="brand-mark">
           <img src="assets/brand/luminapath-logo.png" alt="" />
         </span>
-        <span class="brand-copy">
-          <strong>LuminaPath</strong>
-          <small>Your media &amp; plans</small>
+        <span class="brand-name">
+          LuminaPath
         </span>
       </a>
       <div class="nav-links" aria-label="Primary navigation">
-        <a [routerLink]="['/home']" [class.active]="isActive('/home')">
-          <ion-icon name="game-controller-outline"></ion-icon>
+        <a [routerLink]="['/home']" [class.active]="isActive('/home')" [attr.aria-current]="isActive('/home') ? 'page' : null">
+          <ion-icon name="home-outline"></ion-icon>
           <span>Home</span>
         </a>
-        <a [routerLink]="['/library']" [class.active]="isActive('/library')">
+        <a [routerLink]="['/library']" [class.active]="isActive('/library')" [attr.aria-current]="isActive('/library') ? 'page' : null">
           <ion-icon name="library-outline"></ion-icon>
           <span>Library</span>
         </a>
-        <a [routerLink]="['/discover']" [class.active]="isActive('/discover')">
+        <a [routerLink]="['/discover']" [class.active]="isActive('/discover')" [attr.aria-current]="isActive('/discover') ? 'page' : null">
           <ion-icon name="albums-outline"></ion-icon><span>Discover</span>
         </a>
-        <a [routerLink]="['/quests']" [class.active]="isActive('/quests')">
-          <ion-icon name="sparkles-outline"></ion-icon>
+        <a [routerLink]="['/quests']" [class.active]="isActive('/quests')" [attr.aria-current]="isActive('/quests') ? 'page' : null">
+          <ion-icon name="flag-outline"></ion-icon>
           <span>Quests</span>
         </a>
       </div>
@@ -33,6 +32,7 @@
           class="media-mode-button"
           aria-label="Choose media type"
           [class.active]="openMenu === 'media'"
+            [attr.aria-expanded]="openMenu === 'media'"
           (click)="toggleMenu('media')">
           <ion-icon [name]="mediaMode.icon"></ion-icon>
           <span>{{ mediaMode.label }}</span>
@@ -41,8 +41,7 @@
         @if (openMenu === 'media') {
           <section class="dropdown-panel media-mode-panel">
             <div class="dropdown-heading">
-              <span>Media</span>
-              <strong>{{ mediaMode.label }}</strong>
+              <span>Media type</span>
             </div>
             @for (mode of mediaModes; track mode.id) {
               <button
@@ -72,6 +71,7 @@
               class="icon-action live-session-button"
               aria-label="Open live sessions"
               [class.active]="openMenu === 'liveSessions'"
+              [attr.aria-expanded]="openMenu === 'liveSessions'"
               (click)="toggleMenu('liveSessions')">
               <ion-icon name="timer-outline"></ion-icon>
               <span class="live-session-count">{{ liveSessions().length }}</span>
@@ -104,6 +104,7 @@
             class="icon-action notification-button"
             aria-label="Open notifications"
             [class.active]="openMenu === 'notifications'"
+            [attr.aria-expanded]="openMenu === 'notifications'"
             (click)="toggleMenu('notifications')">
             <ion-icon name="notifications-outline"></ion-icon>
             @if (notifications.length) {
@@ -163,14 +164,14 @@
             class="icon-action"
             aria-label="Open app menu"
             [class.active]="openMenu === 'apps'"
+            [attr.aria-expanded]="openMenu === 'apps'"
             (click)="toggleMenu('apps')">
             <ion-icon name="grid-outline"></ion-icon>
           </button>
           @if (openMenu === 'apps') {
             <section class="dropdown-panel app-panel">
               <div class="dropdown-heading">
-                <span>Quick Launch</span>
-                <strong>Apps</strong>
+                <span>More destinations</span>
               </div>
               <div class="app-grid">
                 <a [routerLink]="['/discover']" (click)="closeMenus()">
@@ -190,7 +191,7 @@
                 </a>
                 <a [routerLink]="['/notifications']" (click)="closeMenus()">
                   <ion-icon name="notifications-outline"></ion-icon>
-                  <span>Alerts</span>
+                  <span>Notifications</span>
                 </a>
                 <a [routerLink]="['/skill-tree']" (click)="closeMenus()">
                   <ion-icon name="map-outline"></ion-icon>
@@ -206,6 +207,7 @@
             class="profile-button"
             aria-label="Open account menu"
             [class.active]="openMenu === 'profile'"
+            [attr.aria-expanded]="openMenu === 'profile'"
             (click)="toggleMenu('profile')"
             [disabled]="isLoggingOut">
             <span class="profile-icon">
@@ -213,27 +215,23 @@
             </span>
             <span class="profile-copy">
               <strong>{{ isLoggingOut ? 'Signing out' : 'Account' }}</strong>
-              <small>Profile &amp; settings</small>
             </span>
           </button>
           @if (openMenu === 'profile') {
             <section class="dropdown-panel notification-panel">
               <div class="dropdown-heading">
                 <span>Account</span>
-                <strong>Manage</strong>
               </div>
               <a [routerLink]="['/profile']" class="notification-item" (click)="closeMenus()">
                 <ion-icon name="person-circle-outline"></ion-icon>
                 <span>
                   <strong>Profile</strong>
-                  <small>Update your personal data.</small>
                 </span>
               </a>
               <a [routerLink]="['/settings']" class="notification-item" (click)="closeMenus()">
                 <ion-icon name="settings-outline"></ion-icon>
                 <span>
                   <strong>Settings</strong>
-                  <small>Change password and preferences.</small>
                 </span>
               </a>
               <a href="assets/legal/index.html" class="notification-item">
@@ -248,7 +246,6 @@
                 <ion-icon [name]="isLoggingOut ? 'hourglass-outline' : 'log-out-outline'"></ion-icon>
                 <span>
                   <strong>{{ isLoggingOut ? 'Signing out…' : 'Sign out' }}</strong>
-                  <small>End your session on this device.</small>
                 </span>
               </button>
             </section>

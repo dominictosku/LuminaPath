@@ -20,7 +20,7 @@ export class DashboardRecentComponent {
   readonly items = input<DashboardMediaItem[]>([]);
 
   imageFor(item: DashboardMediaItem): string {
-    return mediaImageUrl(item.image);
+    return mediaImageUrl(item.image, '');
   }
 
   trackByItem(_: number, item: DashboardMediaItem): string {

@@ -38,9 +38,14 @@
   scroll-snap-align: start;
 }
 
-.game-card img {
+.game-card img,
+.cover-placeholder {
   width: 100%;
   height: 160px;
+}
+
+.game-card img {
+  display: block;
   object-fit: cover;
 }
 

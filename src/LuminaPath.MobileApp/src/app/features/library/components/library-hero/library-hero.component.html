@@ -1,8 +1,6 @@
-<header class="page-intro" [class.library-intro]="!discover()">
+<header class="page-intro">
   <div>
-    <span class="eyebrow"><ion-icon name="sparkles-outline" /> {{ discover() ? 'Discover' : 'Your library' }}</span>
-    <h1>{{ discover() ? 'Find your next favorite.' : 'Library' }}</h1>
-    <p>{{ discover() ? 'Search the full catalog of games, films, series, and anime.' : 'Your saved titles, progress, and plans in one place.' }}</p>
+    <h1>{{ discover() ? 'Discover' : 'Library' }}</h1>
   </div>
   <div class="heading-actions"><ng-content /></div>
 </header>

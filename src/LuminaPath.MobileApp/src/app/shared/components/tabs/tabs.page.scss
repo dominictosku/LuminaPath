@@ -1,191 +1,46 @@
-:host {
-  /* Always-dark tokens matching the app-wide palette from global.scss. */
-  --tab-surface: rgba(17, 24, 39, 0.82);
-  --tab-border: rgba(255, 255, 255, 0.1);
-  --tab-ink: #98a2b3;
-  --tab-active: #f8fafc;
-  --tab-accent: #60a5fa;
-  --tab-accent-soft: rgba(96, 165, 250, 0.16);
-}
-
 .app-tabs {
   ion-tab-bar.floating-tab-bar {
-    position: relative;
-    align-self: center;
-    flex: 0 0 auto;
-    box-sizing: border-box;
-    margin: 0 12px max(8px, env(safe-area-inset-bottom));
+    --background: var(--app-surface);
+    --border: 1px solid var(--app-border);
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    width: min(540px, calc(100% - 24px));
-    height: 74px;
-    padding: 7px;
-    border: 1px solid var(--tab-border);
-    border-radius: 28px;
-    background: var(--tab-surface);
-    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.35);
-    backdrop-filter: blur(22px) saturate(1.35);
-    overflow: hidden;
-    contain: layout paint;
-  }
-
-  ion-tab-bar.floating-tab-bar::before {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    content: "";
-    background:
-      linear-gradient(135deg, rgba(255, 255, 255, 0.36), transparent 48%),
-      radial-gradient(circle at 50% 120%, rgba(37, 99, 235, 0.16), transparent 52%);
+    padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   }
 
   ion-tab-button {
-    position: relative;
-    min-width: 0;
-    min-height: 58px;
     --background: transparent;
-    --background-focused: transparent;
-    --background-focused-opacity: 0;
-    --color: var(--tab-ink);
-    --color-selected: var(--tab-active);
-    --padding-bottom: 7px;
-    --padding-end: 0;
-    --padding-start: 0;
+    --background-focused: var(--app-theme-accent-soft);
+    --color: var(--app-muted);
+    --color-selected: var(--app-theme-accent);
+    --padding-bottom: 6px;
     --padding-top: 8px;
-    border-radius: 21px;
-    overflow: visible;
-    transform: translateY(0);
-    transition:
-      color 180ms ease,
-      transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1),
-      background 220ms ease;
-  }
+    max-width: none;
+    min-height: 56px;
+    border-top: 2px solid transparent;
 
-  ion-tab-button::part(native) {
-    min-height: 58px;
-    border-radius: 21px;
-    overflow: hidden;
-  }
-
-  ion-tab-button::before {
-    position: absolute;
-    inset: 5px 4px;
-    z-index: -1;
-    content: "";
-    border-radius: 19px;
-    background: transparent;
-    transform: scale(0.78);
-    opacity: 0;
-    transition:
-      transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1),
-      opacity 180ms ease,
-      background 180ms ease;
-  }
-
-  ion-tab-button:hover,
-  ion-tab-button:focus-visible {
-    transform: translateY(-1px);
-  }
-
-  ion-tab-button.tab-selected {
-    transform: translateY(-5px);
-  }
-
-  ion-tab-button.tab-selected::before {
-    background: var(--tab-accent-soft);
-    opacity: 1;
-    transform: scale(1);
-  }
-
-  .tab-glow {
-    position: absolute;
-    top: 9px;
-    left: 50%;
-    z-index: -1;
-    width: 38px;
-    height: 38px;
-    border-radius: 999px;
-    background: rgba(37, 99, 235, 0.22);
-    filter: blur(12px);
-    opacity: 0;
-    transform: translateX(-50%) scale(0.5);
-    transition:
-      opacity 220ms ease,
-      transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
-  }
-
-  ion-tab-button.tab-selected .tab-glow {
-    opacity: 1;
-    transform: translateX(-50%) scale(1);
+    &.tab-selected {
+      border-top-color: var(--app-theme-accent);
+      background: var(--app-theme-accent-soft);
+    }
   }
 
   ion-icon {
-    position: relative;
-    width: 25px;
-    height: 25px;
-    margin-bottom: 3px;
-    transition:
-      transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1),
-      opacity 160ms ease,
-      color 160ms ease;
-  }
-
-  .icon-filled {
-    position: absolute;
-    top: 10px;
-    left: 50%;
-    color: var(--tab-accent);
-    opacity: 0;
-    transform: translateX(-50%) translateY(8px) scale(0.72) rotate(-8deg);
-  }
-
-  .icon-outline {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-
-  ion-tab-button.tab-selected .icon-outline {
-    opacity: 0;
-    transform: translateY(-8px) scale(0.72) rotate(8deg);
-  }
-
-  ion-tab-button.tab-selected .icon-filled {
-    opacity: 1;
-    transform: translateX(-50%) translateY(0) scale(1.08) rotate(0);
+    width: 21px;
+    height: 21px;
   }
 
   ion-label {
-    margin-top: 1px;
+    margin-top: 3px;
     font-size: 0.72rem;
-    font-weight: 780;
-    letter-spacing: 0;
-    transform: translateY(0);
-    transition:
-      transform 220ms ease,
-      color 160ms ease;
-  }
-
-  ion-tab-button.tab-selected ion-label {
-    color: var(--tab-active);
-    transform: translateY(2px);
+    font-weight: 650;
   }
 }
 
-// The top navigation exposes the same destinations above 1100px.
+// Desktop exposes these same destinations in the header.
 @media (width > 1100px) {
   .app-tabs ion-tab-bar.floating-tab-bar { display: none; }
 }
 
 :host-context(.app-router-outlet--detail) ion-tab-bar.floating-tab-bar {
   display: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .app-tabs ion-tab-button,
-  .app-tabs ion-tab-button::before,
-  .app-tabs ion-icon,
-  .app-tabs ion-label,
-  .app-tabs .tab-glow {
-    transition: none;
-  }
 }

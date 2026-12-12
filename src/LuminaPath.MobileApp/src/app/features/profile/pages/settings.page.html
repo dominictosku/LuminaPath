@@ -1,12 +1,7 @@
 <ion-content [fullscreen]="true" class="settings-shell">
-  <main class="settings-page mt-12">
+  <main class="settings-page">
     <header class="settings-hero">
-      <span class="eyebrow">
-        <ion-icon name="settings-outline"></ion-icon>
-        Settings
-      </span>
-      <h1>Manage your account</h1>
-      <p>Change your password, control reminders, and end your session.</p>
+      <h1>Settings</h1>
     </header>
 
     <form class="settings-card" (ngSubmit)="changePassword()" novalidate>
@@ -14,7 +9,6 @@
         <ion-icon name="lock-closed-outline"></ion-icon>
         <div>
           <h2>Change password</h2>
-          <p>Pick something you don't reuse anywhere else.</p>
         </div>
       </header>
 

@@ -1,28 +1,25 @@
 :host {
-  --page-bg: #061329;
-  --page-bg-soft: #0a1f42;
-  --card-bg: rgba(12, 31, 64, 0.84);
-  --card-bg-strong: rgba(18, 43, 86, 0.94);
-  --card-border: rgba(137, 180, 255, 0.18);
-  --text: #edf5ff;
-  --muted: #a9bdd8;
-  --accent: #48a7ff;
-  --accent-strong: #75c7ff;
-  --success: #4ade80;
-  --error: #fda4af;
+  --page-bg: var(--app-bg);
+  --card-bg: var(--app-surface);
+  --card-bg-strong: var(--app-surface-raised);
+  --card-border: var(--app-border);
+  --text: var(--app-text);
+  --muted: var(--app-muted);
+  --accent: var(--app-primary);
+  --accent-strong: var(--app-primary);
+  --success: var(--app-success);
+  --error: var(--app-danger);
   color: var(--text);
 }
 
 .profile-shell {
-  --background:
-    radial-gradient(circle at 20% 0%, rgba(38, 121, 255, 0.28), transparent 34%),
-    linear-gradient(180deg, var(--page-bg-soft), var(--page-bg) 48%, #030914);
+  --background: var(--page-bg);
 }
 
 .profile-page {
   display: grid;
   gap: 16px;
-  padding: 18px 14px 100px;
+  padding: 28px var(--app-page-gutter) 72px;
 }
 
 .profile-hero {
@@ -58,10 +55,8 @@
 .profile-link,
 .loading-state {
   border: 1px solid var(--card-border);
-  border-radius: 22px;
-  background: linear-gradient(145deg, var(--card-bg-strong), var(--card-bg));
-  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.32);
-  backdrop-filter: blur(18px);
+  border-radius: var(--app-panel-radius);
+  background: var(--card-bg);
   padding: 16px;
 }
 
@@ -96,9 +91,9 @@
     input {
       min-height: 42px;
       padding: 0 12px;
-      border: 1px solid rgba(137, 180, 255, 0.18);
+      border: 1px solid var(--app-border);
       border-radius: 12px;
-      background: rgba(255, 255, 255, 0.06);
+      background: var(--app-field);
       color: var(--text);
       font-size: 14px;
 

@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, HostBinding, inject, OnInit, Renderer2, effect, signal } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
+import { AuthService } from './core/auth/services/auth.service';
 import { IonApp, IonRouterOutlet, Platform, ToastController } from '@ionic/angular/standalone';
 import { App } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
@@ -60,6 +61,7 @@ export class AppComponent implements OnInit {
 
   title = 'web-app';
   darkMode = this.themePreference.darkMode;
+  readonly isAuthenticated = inject(AuthService).isAuthenticated;
   showShellNavigation = signal<boolean>(true);
 
   /** Set when the user taps back on a root page; cleared after 2 s. */

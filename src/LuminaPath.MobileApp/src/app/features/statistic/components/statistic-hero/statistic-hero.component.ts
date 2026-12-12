@@ -1,16 +1,15 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
-import { IonIcon, IonSkeletonText } from '@ionic/angular/standalone';
+import { IonSkeletonText } from '@ionic/angular/standalone';
 
 import { HealthTone } from '../../models/statistic.model';
 
 /**
- * Page hero: eyebrow + title + intro paragraph, plus the conic health orbit
- * (replaced with a skeleton while the parent is loading).
+ * Statistics heading and backlog health score.
  */
 @Component({
   selector: 'app-statistic-hero',
   templateUrl: './statistic-hero.component.html',
-  imports: [IonIcon, IonSkeletonText],
+  imports: [IonSkeletonText],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class StatisticHeroComponent {
