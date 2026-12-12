@@ -294,7 +294,9 @@ export class StatisticPage implements OnInit {
     this.timeBars = computeTimeBars(this.breakdown);
     this.statusSlices = computeStatusSlices(this.ownedItems);
 
+    const missingEstimates = this.breakdown.reduce((total, row) => total + row.missingEstimates, 0);
     this.metrics = computeMetrics({
+      missingEstimates,
       healthScore: this.healthScore,
       remainingHours,
       consumedHours,
@@ -310,7 +312,7 @@ export class StatisticPage implements OnInit {
       trendThisMonth: this.trend.thisMonth,
     });
 
-    this.flags = computeFlags(this.activeItems, this.backlogItems, this.quickWins, remainingHours, completionRate);
+    this.flags = computeFlags(this.activeItems, this.backlogItems, this.quickWins, remainingHours, completionRate, missingEstimates);
   }
 
   private createLargeFilter(): MediaFilter {

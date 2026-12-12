@@ -283,6 +283,28 @@
   }
 }
 
+.hero-card:has(.cover-fallback) {
+  .hero-backdrop { display: none; }
+  .hero-inner { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .cover-wrap {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: auto;
+    min-height: 0;
+    height: auto;
+  }
+  .library-badge { position: static; }
+  .cover-fallback {
+    display: block;
+    padding: 9px;
+    border-radius: 10px;
+    color: var(--accent);
+    background: var(--accent-soft);
+    font-size: 22px;
+  }
+}
+
 .hero-copy {
   display: flex;
   min-width: 0;

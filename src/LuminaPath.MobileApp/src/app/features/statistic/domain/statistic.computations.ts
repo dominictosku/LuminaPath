@@ -74,12 +74,13 @@ export function computeBreakdown(ownedItems: BacklogItem[]): KindBreakdown[] {
   return kinds.map((kind) => {
     const owned = ownedItems.filter((item) => item.kind === kind);
     const completed = owned.filter((item) => item.completed);
-    const remainingHours = owned
-      .filter((item) => !item.completed && !item.dropped)
+    const open = owned.filter((item) => !item.completed && !item.dropped);
+    const remainingHours = open
       .reduce((sum, item) => sum + item.remainingHours, 0);
     const consumedHours = owned.reduce((sum, item) => sum + item.consumedHours, 0);
     return {
       kind,
+      missingEstimates: open.filter(item => item.estimatedHours <= 0).length,
       owned: owned.length,
       active: owned.filter((item) => item.active).length,
       completed: completed.length,
@@ -265,6 +266,7 @@ export function computeFlags(
   quickWins: BacklogItem[],
   remainingHours: number,
   completionRate: number,
+  missingEstimates = 0,
 ): HealthFlag[] {
   return [
     {
@@ -274,10 +276,10 @@ export function computeFlags(
       tone: activeItems.length > 3 ? 'amber' : 'good',
     },
     {
-      title: remainingHours > 180 ? 'Backlog pressure is high' : 'Backlog pressure is readable',
-      detail: `${formatHours(remainingHours)} remaining`,
+      title: missingEstimates ? 'Backlog estimate is incomplete' : remainingHours > 180 ? 'Backlog pressure is high' : 'Backlog pressure is readable',
+      detail: missingEstimates ? 'Estimate unavailable' : `${formatHours(remainingHours)} remaining`,
       icon: remainingHours > 180 ? 'flame-outline' : 'checkmark-circle-outline',
-      tone: remainingHours > 180 ? 'risk' : 'good',
+      tone: missingEstimates ? 'steady' : remainingHours > 180 ? 'risk' : 'good',
     },
     {
       title: quickWins.length ? 'Quick wins available' : 'No short wins found',
@@ -306,6 +308,7 @@ export function computeMetrics(input: {
   completedCount: number;
   activeCount: number;
   backlogCount: number;
+  missingEstimates?: number;
   topGenre: GenreSlice | undefined;
   ratedCount: number;
   averageRating: number;
@@ -321,8 +324,8 @@ export function computeMetrics(input: {
     },
     {
       label: 'Remaining',
-      value: formatHours(input.remainingHours),
-      detail: `${input.backlogCount} open commitment${input.backlogCount === 1 ? '' : 's'}`,
+      value: input.missingEstimates ? 'Estimate unavailable' : formatHours(input.remainingHours),
+      detail: input.missingEstimates ? `${input.missingEstimates} missing duration${input.missingEstimates === 1 ? '' : 's'}` : `${input.backlogCount} open commitment${input.backlogCount === 1 ? '' : 's'}`,
       icon: 'hourglass-outline',
     },
     {

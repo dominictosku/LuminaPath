@@ -150,7 +150,7 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
   totalGames = 0;
   ownedGames = 0;
   playingGames = 0;
-  remainingHours = 0;
+  remainingHours: number | null = null;
   shortGameCount = 0;
   abandonedGameCount = 0;
   nextBestGame: MediaItem | null = null;

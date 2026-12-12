@@ -71,8 +71,8 @@
                   <span>{{ platformLabel(game.platforms) }}</span>
                 </div>
                 <h3>{{ game.name }}</h3>
-                <p>{{ remainingLabel(game) }} · about {{ weeksFor(game) }} week{{ weeksFor(game) === 1 ? '' : 's' }}</p>
-                <ion-progress-bar [value]="progressOf(game)"></ion-progress-bar>
+                <p>{{ forecastLabel(game) }}</p>
+                @if (game.playtime > 0) { <ion-progress-bar [value]="progressOf(game)"></ion-progress-bar> }
               </div>
             </article>
           }
@@ -106,9 +106,9 @@
               <div>
                 <ion-badge>{{ statusLabel(game) }}</ion-badge>
                 <h3>{{ game.name }}</h3>
-                <p>{{ remainingLabel(game) }} · {{ weeksFor(game) }} week{{ weeksFor(game) === 1 ? '' : 's' }} at {{ weeklyHours }}h/week</p>
+                <p>{{ forecastLabel(game) }}</p>
               </div>
-              <strong>{{ game.playtime || 0 }}h</strong>
+              @if (game.playtime > 0) { <strong>{{ game.playtime }}h</strong> }
             </article>
           }
         </div>

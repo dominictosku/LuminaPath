@@ -3,7 +3,11 @@
     <button type="button" class="poster-button" [disabled]="disabled()"
       [attr.aria-label]="(selecting() ? (selected() ? 'Deselect ' : 'Select ') : 'Open ') + title()"
       [attr.aria-pressed]="selecting() ? selected() : null" (click)="open.emit()">
-      <img [src]="image()" alt="" loading="lazy" decoding="async" (error)="imageFailed($event)" />
+      @if (image() && image() !== placeholder && failedUrl() !== image()) {
+        <img [src]="image()" alt="" loading="lazy" decoding="async" (error)="failedUrl.set(image())" />
+      } @else {
+        <ion-icon class="poster-fallback" [name]="icon()" aria-hidden="true" />
+      }
       <span class="media-kind"><ion-icon [name]="icon()" aria-hidden="true" />{{ kind() }}</span>
       @if (status()) {
         <span class="poster-bottom">

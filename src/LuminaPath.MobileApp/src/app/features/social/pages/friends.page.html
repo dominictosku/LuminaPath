@@ -6,27 +6,7 @@
   <main class="friends-page">
     <section class="friends-hero">
       <div>
-        <span class="eyebrow">
-          <ion-icon name="people-outline"></ion-icon>
-          Social hub
-        </span>
         <h1>Friends</h1>
-        <p>Keep your gaming circle close, answer requests, and start chats without leaving the page.</p>
-      </div>
-
-      <div class="summary-grid">
-        <article>
-          <span>Friends</span>
-          <strong>{{ friends.length }}</strong>
-        </article>
-        <article>
-          <span>Pending</span>
-          <strong>{{ pending.length }}</strong>
-        </article>
-        <article>
-          <span>Find</span>
-          <strong>{{ searchResults.length }}</strong>
-        </article>
       </div>
     </section>
 
@@ -34,7 +14,7 @@
       <ion-segment [value]="tab" (ionChange)="setTab($event.detail.value)">
         <ion-segment-button value="friends">
           <ion-icon name="people-outline"></ion-icon>
-          <span>Friends</span>
+          <span>Friends ({{ friends.length }})</span>
         </ion-segment-button>
         <ion-segment-button value="pending">
           <ion-icon name="mail-unread-outline"></ion-icon>
@@ -45,7 +25,7 @@
         </ion-segment-button>
         <ion-segment-button value="find">
           <ion-icon name="search-outline"></ion-icon>
-          <span>Find</span>
+          <span>Find@if (searchResults.length) { ({{ searchResults.length }}) }</span>
         </ion-segment-button>
       </ion-segment>
 
@@ -68,12 +48,6 @@
 
     @if (!isLoading && tab === 'friends') {
       <section class="panel">
-        <header class="panel-heading">
-          <div>
-            <span class="eyebrow">Your list</span>
-            <h2>{{ friends.length ? friends.length + ' friends online or saved' : 'No friends yet' }}</h2>
-          </div>
-        </header>
         @if (friends.length) {
           <div class="person-grid">
             @for (f of friends; track f.id) {

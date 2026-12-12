@@ -1,3 +1,4 @@
+import { DetailCoverComponent } from 'src/app/shared/components/media/detail-cover/detail-cover.component';
 import { Location } from '@angular/common';
 import {
   ChangeDetectionStrategy,
@@ -54,7 +55,7 @@ import { CompletionCardService } from 'src/app/shared/services/completion-card.s
   templateUrl: './movie-details.page.html',
   styleUrls: ['./movie-details.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
+  imports: [DetailCoverComponent,
     IonBadge,
     IonButton,
     IonButtons,
@@ -168,7 +169,8 @@ export class MovieDetailsPage implements OnInit, OnChanges {
   }
 
   get watchedLabel(): string {
-    return formatHoursMinutes(this.movie?.myMovies?.currentWatchTimeMinutes);
+    const minutes = this.movie?.myMovies?.currentWatchTimeMinutes;
+    return minutes ? formatHoursMinutes(minutes) : '0m';
   }
 
   get progress(): number {

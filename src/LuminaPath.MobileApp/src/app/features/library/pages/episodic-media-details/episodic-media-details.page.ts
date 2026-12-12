@@ -1,3 +1,4 @@
+import { DetailCoverComponent } from 'src/app/shared/components/media/detail-cover/detail-cover.component';
 import { Location } from '@angular/common';
 import {
   ChangeDetectionStrategy,
@@ -64,7 +65,7 @@ import {
   templateUrl: './episodic-media-details.page.html',
   styleUrls: ['./episodic-media-details.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
+  imports: [DetailCoverComponent,
     RouterLink,
     IonBadge,
     IonButton,

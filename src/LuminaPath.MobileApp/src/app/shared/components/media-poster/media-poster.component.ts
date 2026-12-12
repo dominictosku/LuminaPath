@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, output, signal } from '@angular/core';
+import { placeholderImage } from '../../utils/media-url';
 import { IonIcon } from '@ionic/angular/standalone';
 
 /** Shared artwork treatment for library and release feeds; no persistence. */
@@ -26,8 +27,6 @@ export class MediaPosterComponent {
   readonly open = output<void>();
   readonly action = output<void>();
 
-  imageFailed(event: Event): void {
-    const image = event.target as HTMLImageElement;
-    if (image.getAttribute('src') !== 'assets/png/Placeholder.png') image.src = 'assets/png/Placeholder.png';
-  }
+  protected readonly placeholder = placeholderImage;
+  protected readonly failedUrl = signal('');
 }

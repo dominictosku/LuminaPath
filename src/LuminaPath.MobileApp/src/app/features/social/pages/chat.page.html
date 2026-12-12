@@ -48,7 +48,7 @@
         (keydown.enter)="send()"
         [disabled]="isSending || !!errorMessage">
       </ion-input>
-      <ion-button (click)="send()" [disabled]="isSending || !draft.trim() || !!errorMessage">
+      <ion-button aria-label="Send message" (click)="send()" [disabled]="isSending || !draft.trim() || !!errorMessage">
         <ion-icon slot="icon-only" name="send-outline"></ion-icon>
       </ion-button>
     </div>

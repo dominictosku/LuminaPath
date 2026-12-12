@@ -1,5 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { AfterViewChecked, ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, OnDestroy, OnInit, ViewChild, inject } from '@angular/core';
+import { Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import {
   IonBadge,
@@ -57,6 +58,7 @@ type Tab = 'friends' | 'pending' | 'find';
   ],
 })
 export class FriendsPage implements OnInit, OnDestroy, AfterViewChecked {
+  private readonly router = inject(Router);
   private friendsService = inject(FriendsService);
   private messagesService = inject(DirectMessagesService);
   private hub = inject(MessagesHubService);
@@ -240,6 +242,10 @@ export class FriendsPage implements OnInit, OnDestroy, AfterViewChecked {
   }
 
   async openChat(friendship: Friendship): Promise<void> {
+    if (window.matchMedia('(max-width: 640px)').matches) {
+      await this.router.navigate(['/chat', friendship.user.id]);
+      return;
+    }
     const seq = ++this.chatRequestSeq;
     this.clearChatSubscriptions();
     this.activeChat = friendship;

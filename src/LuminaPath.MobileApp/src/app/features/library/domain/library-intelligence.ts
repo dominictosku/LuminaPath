@@ -2,6 +2,7 @@ import { MediaItem } from '../models/media-item.model';
 import { GameStatus, WatchStatus } from '../models/library-status.model';
 import {
   LibraryModeContext,
+  expectedHoursOf,
   isGamesMode,
   libraryEntry,
   playedOf,
@@ -14,7 +15,7 @@ export type LibraryIntelligenceSummary = {
   totalGames: number;
   ownedGames: number;
   playingGames: number;
-  remainingHours: number;
+  remainingHours: number | null;
   shortGameCount: number;
   abandonedGameCount: number;
   nextBestGame: MediaItem | null;
@@ -33,7 +34,8 @@ export function summarizeLibraryIntelligence(
     totalGames: items.length,
     ownedGames: ownedItems.length,
     playingGames: items.filter((item) => isActive(item, mode)).length,
-    remainingHours: Math.round(ownedItems.reduce((sum, item) => sum + remainingOf(item, mode), 0)),
+    remainingHours: ownedItems.some(item => !isCompleted(item, mode) && !isDropped(item, mode) && expectedHoursOf(item, mode) <= 0)
+      ? null : Math.round(ownedItems.reduce((sum, item) => sum + remainingOf(item, mode), 0)),
     shortGameCount: items.filter((item) => isShortBacklog(item, mode)).length,
     abandonedGameCount: items.filter((item) => isStartedButAbandoned(item, mode)).length,
     nextBestGame: candidates[0] ?? null,

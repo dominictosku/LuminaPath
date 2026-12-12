@@ -16,7 +16,7 @@
           <h3>{{ row.kind }}</h3>
         </div>
         <p>{{ row.owned }} owned · {{ row.active }} active</p>
-        <strong>{{ formatHours(row.remainingHours) }}</strong>
+        <strong>{{ row.missingEstimates ? 'Estimate unavailable' : formatHours(row.remainingHours) }}</strong>
         <ion-progress-bar [value]="row.completionRate / 100"></ion-progress-bar>
         <span>{{ row.completionRate }}% complete</span>
       </article>

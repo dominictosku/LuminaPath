@@ -4,15 +4,6 @@
     <div class="primary-filters">
       <input class="library-search" type="search" aria-label="Search titles" [value]="inputValue"
         (input)="onSearchInput($any($event.target).value)" placeholder="Search titles…" />
-      @if (!isDiscover()) {
-      <select aria-label="Filter by status" [(ngModel)]="statusFilter" (ngModelChange)="apply.emit()">
-        <option value="all">All statuses</option>
-        @for (status of statusOptions(); track status.value) { <option [value]="status.value">{{ status.label }}</option> }
-      </select>
-      }
-      <select aria-label="Sort media" [(ngModel)]="sortMode" (ngModelChange)="apply.emit()">
-        @for (option of sortOptions(); track option.value) { <option [value]="option.value">{{ option.label }}</option> }
-      </select>
     </div>
   </div>
   <div class="active-filters" aria-label="Active filters">
@@ -23,8 +14,17 @@
     @if (smartFilter() !== 'none') { <button type="button" (click)="clearFilter('smart')" aria-label="Remove smart filter">{{ smartFilter() === 'short' ? 'Under 10 hours' : smartFilter() === 'best' ? 'Best finish' : 'Started, stalled' }} <span aria-hidden="true">×</span></button> }
   </div>
   <details class="advanced-filters">
-    <summary>More filters &amp; views</summary>
+    <summary>Filters &amp; sort</summary>
     <div class="filter-grid">
+      @if (!isDiscover()) {
+      <label>Status<select aria-label="Filter by status" [(ngModel)]="statusFilter" (ngModelChange)="apply.emit()">
+        <option value="all">All statuses</option>
+        @for (status of statusOptions(); track status.value) { <option [value]="status.value">{{ status.label }}</option> }
+      </select></label>
+      }
+      <label>Sort<select aria-label="Sort media" [(ngModel)]="sortMode" (ngModelChange)="apply.emit()">
+        @for (option of sortOptions(); track option.value) { <option [value]="option.value">{{ option.label }}</option> }
+      </select></label>
       @if (isGamesMode()) {
         <label>Platform<select [(ngModel)]="platformFilter" (ngModelChange)="apply.emit()">
           <option value="all">All platforms</option>

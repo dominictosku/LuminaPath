@@ -1,5 +1,5 @@
 .chat-content {
-  --background: var(--ion-color-step-50, #f8f8f8);
+  --background: var(--app-chrome-bg-strong, #101827);
 }
 
 .chat-messages {
@@ -27,8 +27,8 @@
 
   &.theirs {
     align-self: flex-start;
-    background: var(--ion-color-light, #fff);
-    color: var(--ion-text-color);
+    background: var(--app-chrome-bg, #17263a);
+    color: var(--app-chrome-text);
     border-bottom-left-radius: 4px;
   }
 
@@ -47,7 +47,7 @@
 
   ion-input {
     flex: 1;
-    --background: var(--ion-color-light, #fff);
+    --background: var(--app-chrome-bg, #17263a);
     --padding-start: 12px;
     --padding-end: 12px;
     border-radius: 20px;

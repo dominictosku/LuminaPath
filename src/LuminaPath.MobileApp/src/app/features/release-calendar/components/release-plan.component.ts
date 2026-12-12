@@ -14,6 +14,7 @@ import { mediaImageUrl } from 'src/app/shared/utils/media-url';
 import { EmptyStateComponent } from 'src/app/shared/components/empty-state/empty-state.component';
 import { GameStatus, gameStatusLabel, isGameBacklogStatus } from '../../library/models/library-status.model';
 import {
+  estimatedHoursOfGame,
   gameStatusOf,
   progressRatioOfGame,
   remainingHoursOfGame,
@@ -78,16 +79,16 @@ export class ReleasePlanComponent implements OnChanges {
     return gameStatusLabel(this.statusOf(game));
   }
 
-  remainingLabel(game: Game): string {
-    return `${Math.round(this.remainingOf(game))}h left`;
+  forecastLabel(game: Game): string {
+    if (estimatedHoursOfGame(game) <= 0) return 'Estimate unavailable';
+    const remaining = this.remainingOf(game);
+    if (remaining === 0) return '0h left';
+    const weeks = Math.ceil(remaining / Math.max(1, this.weeklyHours));
+    return `${Math.round(remaining)}h left · about ${weeks} week${weeks === 1 ? '' : 's'}`;
   }
 
   progressOf(game: Game): number {
     return progressRatioOfGame(game);
-  }
-
-  weeksFor(game: Game): number {
-    return Math.max(1, Math.ceil(this.remainingOf(game) / Math.max(1, this.weeklyHours)));
   }
 
   trackByGameId(_: number, game: Game): number {
@@ -112,11 +113,9 @@ export class ReleasePlanComponent implements OnChanges {
   }
 
   private buildMetrics() {
-    const remainingHours = Math.round(
-      this.games
-        .filter((game) => !!game.myGames)
-        .reduce((sum, game) => sum + this.remainingOf(game), 0)
-    );
+    const open = this.games.filter(game => game.myGames && gameStatusOf(game) !== GameStatus.Completed);
+    const missingEstimates = open.filter(game => estimatedHoursOfGame(game) <= 0).length;
+    const remainingHours = open.reduce((sum, game) => sum + this.remainingOf(game), 0);
     const weeksToClear = Math.ceil(remainingHours / Math.max(1, this.weeklyHours));
     const completed = this.games.filter((game) => this.statusOf(game) === GameStatus.Completed).length;
 
@@ -129,8 +128,8 @@ export class ReleasePlanComponent implements OnChanges {
       },
       {
         label: 'Backlog',
-        value: `${remainingHours}h`,
-        detail: `${weeksToClear} weeks at this pace`,
+        value: missingEstimates ? 'Estimate unavailable' : `${Math.round(remainingHours)}h`,
+        detail: missingEstimates ? `${missingEstimates} missing playtime estimate${missingEstimates === 1 ? '' : 's'}` : `${weeksToClear} weeks at this pace`,
         icon: 'hourglass-outline',
       },
       {

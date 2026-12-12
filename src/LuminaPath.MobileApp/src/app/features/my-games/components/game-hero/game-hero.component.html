@@ -2,7 +2,7 @@
   <div class="hero-backdrop" [style.background-image]="'url(' + imageUrl() + ')'"></div>
   <div class="hero-inner">
     <div class="cover-wrap">
-      <img [src]="imageUrl()" [alt]="game().name" class="cover" />
+      <app-detail-cover [url]="imageUrl()" [title]="game().name" icon="game-controller-outline" />
       <ion-badge class="library-badge" [class.library-badge--owned]="isInLibrary()">
         <ion-icon name="library-outline"></ion-icon>
         {{ libraryStatusLabel() }}

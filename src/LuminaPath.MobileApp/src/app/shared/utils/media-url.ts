@@ -1,10 +1,10 @@
 import { resolveApiEndpoint } from 'src/app/shared/services/api-endpoint.service';
 import { MediaFile } from 'src/app/features/library/models/mediaFile.model';
 
-const placeholderImage = 'assets/png/Placeholder.png';
+export const placeholderImage = 'assets/png/Placeholder.png';
 
 export function mediaImageUrl(image: MediaFile | null | undefined): string {
-  const source = image?.uri ?? image?.url;
+  const source = image?.uri || image?.url;
 
   if (!source) {
     return placeholderImage;

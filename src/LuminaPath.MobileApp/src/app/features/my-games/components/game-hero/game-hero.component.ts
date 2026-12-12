@@ -1,3 +1,4 @@
+import { DetailCoverComponent } from 'src/app/shared/components/media/detail-cover/detail-cover.component';
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { IonBadge, IonIcon } from '@ionic/angular/standalone';
@@ -12,7 +13,7 @@ import { GameWithFlexibleLibrary } from '../../models/my-game.model';
 @Component({
   selector: 'app-game-hero',
   templateUrl: './game-hero.component.html',
-  imports: [RouterLink, IonBadge, IonIcon],
+  imports: [DetailCoverComponent,RouterLink, IonBadge, IonIcon],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GameHeroComponent {

@@ -3,6 +3,6 @@
   <app-offline-banner />
   <app-nav-bar />
   <app-global-search />
-  <ion-router-outlet [class.app-router-outlet--offset]="showShellNavigation()"></ion-router-outlet>
+  <ion-router-outlet [class.app-router-outlet--detail]="!showShellNavigation()" [class.app-router-outlet--offset]="showShellNavigation()"></ion-router-outlet>
   <app-ai-chat />
 </ion-app>

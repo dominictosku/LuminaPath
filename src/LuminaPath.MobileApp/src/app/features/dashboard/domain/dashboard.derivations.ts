@@ -59,7 +59,7 @@ export type MetricsInput = {
   activeItemCount: number;
   completedItemCount: number;
   completionRate: number;
-  remainingHours: number;
+  remainingHours: number | null;
 };
 
 export function buildMetrics(input: MetricsInput): DashboardMetric[] {
@@ -88,7 +88,7 @@ export function buildMetrics(input: MetricsInput): DashboardMetric[] {
     },
     {
       label: 'Ahead',
-      value: `${input.remainingHours}h`,
+      value: input.remainingHours === null ? 'Estimate unavailable' : `${input.remainingHours}h`,
       detail: 'estimated backlog',
       icon: 'hourglass-outline',
       tone: 'rose',

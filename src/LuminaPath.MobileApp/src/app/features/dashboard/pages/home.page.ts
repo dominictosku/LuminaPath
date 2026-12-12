@@ -28,7 +28,7 @@ import {
   DashboardMetric,
 } from '../models/dashboard.model';
 import { addDays, startOfDay } from 'src/app/shared/utils/date-helpers';
-import { progressOf } from '../domain/dashboard-view.helpers';
+import { isCompleted, progressOf } from '../domain/dashboard-view.helpers';
 import { fromAnime, fromGame, fromMovie, fromSeries } from '../domain/dashboard.mappers';
 import {
   buildActivityItems,
@@ -288,7 +288,7 @@ export class HomePage implements OnInit {
       activeItemCount: this.playingItems.length,
       completedItemCount: completed,
       completionRate: this.completionRate,
-      remainingHours: this.remainingHours,
+      remainingHours: this.ownedItems.some(item => !isCompleted(item) && item.estimatedHours <= 0) ? null : this.remainingHours,
     });
     this.focusItems = buildFocusItems({
       sessions: this.sessions,

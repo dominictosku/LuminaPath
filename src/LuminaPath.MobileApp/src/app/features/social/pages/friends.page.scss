@@ -36,15 +36,10 @@
 }
 
 .friends-hero {
-  display: grid;
-  gap: 22px;
-  overflow: hidden;
-  padding: 22px;
-  border-radius: 28px;
-  color: #fff;
-  background:
-    linear-gradient(135deg, rgba(12, 18, 32, 0.94), rgba(37, 99, 235, 0.72)),
-    url("/assets/png/Placeholder.png") center / cover;
+  padding: 12px 6px 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
 }
 
 .eyebrow {
@@ -71,8 +66,7 @@
 }
 
 .friends-hero h1 {
-  margin-top: 10px;
-  font-size: clamp(2.4rem, 12vw, 5rem);
+  font-size: clamp(1.8rem, 4vw, 3rem);
   line-height: 0.95;
   font-weight: 860;
 }
@@ -81,36 +75,6 @@
   max-width: 520px;
   margin: 12px 0 0;
   color: rgba(255, 255, 255, 0.76);
-}
-
-.summary-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-}
-
-.summary-grid article {
-  min-width: 0;
-  padding: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 18px;
-  background: rgba(255, 255, 255, 0.12);
-}
-
-.summary-grid span,
-.summary-grid strong {
-  display: block;
-}
-
-.summary-grid span {
-  color: rgba(255, 255, 255, 0.72);
-  font-size: 0.78rem;
-}
-
-.summary-grid strong {
-  margin-top: 4px;
-  font-size: 1.6rem;
-  line-height: 1;
 }
 
 .friends-toolbar {
@@ -585,13 +549,6 @@ ion-segment-button ion-badge {
     grid-column: 1 / -1;
   }
 
-  .friends-hero {
-    grid-template-columns: minmax(0, 1.25fr) minmax(300px, 0.75fr);
-    align-items: end;
-    min-height: 330px;
-    padding: 34px;
-  }
-
   .panel {
     padding: 20px;
   }
@@ -621,10 +578,6 @@ ion-segment-button ion-badge {
 }
 
 @media (max-width: 520px) {
-  .summary-grid {
-    grid-template-columns: 1fr;
-  }
-
   .friends-toolbar {
     grid-template-columns: 1fr;
   }

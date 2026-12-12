@@ -37,3 +37,5 @@ app-library-hero, app-library-toolbar { display: block; min-width: 0; }
 .game-list__virtual-row { position: absolute; left: 0; right: 0; }
 @media (max-width: 600px) { .results-heading { flex-wrap: wrap; gap: 8px; } .results-heading__actions { gap: 0; } }
 @media (prefers-reduced-motion: reduce) { .library-page { animation: none; } }
+
+@media (max-width: 600px) { .library-page { gap: 14px; } }

@@ -47,6 +47,7 @@ function makeItem(overrides: Partial<BacklogItem> = {}): BacklogItem {
 function makeBreakdown(overrides: Partial<KindBreakdown> = {}): KindBreakdown {
   const kind: StatisticKind = overrides.kind ?? 'Games';
   return {
+    missingEstimates: overrides.missingEstimates ?? 0,
     kind,
     owned: overrides.owned ?? 0,
     active: overrides.active ?? 0,

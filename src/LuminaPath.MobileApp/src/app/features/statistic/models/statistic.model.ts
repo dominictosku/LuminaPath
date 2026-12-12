@@ -37,6 +37,7 @@ export type StatMetric = {
 };
 
 export type KindBreakdown = {
+  missingEstimates: number;
   kind: StatisticKind;
   owned: number;
   active: number;

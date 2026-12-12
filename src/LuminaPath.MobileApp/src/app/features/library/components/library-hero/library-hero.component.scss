@@ -6,3 +6,9 @@ h1 { font: 600 clamp(26px, 2.7vw, 36px)/1.25 Manrope, sans-serif; letter-spacing
 p { color: var(--collection-muted); font-size: 14px; margin: 0; line-height: 1.7; }
 .heading-actions { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
 @media (max-width: 1000px) { .page-intro { align-items: flex-start; flex-direction: column; gap: 20px; } }
+
+@media (max-width: 600px) {
+  .library-intro { flex-direction: row; align-items: center; gap: 12px; padding: 0; }
+  .library-intro .eyebrow, .library-intro p { display: none; }
+  .library-intro h1 { margin: 0; }
+}

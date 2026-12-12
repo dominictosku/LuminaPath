@@ -25,3 +25,9 @@ button:disabled { opacity: .45; cursor: default; }
 .active-filters:empty { display: none; }
 .active-filters button { min-height: 44px; padding: 8px 12px; border: 1px solid var(--collection-line); border-radius: 20px; background: var(--collection-surface); color: var(--collection-text); cursor: pointer; }
 .active-filters button:focus-visible { outline: 2px solid var(--collection-accent); outline-offset: 2px; }
+
+@media (max-width: 600px) {
+  .toolbar-top { gap: 10px; }
+  .advanced-filters { margin-top: 4px; }
+  summary { min-height: 44px; align-content: center; }
+}

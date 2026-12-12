@@ -38,6 +38,9 @@
       message="Capture a quest above, or switch lanes to see what is scheduled elsewhere.">
       @if (store.nextQueuedQuest(); as nextQuest) {
         <div class="empty-actions">
+          @if (store.filter() !== 'upcoming' && store.filterCount('upcoming')) {
+            <button type="button" (click)="store.setFilter('upcoming')">View upcoming quests</button>
+          }
           <button type="button" (click)="store.pullNextQuestToToday()">
             Pull "{{ nextQuest.title }}" into today
           </button>
