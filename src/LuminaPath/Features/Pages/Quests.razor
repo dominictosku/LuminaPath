@@ -12,106 +12,27 @@
 <PageTitle>Quest Board</PageTitle>
 
 <div class="quest-page">
+    <header class="quest-page-header">
+        <h1>Quests</h1>
+        @if (!_loading)
+        {
+            <div class="mode-tabs" role="group" aria-label="Quest board view">
+                <button type="button" class="mode-tab @(_mode == PageMode.Quests ? "active" : "")"
+                        aria-pressed="@(_mode == PageMode.Quests ? "true" : "false")" @onclick="@(() => _mode = PageMode.Quests)">Quests</button>
+                <button type="button" class="mode-tab @(_mode == PageMode.Skills ? "active" : "")"
+                        aria-pressed="@(_mode == PageMode.Skills ? "true" : "false")" @onclick="@(() => _mode = PageMode.Skills)">Skills</button>
+            </div>
+        }
+    </header>
     @if (_loading)
     {
         <div class="loading-panel">
             <MudProgressCircular Color="Color.Primary" Size="Size.Large" Indeterminate="true" />
-            <p class="loading-text">Summoning your quest board...</p>
+            <p class="loading-text">Loading quests…</p>
         </div>
     }
     else
     {
-        <!-- Modern Hero Header -->
-        <header class="quest-hero-card">
-            <div class="hero-main">
-                <div class="hero-badge-wrap">
-                    <div class="level-orb">
-                        <span class="level-orb-num">@Level</span>
-                        <span class="level-orb-label">LVL</span>
-                    </div>
-                    <div class="hero-titles">
-                        <div class="hero-eyebrow">
-                            <span class="hero-sparkle">✧</span> LIFE RPG
-                            @if (_board.CurrentStreakDays > 0)
-                            {
-                                <span class="streak-badge">
-                                    <span class="streak-flame">🔥</span> @_board.CurrentStreakDays-day streak
-                                </span>
-                            }
-                        </div>
-                        <h1 class="hero-rank-title">@Title</h1>
-                        <p class="hero-subtitle">Conquer daily objectives, earn XP, and level up your life.</p>
-                    </div>
-                </div>
-
-                <!-- Mode switcher tabs -->
-                <div class="mode-tabs">
-                    <button type="button" class="mode-tab @(_mode == PageMode.Quests ? "active" : "")" @onclick="@(() => _mode = PageMode.Quests)">
-                        <MudIcon Icon="@Icons.Material.Filled.SportsEsports" Size="Size.Small" />
-                        <span>Quests</span>
-                    </button>
-                    <button type="button" class="mode-tab @(_mode == PageMode.Skills ? "active" : "")" @onclick="@(() => _mode = PageMode.Skills)">
-                        <MudIcon Icon="@Icons.Material.Filled.AutoAwesome" Size="Size.Small" />
-                        <span>Skills</span>
-                    </button>
-                </div>
-            </div>
-
-            <!-- XP Progression Bar -->
-            <div class="xp-banner">
-                <div class="xp-banner-info">
-                    <span class="xp-label">EXPERIENCE PROGRESS</span>
-                    <span class="xp-values"><strong>@_board.Xp Total XP</strong> · @XpIntoLevel / 200 XP to Level @(Level + 1)</span>
-                </div>
-                <div class="xp-track">
-                    <div class="xp-fill" style="width: @(XpProgress)%"></div>
-                </div>
-            </div>
-
-            <!-- Quick Stat Tiles -->
-            <div class="stat-tiles">
-                <div class="stat-tile @(TodayCount > 0 ? "highlight-amber" : "")">
-                    <div class="stat-icon-wrap amber">
-                        <MudIcon Icon="@Icons.Material.Filled.Today" />
-                    </div>
-                    <div class="stat-meta">
-                        <span class="stat-num">@TodayCount</span>
-                        <span class="stat-label">Focus Today</span>
-                    </div>
-                </div>
-
-                <div class="stat-tile @(OverdueCount > 0 ? "highlight-red" : "")">
-                    <div class="stat-icon-wrap red">
-                        <MudIcon Icon="@(OverdueCount > 0 ? Icons.Material.Filled.WarningAmber : Icons.Material.Filled.CheckCircleOutline)" />
-                    </div>
-                    <div class="stat-meta">
-                        <span class="stat-num">@OverdueCount</span>
-                        <span class="stat-label">Overdue</span>
-                    </div>
-                </div>
-
-                <div class="stat-tile">
-                    <div class="stat-icon-wrap emerald">
-                        <MudIcon Icon="@Icons.Material.Filled.TaskAlt" />
-                    </div>
-                    <div class="stat-meta">
-                        <span class="stat-num">@CompletedQuestCount</span>
-                        <span class="stat-label">Completed</span>
-                    </div>
-                </div>
-
-                <div class="stat-tile">
-                    <div class="stat-icon-wrap purple">
-                        <MudIcon Icon="@Icons.Material.Filled.EmojiEvents" />
-                    </div>
-                    <div class="stat-meta">
-                        <span class="stat-num">@_board.Achievements.Count</span>
-                        <span class="stat-label">Achievements</span>
-                    </div>
-                </div>
-            </div>
-        </header>
-
         @if (_mode == PageMode.Quests)
         {
             <!-- Quick Add Quest Card -->
@@ -120,7 +41,8 @@
                     <div class="capture-input-box">
                         <MudIcon Icon="@Icons.Material.Filled.AddCircleOutline" Class="capture-icon" />
                         <input class="capture-input"
-                               placeholder="Capture a new quest (e.g., Beat the Hydra, Study algorithms)..."
+                               aria-label="Quest title"
+                               placeholder="Add a quest…"
                                @bind="_quickAddTitle"
                                @bind:event="oninput"
                                @onkeydown="OnQuickAddKeyDown" />
@@ -218,7 +140,7 @@
             </section>
 
             <!-- Board Navigation & Filter Toolbar -->
-            <nav class="board-nav-toolbar">
+            <nav class="board-nav-toolbar" aria-label="Quest filters">
                 <div class="filter-lanes">
                     @foreach (var filter in Enum.GetValues<QuestFilter>())
                     {
@@ -232,7 +154,7 @@
 
                 <div class="search-box">
                     <MudIcon Icon="@Icons.Material.Filled.Search" Class="search-icon" Size="Size.Small" />
-                    <input class="search-input" placeholder="Search quests, notes, tags..." @bind="_searchQuery" @bind:event="oninput" />
+                    <input class="search-input" type="search" aria-label="Search quests" placeholder="Search quests…" @bind="_searchQuery" @bind:event="oninput" />
                     @if (!string.IsNullOrWhiteSpace(_searchQuery))
                     {
                         <button type="button" class="search-clear-btn" @onclick="@(() => _searchQuery = string.Empty)">
@@ -262,7 +184,7 @@
             }
 
             <!-- Quest Board Main -->
-            <main class="quest-board-main">
+            <div class="quest-board-main">
                 @if (!VisibleQuests.Any())
                 {
                     <div class="board-empty-state">
@@ -554,12 +476,23 @@
                         </div>
                     </section>
                 }
-            </main>
+            </div>
         }
         else
         {
-            <!-- Modern Skills View -->
-            <section class="skills-layout">
+            <section class="skills-layout" aria-label="Skills">
+                <section class="quest-progression" aria-labelledby="quest-progression-title">
+                    <h2 id="quest-progression-title">Level @Level · @Title</h2>
+                    <p>@_board.Xp total XP · @XpIntoLevel of 200 XP toward level @(Level + 1)</p>
+                    <progress value="@XpIntoLevel" max="200" aria-label="XP toward next level"></progress>
+                    <p>
+                        @CompletedQuestCount completed · @_board.Achievements.Count achievements
+                        @if (_board.CurrentStreakDays > 0)
+                        {
+                            <span> · @_board.CurrentStreakDays-day streak</span>
+                        }
+                    </p>
+                </section>
                 <div class="skills-heading">
                     <div>
                         <p class="eyebrow">SKILL TREE</p>

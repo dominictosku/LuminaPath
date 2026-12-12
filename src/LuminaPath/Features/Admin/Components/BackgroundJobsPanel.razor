@@ -347,7 +347,18 @@
 		}
 
 		.job-summary {
-			grid-template-columns: 1fr;
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+			gap: 6px;
+		}
+
+		.job-summary-card {
+			min-height: 0;
+			padding: 10px 8px;
+		}
+
+		.job-summary span {
+			font-size: .72rem;
+			text-transform: none;
 		}
 	}
 </style>

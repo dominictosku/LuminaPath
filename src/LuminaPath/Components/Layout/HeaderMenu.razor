@@ -9,7 +9,7 @@
             aria-label="Switch theme preset"
             aria-expanded="@(_themeMenuOpen ? "true" : "false")"
             @onclick="ToggleThemeMenu">
-        🎨
+        <MudIcon Icon="@Icons.Material.Outlined.Palette" />
     </button>
 
     @if (_themeMenuOpen)
@@ -51,27 +51,27 @@
 <div class="topbar-popover-wrap">
     <button class="icon-btn @(_notificationsOpen ? "active" : "")"
             type="button"
-            aria-label="Notifications and quick actions"
+            aria-label="Quick actions"
             aria-expanded="@(_notificationsOpen ? "true" : "false")"
             @onclick="ToggleNotifications">
-        🔔<span class="ping"></span>
+        <MudIcon Icon="@Icons.Material.Outlined.Apps" />
     </button>
 
     @if (_notificationsOpen)
     {
-        <div class="topbar-popover" role="region" aria-label="Quick universe updates">
-            <h4>Universe pulse</h4>
+        <div class="topbar-popover" role="region" aria-label="Quick actions">
+            <h4>Quick actions</h4>
             <div class="topbar-popover-list">
                 <a class="topbar-popover-item" href="quests" @onclick="CloseNotifications">
-                    <span>⚔ Check daily quests</span>
-                    <strong>+XP →</strong>
+                    <span>Open quests</span>
+                    <strong>Quests →</strong>
                 </a>
                 <a class="topbar-popover-item" href="library" @onclick="CloseNotifications">
-                    <span>▦ Continue active stories</span>
+                    <span>Open library</span>
                     <strong>Library →</strong>
                 </a>
                 <a class="topbar-popover-item" href="import" @onclick="CloseNotifications">
-                    <span>⇄ Sync Steam / PSN / Excel</span>
+                    <span>Import and sync</span>
                     <strong>Sync →</strong>
                 </a>
             </div>

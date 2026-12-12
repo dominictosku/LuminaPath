@@ -45,12 +45,30 @@
 
     let shellHelper = null;
 
+    function getOpenMobileNavigation() {
+        const menu = document.querySelector('.mobile-menu[aria-expanded="true"]');
+        return menu?.getClientRects().length ? document.getElementById(menu.getAttribute('aria-controls')) : null;
+    }
+
     document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && shellHelper && getOpenMobileNavigation()) {
+            e.preventDefault();
+            shellHelper.invokeMethodAsync('DismissMobileNavigationAsync', true);
+            return;
+        }
         if ((e.metaKey || e.ctrlKey) && e.key && e.key.toLowerCase() === 'k') {
             if (shellHelper) {
                 e.preventDefault();
                 shellHelper.invokeMethodAsync('OnOpenSearchShortcut');
             }
+        }
+    });
+
+    document.addEventListener('focusin', function (e) {
+        const navigation = getOpenMobileNavigation();
+        if (shellHelper && navigation && e.target instanceof Element &&
+            !navigation.contains(e.target) && !e.target.closest('.mobile-menu')) {
+            shellHelper.invokeMethodAsync('DismissMobileNavigationAsync', false);
         }
     });
 
@@ -105,6 +123,9 @@
         },
         unregisterShell: function () {
             shellHelper = null;
+        },
+        focusNavigation: function (navigation) {
+            navigation?.querySelector('nav a')?.focus({ preventScroll: true });
         },
         toggleMotion: function () {
             return false;

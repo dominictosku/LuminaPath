@@ -1,49 +1,48 @@
 @implements IDisposable
 @inject NavigationManager NavigationManager
 
-<a class="brand" href="" @onclick="HandleNavClick">
+<a class="brand" href="" aria-label="LuminaPath home" @onclick="HandleNavClick">
     <span class="brand-mark" aria-hidden="true">
         <img src="Images/luminapath-logo.png" alt="LuminaPath" />
     </span>
     <div>
         <strong>LuminaPath</strong>
-        <small>MAKE TIME FOR YOUR WORLD</small>
     </div>
 </a>
 
-<div class="nav-label">YOUR UNIVERSE</div>
-<nav aria-label="Universe navigation">
-    <NavLink class="nav-button" href="" Match="NavLinkMatch.All" @onclick="HandleNavClick">
-        <span aria-hidden="true">⌂</span><span>Overview</span>
+<div class="nav-label">WORKSPACE</div>
+<nav aria-label="Main navigation">
+    <NavLink class="nav-button" href="" Match="NavLinkMatch.All" title="Overview" aria-label="Overview" @onclick="HandleNavClick">
+        <span class="nav-icon" aria-hidden="true"><MudIcon Icon="@Icons.Material.Outlined.Dashboard" /></span><span>Overview</span>
     </NavLink>
-    <a class="nav-button @(IsLibraryRoute ? "active" : "")" href="library" @onclick="HandleNavClick">
-        <span aria-hidden="true">▦</span><span>My library</span>
+    <a class="nav-button @(IsLibraryRoute ? "active" : "")" href="library" title="My library" aria-label="My library" @onclick="HandleNavClick">
+        <span class="nav-icon" aria-hidden="true"><MudIcon Icon="@Icons.Material.Outlined.LocalLibrary" /></span><span>My library</span>
     </a>
-    <a class="nav-button @(IsCatalogRoute ? "active" : "")" href="catalog" @onclick="HandleNavClick">
-        <span aria-hidden="true">✦</span><span>Discover</span>
+    <a class="nav-button @(IsCatalogRoute ? "active" : "")" href="catalog" title="Discover" aria-label="Discover" @onclick="HandleNavClick">
+        <span class="nav-icon" aria-hidden="true"><MudIcon Icon="@Icons.Material.Outlined.Explore" /></span><span>Discover</span>
     </a>
 
     <div class="nav-divider"></div>
 
-    <NavLink class="nav-button" href="quests" @onclick="HandleNavClick">
-        <span aria-hidden="true">⚔</span><span>Quest board</span>
+    <NavLink class="nav-button" href="quests" title="Quest board" aria-label="Quest board" @onclick="HandleNavClick">
+        <span class="nav-icon" aria-hidden="true"><MudIcon Icon="@Icons.Material.Outlined.Flag" /></span><span>Quest board</span>
     </NavLink>
-    <NavLink class="nav-button" href="statistics" @onclick="HandleNavClick">
-        <span aria-hidden="true">◔</span><span>Statistics</span>
+    <NavLink class="nav-button" href="statistics" title="Statistics" aria-label="Statistics" @onclick="HandleNavClick">
+        <span class="nav-icon" aria-hidden="true"><MudIcon Icon="@Icons.Material.Outlined.BarChart" /></span><span>Statistics</span>
     </NavLink>
 
     <AuthorizeView>
         <Authorized>
-            <NavLink class="nav-button" href="import" @onclick="HandleNavClick">
-                <span aria-hidden="true">⇄</span><span>Import &amp; sync</span>
+            <NavLink class="nav-button" href="import" title="Import &amp; sync" aria-label="Import &amp; sync" @onclick="HandleNavClick">
+                <span class="nav-icon" aria-hidden="true"><MudIcon Icon="@Icons.Material.Outlined.Sync" /></span><span>Import &amp; sync</span>
             </NavLink>
         </Authorized>
     </AuthorizeView>
 
     <AuthorizeView Roles="Administrator, Editor">
         <Authorized>
-            <NavLink class="nav-button" href="Documents" @onclick="HandleNavClick">
-                <span aria-hidden="true">▤</span><span>Documents</span>
+            <NavLink class="nav-button" href="Documents" title="Documents" aria-label="Documents" @onclick="HandleNavClick">
+                <span class="nav-icon" aria-hidden="true"><MudIcon Icon="@Icons.Material.Outlined.Description" /></span><span>Documents</span>
             </NavLink>
         </Authorized>
     </AuthorizeView>
@@ -52,14 +51,14 @@
         <Authorized>
             <div class="nav-divider"></div>
             <div class="nav-label">ADMINISTRATION</div>
-            <NavLink class="nav-button" href="Admin/Overview" @onclick="HandleNavClick">
-                <span aria-hidden="true">⚙</span><span>Admin overview</span>
+            <NavLink class="nav-button" href="Admin/Overview" title="Admin overview" aria-label="Admin overview" @onclick="HandleNavClick">
+                <span class="nav-icon" aria-hidden="true"><MudIcon Icon="@Icons.Material.Outlined.AdminPanelSettings" /></span><span>Admin overview</span>
             </NavLink>
-            <NavLink class="nav-button" href="Admin/Users" @onclick="HandleNavClick">
-                <span aria-hidden="true">☺</span><span>Users</span>
+            <NavLink class="nav-button" href="Admin/Users" title="Users" aria-label="Users" @onclick="HandleNavClick">
+                <span class="nav-icon" aria-hidden="true"><MudIcon Icon="@Icons.Material.Outlined.People" /></span><span>Users</span>
             </NavLink>
-            <NavLink class="nav-button" href="settings" @onclick="HandleNavClick">
-                <span aria-hidden="true">⚡</span><span>Settings</span>
+            <NavLink class="nav-button" href="settings" title="Settings" aria-label="Settings" @onclick="HandleNavClick">
+                <span class="nav-icon" aria-hidden="true"><MudIcon Icon="@Icons.Material.Outlined.Settings" /></span><span>Settings</span>
             </NavLink>
         </Authorized>
     </AuthorizeView>
@@ -68,17 +67,17 @@
 <div class="sidebar-bottom">
     <AuthorizeView>
         <Authorized Context="auth">
-            <a class="profile" href="Account/Manage">
+            <a class="profile" href="Account/Manage" aria-label="Manage account">
                 <span class="avatar">@GetInitial(auth.User.Identity?.Name)</span>
                 <span class="profile-info">
                     <strong>@GetShortName(auth.User.Identity?.Name)</strong>
-                    <small><i class="dot"></i> Exploring</small>
+                    <small>Account</small>
                 </span>
                 <em aria-hidden="true">⋯</em>
             </a>
         </Authorized>
         <NotAuthorized>
-            <a class="profile" href="Account/Login">
+            <a class="profile" href="Account/Login" aria-label="Sign in">
                 <span class="avatar">G</span>
                 <span class="profile-info">
                     <strong>Guest</strong>

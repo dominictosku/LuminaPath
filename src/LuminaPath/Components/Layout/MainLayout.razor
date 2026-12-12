@@ -15,7 +15,11 @@
 <a class="skip-link" href="#main">Skip to content</a>
 <div class="ambient" aria-hidden="true"></div>
 
-<aside class="sidebar @(_mobileNavOpen ? "open" : "")" id="sidebar" aria-label="Primary navigation">
+@if (_mobileNavOpen)
+{
+    <div class="mobile-nav-backdrop" aria-hidden="true" @onclick="DismissMobileNavigation"></div>
+}
+<aside @ref="_sidebar" class="sidebar @(_mobileNavOpen ? "open" : "")" id="sidebar" aria-label="Primary navigation">
     <NavMenu OnNavigate="CloseMobileNav" />
 </aside>
 
@@ -24,22 +28,24 @@
         <button class="mobile-menu"
                 type="button"
                 aria-label="Toggle navigation"
+                aria-controls="sidebar"
                 aria-expanded="@(_mobileNavOpen ? "true" : "false")"
+                @ref="_mobileMenuButton"
                 @onclick="ToggleMobileNav">
-            ☰
+            <MudIcon Icon="@Icons.Material.Outlined.Menu" />
         </button>
 
         <p class="breadcrumb">
-            Your universe <em>/</em> <strong>@CurrentBreadcrumb</strong>
+            <strong>@CurrentBreadcrumb</strong>
         </p>
 
         <button class="search-trigger"
                 type="button"
                 aria-label="Open search"
                 @onclick="OpenSearch">
-            <span>⌕</span>
-            <span>Search your universe</span>
-            <kbd>⌘ K</kbd>
+            <MudIcon Icon="@Icons.Material.Outlined.Search" />
+            <span class="search-label">Search library and catalog</span>
+            <kbd>Ctrl/⌘ K</kbd>
         </button>
 
         <HeaderMenu />
@@ -93,8 +99,7 @@
     </div>
 
     <footer>
-        <span>Made for the worlds you love. · <a href="/legal/index.html">License &amp; source</a></span>
-        <span>LUMINAPATH ✧</span>
+        <a href="/legal/index.html">License &amp; source</a>
     </footer>
 </div>
 
@@ -110,7 +115,10 @@
     private ErrorBoundary? errorBoundary;
     private readonly MudTheme _theme = Theme.ApplicationTheme();
     private DotNetObjectReference<MainLayout>? _dotNetRef;
+    private ElementReference _sidebar;
+    private ElementReference _mobileMenuButton;
     private bool _mobileNavOpen;
+    private bool _focusMobileNav;
     private bool _searchOpen;
     private string? _userId;
     private string _currentPath = string.Empty;
@@ -176,6 +184,11 @@
                 // Ignore JS interop errors during static prerendering
             }
         }
+        if (_focusMobileNav)
+        {
+            _focusMobileNav = false;
+            await JS.InvokeVoidAsync("luminaUi.focusNavigation", _sidebar);
+        }
     }
 
     protected override void OnParametersSet()
@@ -191,15 +204,39 @@
     }
 
     private void OpenSearch() => _searchOpen = true;
-    private void ToggleMobileNav() => _mobileNavOpen = !_mobileNavOpen;
-    private void CloseMobileNav() => _mobileNavOpen = false;
+    private void ToggleMobileNav()
+    {
+        _mobileNavOpen = !_mobileNavOpen;
+        _focusMobileNav = _mobileNavOpen;
+    }
+
+    private void CloseMobileNav()
+    {
+        _mobileNavOpen = false;
+        _focusMobileNav = false;
+    }
+
+    private Task DismissMobileNavigation() => DismissMobileNavigationAsync(restoreFocus: true);
+
+    [JSInvokable]
+    public async Task DismissMobileNavigationAsync(bool restoreFocus)
+    {
+        if (!_mobileNavOpen) return;
+
+        CloseMobileNav();
+        StateHasChanged();
+        if (restoreFocus)
+        {
+            await _mobileMenuButton.FocusAsync(preventScroll: true);
+        }
+    }
     private void RecoverErrorBoundary() => errorBoundary?.Recover();
     private void ReloadPage() => NavigationManager.Refresh(forceReload: true);
 
     private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
     {
         UpdatePath(e.Location);
-        _mobileNavOpen = false;
+        CloseMobileNav();
         StateHasChanged();
     }
 

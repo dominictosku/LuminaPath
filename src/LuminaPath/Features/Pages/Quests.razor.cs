@@ -51,11 +51,8 @@ public partial class Quests : IDisposable
 
     private int Level => Math.Max(1, (_board.Xp / 200) + 1);
     private int XpIntoLevel => _board.Xp % 200;
-    private int XpProgress => XpIntoLevel * 100 / 200;
     private string Title => Level >= 15 ? "Legend" : Level >= 10 ? "Master" : Level >= 6 ? "Adept" : Level >= 3 ? "Apprentice" : "Initiate";
     private int CompletedQuestCount => _board.Quests.Count(quest => quest.Completed);
-    private int TodayCount => _board.Quests.Count(quest => !quest.Completed && IsToday(quest.DueDate));
-    private int OverdueCount => _board.Quests.Count(quest => !quest.Completed && IsOverdue(quest.DueDate));
     private bool IsQuickAddDueToday => IsToday(_quickAddDue);
     private bool IsQuickAddDueTomorrow => IsSameDay(_quickAddDue, DateTime.Today.AddDays(1));
     private QuestDto? NextQueuedQuest => _board.Quests

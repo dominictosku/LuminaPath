@@ -27,119 +27,18 @@
     letter-spacing: 0.04em;
 }
 
-/* ------------------------------------------------------------
-   Hero Section / Command Deck
-   ------------------------------------------------------------ */
-
-.quest-hero-card {
-    position: relative;
+.quest-page-header {
     display: flex;
-    flex-direction: column;
-    gap: 20px;
-    padding: clamp(20px, 3.5vw, 32px);
-    border-radius: 20px;
-    border: 1px solid var(--line, rgba(255, 255, 255, 0.08));
-    background:
-        radial-gradient(ellipse at 85% 15%, var(--accent-glow, rgba(16, 185, 129, 0.14)), transparent 50%),
-        radial-gradient(ellipse at 15% 90%, rgba(139, 92, 246, 0.1), transparent 45%),
-        var(--hero-gradient-subtle, linear-gradient(135deg, rgba(17, 24, 39, 0.94) 0%, rgba(15, 23, 42, 0.88) 100%));
-    backdrop-filter: blur(16px);
-    box-shadow: 0 20px 48px rgba(0, 0, 0, 0.35);
-    overflow: hidden;
-}
-
-.hero-main {
-    display: flex;
-    align-items: flex-start;
+    align-items: center;
     justify-content: space-between;
-    gap: 20px;
     flex-wrap: wrap;
+    gap: 12px;
 }
 
-.hero-badge-wrap {
-    display: flex;
-    align-items: center;
-    gap: 20px;
-}
-
-.level-orb {
-    position: relative;
-    width: 68px;
-    height: 68px;
-    border-radius: 20px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    background: var(--accent-gradient, linear-gradient(135deg, #10b981 0%, #059669 100%));
-    box-shadow: 0 0 24px var(--accent-glow, rgba(16, 185, 129, 0.45)), inset 0 1px 0 rgba(255, 255, 255, 0.4);
-    color: #ffffff;
-    flex-shrink: 0;
-}
-
-.level-orb-num {
-    font-size: 1.75rem;
-    font-weight: 900;
-    line-height: 1;
-}
-
-.level-orb-label {
-    font-size: 0.65rem;
-    font-weight: 800;
-    letter-spacing: 0.08em;
-    opacity: 0.9;
-}
-
-.hero-titles {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-}
-
-.hero-eyebrow {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 0.72rem;
-    font-weight: 800;
-    letter-spacing: 0.12em;
-    color: var(--mint, #6ee7b7);
-    text-transform: uppercase;
-}
-
-.hero-sparkle {
-    font-size: 0.9rem;
-    color: var(--accent, #34d399);
-}
-
-.streak-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    padding: 2px 8px;
-    border-radius: 999px;
-    background: rgba(245, 158, 11, 0.16);
-    border: 1px solid rgba(245, 158, 11, 0.35);
-    color: #fbbf24;
-    font-size: 0.7rem;
-    font-weight: 700;
-    text-transform: none;
-    letter-spacing: normal;
-}
-
-.hero-rank-title {
+.quest-page-header h1 {
     margin: 0;
-    font-size: clamp(1.8rem, 3.2vw, 2.6rem);
-    font-weight: 900;
-    color: #ffffff;
-    line-height: 1.1;
-    letter-spacing: -0.02em;
-}
-
-.hero-subtitle {
-    margin: 0;
-    font-size: 0.88rem;
-    color: var(--mud-palette-text-secondary);
+    font: 750 clamp(1.5rem, 3vw, 2rem)/1.2 "Manrope", sans-serif;
+    letter-spacing: -.03em;
 }
 
 .mode-tabs {
@@ -169,125 +68,33 @@
 
 .mode-tab.active {
     background: var(--mud-palette-primary);
-    color: #ffffff;
-    box-shadow: 0 4px 12px var(--accent-glow, rgba(16, 185, 129, 0.3));
+    color: var(--mint-contrast);
 }
 
-/* XP Progression Bar */
-
-.xp-banner {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-}
-
-.xp-banner-info {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 8px;
-    font-size: 0.8rem;
-}
-
-.xp-label {
-    font-weight: 800;
-    letter-spacing: 0.08em;
-    color: #94a3b8;
-    font-size: 0.72rem;
-}
-
-.xp-values {
-    color: #cbd5e1;
-}
-
-.xp-values strong {
-    color: var(--mint, #6ee7b7);
-}
-
-.xp-track {
-    height: 10px;
-    border-radius: 999px;
-    background: var(--line, rgba(255, 255, 255, 0.08));
-    overflow: hidden;
-    position: relative;
-}
-
-.xp-fill {
-    height: 100%;
-    border-radius: 999px;
-    background: var(--accent-gradient-alt, linear-gradient(90deg, #10b981 0%, #06b6d4 50%, #8b5cf6 100%));
-    box-shadow: 0 0 16px var(--accent-glow, rgba(16, 185, 129, 0.6));
-    transition: width 400ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-/* Stat Tiles */
-
-.stat-tiles {
+.quest-progression {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 12px;
+    gap: 8px;
+    padding: 16px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--panel);
 }
 
-.stat-tile {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 12px 16px;
-    border-radius: 14px;
-    background: var(--panel-soft, rgba(255, 255, 255, 0.035));
-    border: 1px solid var(--line, rgba(255, 255, 255, 0.06));
-    transition: transform 180ms ease, background 180ms ease;
+.quest-progression h2 {
+    margin: 0;
+    font-size: 1rem;
 }
 
-.stat-tile:hover {
-    background: rgba(255, 255, 255, 0.055);
-    transform: translateY(-1px);
+.quest-progression p {
+    margin: 0;
+    color: var(--muted-light);
+    font-size: .85rem;
 }
 
-.stat-icon-wrap {
-    width: 38px;
-    height: 38px;
-    border-radius: 10px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-}
-
-.stat-icon-wrap.amber { background: rgba(245, 158, 11, 0.15); color: #fbbf24; }
-.stat-icon-wrap.red { background: rgba(239, 68, 68, 0.15); color: #f87171; }
-.stat-icon-wrap.emerald { background: var(--accent-soft, rgba(16, 185, 129, 0.15)); color: var(--mint, #34d399); }
-.stat-icon-wrap.purple { background: rgba(139, 92, 246, 0.15); color: #a78bfa; }
-
-.stat-meta {
-    display: flex;
-    flex-direction: column;
-}
-
-.stat-num {
-    font-size: 1.25rem;
-    font-weight: 900;
-    line-height: 1.1;
-    color: #ffffff;
-}
-
-.stat-label {
-    font-size: 0.72rem;
-    font-weight: 600;
-    color: var(--mud-palette-text-secondary);
-    text-transform: uppercase;
-    letter-spacing: 0.03em;
-}
-
-.stat-tile.highlight-amber {
-    border-color: rgba(245, 158, 11, 0.35);
-    box-shadow: 0 0 16px rgba(245, 158, 11, 0.12);
-}
-
-.stat-tile.highlight-red {
-    border-color: rgba(239, 68, 68, 0.35);
-    box-shadow: 0 0 16px rgba(239, 68, 68, 0.12);
+.quest-progression progress {
+    width: 100%;
+    height: 8px;
+    accent-color: var(--mint);
 }
 
 /* ------------------------------------------------------------
@@ -1655,36 +1462,23 @@
    ------------------------------------------------------------ */
 
 @media (max-width: 900px) {
-    .stat-tiles {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
     .editor-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
 
 @media (max-width: 600px) {
-    .hero-main {
-        flex-direction: column;
-    }
-
-    .mode-tabs {
-        width: 100%;
-        justify-content: stretch;
+    .quest-page {
+        gap: 14px;
     }
 
     .mode-tab {
-        flex: 1;
-        justify-content: center;
-    }
-
-    .stat-tiles {
-        grid-template-columns: 1fr;
+        padding-inline: 12px;
     }
 
     .capture-main-row {
         flex-direction: column;
+        align-items: stretch;
     }
 
     .capture-submit-btn {
@@ -1698,6 +1492,8 @@
     }
 
     .search-box {
+        flex: none;
+        min-width: 0;
         max-width: 100%;
     }
 

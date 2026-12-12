@@ -6,40 +6,11 @@
 <PageTitle>Admin Overview</PageTitle>
 
 <section class="overview-page">
-	<div class="overview-hero">
-		<div class="overview-hero__copy">
-			<MudText Typo="Typo.overline" Class="overview-eyebrow">Admin console</MudText>
-			<MudText Typo="Typo.h3" Class="overview-title">Overview</MudText>
-			<MudText Typo="Typo.body1" Class="overview-subtitle">
-				Monitor operational work, database backups, cloud storage and the security audit trail from one place.
-			</MudText>
-		</div>
+	<header class="overview-heading">
+		<h1>Admin Overview</h1>
+	</header>
 
-		<div class="overview-hero__status">
-			<div class="overview-status-card">
-				<MudIcon Icon="@Icons.Material.Filled.Backup" />
-				<span>Backups</span>
-				<strong>Snapshots</strong>
-			</div>
-			<div class="overview-status-card">
-				<MudIcon Icon="@Icons.Material.Filled.Cloud" />
-				<span>Storage</span>
-				<strong>Cloud</strong>
-			</div>
-			<div class="overview-status-card">
-				<MudIcon Icon="@Icons.Material.Filled.ManageHistory" />
-				<span>Jobs</span>
-				<strong>History</strong>
-			</div>
-			<div class="overview-status-card">
-				<MudIcon Icon="@Icons.Material.Filled.ManageSearch" />
-				<span>Audit</span>
-				<strong>Trail</strong>
-			</div>
-		</div>
-	</div>
-
-	<MudTabs Class="overview-tabs" Rounded="true" @bind-ActivePanelIndex="_activeTabIndex">
+	<MudTabs Class="overview-tabs" MinimumTabWidth="44px" aria-label="Administration tools" @bind-ActivePanelIndex="_activeTabIndex">
 		<MudTabPanel Text="Backups" Icon="@Icons.Material.Filled.Backup">
 			<div class="overview-grid">
 				<DatabaseBackupPanel />
