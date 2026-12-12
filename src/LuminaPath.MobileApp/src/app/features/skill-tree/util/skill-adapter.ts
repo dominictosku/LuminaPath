@@ -103,8 +103,8 @@ function generatePositions(count: number, seed: number): [number, number, number
       continue;
     }
 
-    let x = 0;
-    let z = 0;
+    let x: number;
+    let z: number;
     switch (style) {
       case 0: {
         // seeded zigzag

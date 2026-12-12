@@ -7,8 +7,8 @@ sources = {
     "bootstrap-5.1.0.txt": "https://raw.githubusercontent.com/twbs/bootstrap/v5.1.0/LICENSE",
     "tailwindcss-3.4.0.txt": "https://raw.githubusercontent.com/tailwindlabs/tailwindcss/v3.4.0/LICENSE",
     "Apache-2.0.txt": "https://www.apache.org/licenses/LICENSE-2.0.txt",
-    "ionic-angular-8.8.5.txt": "https://raw.githubusercontent.com/ionic-team/ionic-framework/v8.8.5/LICENSE",
-    "signalr-9.0.6.txt": "https://raw.githubusercontent.com/dotnet/aspnetcore/v9.0.6/LICENSE.txt",
+    "ionic-angular-8.8.21.txt": "https://raw.githubusercontent.com/ionic-team/ionic-framework/v8.8.21/LICENSE",
+    "signalr-10.0.11.txt": "https://raw.githubusercontent.com/dotnet/aspnetcore/v10.0.11/LICENSE.txt",
 }
 for name, url in sources.items():
     with urlopen(url, timeout=30) as response:

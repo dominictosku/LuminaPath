@@ -3122,7 +3122,7 @@ Source: androidx.webkit:webkit:1.14.0!/META-INF/androidx/webkit/webkit/LICENSE.t
 com.google.guava:listenablefuture:1.0
 org.apache.cordova:framework:14.0.1
 org.jetbrains:annotations:23.0.0
-org.jetbrains.kotlin:kotlin-stdlib:2.0.21
+org.jetbrains.kotlin:kotlin-stdlib:2.2.10
 org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1
 org.jetbrains.kotlinx:kotlinx-coroutines-bom:1.8.1
 org.jetbrains.kotlinx:kotlinx-coroutines-core:1.8.1
@@ -3708,7 +3708,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ==============================================================================
-@capacitor/app@8.1.0
+@capacitor/app@8.1.2
 
 Copyright 2020-present Ionic
 https://ionic.io
@@ -3812,7 +3812,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ==============================================================================
-@capacitor/keyboard@8.0.3
+@capacitor/keyboard@8.0.6
 
 Copyright 2020-present Ionic
 https://ionic.io
@@ -3839,7 +3839,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ==============================================================================
-@capacitor/local-notifications@8.0.2
+@capacitor/local-notifications@8.3.1
 
 Copyright 2020-present Ionic
 https://ionic.io
@@ -3866,7 +3866,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ==============================================================================
-@capacitor/status-bar@8.0.2
+@capacitor/status-bar@8.0.4
 
 Copyright 2020-present Ionic
 https://ionic.io

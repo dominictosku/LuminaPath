@@ -13,8 +13,8 @@ if (existsSync(licenses)) {
   // These npm packages declare MIT but omit standalone license files.
   const supplements = {
     'qrcode-generator': ['2.0.4', 'qrcode-generator-2.0.4.txt'],
-    '@microsoft/signalr': ['9.0.6', 'signalr-9.0.6.txt'],
-    '@ionic/angular': ['8.8.5', 'ionic-angular-8.8.5.txt'],
+    '@microsoft/signalr': ['10.0.11', 'signalr-10.0.11.txt'],
+    '@ionic/angular': ['8.8.21', 'ionic-angular-8.8.21.txt'],
   };
   for (const [name, [version, file]] of Object.entries(supplements)) {
     const pkg = JSON.parse(readFileSync(resolve(root, 'src/LuminaPath.MobileApp/node_modules', name, 'package.json'), 'utf8'));
