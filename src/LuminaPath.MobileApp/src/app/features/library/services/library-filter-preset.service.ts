@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 
-import { LibraryFilterPreset } from '../models/library-filter.model';
+import type { LibraryFilterPreset, LibraryFilterState } from '../models/library-filter.model';
 
 const STORAGE_PREFIX = 'luminapath.library.presets.v1';
 
@@ -16,6 +16,24 @@ export class LibraryFilterPresetService {
     } catch {
       return [];
     }
+  }
+
+  upsert(
+    mode: { id: string; label: string },
+    current: LibraryFilterPreset[],
+    input: string,
+    filters: LibraryFilterState,
+  ): LibraryFilterPreset[] {
+    const name = input.trim() || `${mode.label} view ${current.length + 1}`;
+    const preset = {
+      ...filters,
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      name,
+      mediaModeId: mode.id,
+    };
+    const updated = [preset, ...current.filter(item => item.name !== name)].slice(0, 8);
+    this.save(mode.id, updated);
+    return updated;
   }
 
   save(mediaModeId: string, presets: LibraryFilterPreset[]): void {

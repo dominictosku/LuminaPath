@@ -1,24 +1,7 @@
-import { MediaFilter } from 'src/app/core/entities/mediaFilter';
+import { MediaFilter } from 'src/app/core/entities/media-filter';
 import { addDays, startOfDay, toISODate } from 'src/app/shared/utils/date-helpers';
 
-import {
-  OwnershipFilter,
-  ReleaseDateFilter,
-  SmartFilter,
-  SortMode,
-} from '../models/library-filter.model';
-
-export type LibraryFilterState = {
-  searchTerm: string;
-  ownershipFilter: OwnershipFilter;
-  statusFilter: string; // 'all' | numeric status code as string
-  platformFilter: string; // 'all' | numeric platform id as string
-  releaseDateFilter: ReleaseDateFilter;
-  releaseDateFrom: string; // 'YYYY-MM-DD' input value
-  releaseDateTo: string;
-  sortMode: SortMode;
-  smartFilter: SmartFilter;
-};
+import type { LibraryFilterState } from '../models/library-filter.model';
 
 export type DateRange = { from: string | null; to: string | null };
 

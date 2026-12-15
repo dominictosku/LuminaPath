@@ -23,10 +23,10 @@ The why's behind each split live in the [Architecture Decision Records](../04-de
 | Layer | Technology |
 |---|---|
 | Backend API | .NET 10, ASP.NET Core, EF Core |
-| Backend UI (admin) | Blazor Server |
+| User and admin pages | Blazor Server |
 | Mobile / web app | Angular 21 + Ionic |
 | Database | PostgreSQL 17 |
-| Cache / sessions | Redis |
+| Distributed cache | Redis |
 | Storage | Local filesystem, Azure Blob, private Google Drive or S3 (pluggable) |
 | Reverse proxy | nginx |
 | Container runtime | Docker Compose |
@@ -37,7 +37,7 @@ The why's behind each split live in the [Architecture Decision Records](../04-de
 ```
 LuminaPath/
 ├── src/
-│   ├── LuminaPath/                # ASP.NET Core API + Blazor admin
+│   ├── LuminaPath/                # ASP.NET Core API + Blazor pages
 │   ├── LuminaPath.Core/           # Domain models, DTOs, mappings
 │   ├── LuminaPath.Infrastructure/ # EF Core, repositories, integrations
 │   ├── LuminaPath.MobileApp/      # Angular + Ionic frontend

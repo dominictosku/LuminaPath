@@ -7,10 +7,10 @@ import { extractErrorMessage } from 'src/app/shared/utils/extract-error';
 import { capitalize } from 'src/app/shared/utils/format';
 import { normalizeIsoDate, parseDateOrNull } from 'src/app/shared/utils/date-helpers';
 import { Game } from 'src/app/features/games/models/games.model';
-import { Anime } from 'src/app/features/animes/models/animes.model';
+import { Anime } from 'src/app/features/anime/models/anime.model';
 import { Series } from 'src/app/features/series/models/series.model';
 import { GameService } from 'src/app/features/games/services/game.service';
-import { AnimeService } from 'src/app/features/animes/services/anime.service';
+import { AnimeService } from 'src/app/features/anime/services/anime.service';
 import { SeriesService } from 'src/app/features/series/services/series.service';
 
 import { MediaStore } from '../state/media.store';

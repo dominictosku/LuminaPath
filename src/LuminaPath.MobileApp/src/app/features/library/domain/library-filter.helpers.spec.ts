@@ -1,4 +1,5 @@
-import { buildPageFilter, LibraryFilterState, releaseDateRange } from './library-filter.helpers';
+import type { LibraryFilterState } from '../models/library-filter.model';
+import { buildPageFilter, releaseDateRange } from './library-filter.helpers';
 
 function makeState(overrides: Partial<LibraryFilterState> = {}): LibraryFilterState {
   return {

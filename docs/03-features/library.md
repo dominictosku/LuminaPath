@@ -16,18 +16,21 @@ The library is where a user keeps track of every game, movie, series and anime t
 | Concern | Path |
 |---|---|
 | Domain entities | [`src/LuminaPath.Core/Models/MyGame.cs`](../../src/LuminaPath.Core/Models/), `MyAnime.cs`, `MyMovie.cs`, `MySeries.cs` |
-| Service layer (per type) | [`src/LuminaPath.Infrastructure/Services/ModelServices/`](../../src/LuminaPath.Infrastructure/Services/ModelServices/) |
-| REST controllers | [`MyGamesController`](https://github.com/dominictosku/LuminaPath/blob/main/src/LuminaPath.Infrastructure/Controllers/MyGamesController.cs), `MyAnimesController`, `MyMoviesController`, `MySeriesController` (all extend `UserMediaController`) |
+| Service layer (per type) | [`src/LuminaPath.Infrastructure/Services/Media/`](../../src/LuminaPath.Infrastructure/Services/Media/) |
+| REST controllers | [`MyGamesController`](https://github.com/dominictosku/LuminaPath/blob/main/src/LuminaPath/Api/Controllers/Media/UserLibrary/MyGamesController.cs), `MyAnimesController`, `MyMoviesController`, `MySeriesController` (all extend `UserMediaController`) |
 | Mobile library list | [`features/library/`](../../src/LuminaPath.MobileApp/src/app/features/library/) |
-| Mobile detail pages | [`features/my-games/pages/my-game-details.page.ts`](../../src/LuminaPath.MobileApp/src/app/features/my-games/pages/), and the equivalent under `animes/`, `movies/`, `series/` |
+| Mobile detail pages | [`features/games/pages/my-game-details.page.ts`](../../src/LuminaPath.MobileApp/src/app/features/games/pages/), `features/movies/` and the shared `features/library/components/episodic-details-modal/` for anime and series |
 | Shared media facade | [`features/library/services/media-library.facade.ts`](https://github.com/dominictosku/LuminaPath/blob/main/src/LuminaPath.MobileApp/src/app/features/library/services/media-library.facade.ts) |
 
-The four media types share a structural pattern but are intentionally **not** unified into one polymorphic table — see [`backend-media-types.md`](../backend-media-types.md) for the rationale and the steps to add a new media type.
+The catalog uses a shared `Media` table with a discriminator. Each user tracks titles through separate library entries. See [adding a media type](../backend-media-types.md).
 
 ## Routes
 
 | Action | Method + path |
 |---|---|
+| Count my top-level titles by activity | `GET /api/library/summary` |
+| List my game choices | `GET /api/library/game-options?search=...` |
+| Get game releases in a window of up to 150 days | `GET /api/library/releases?from=...&to=...` |
 | List my games | `GET /api/mygames` |
 | Get one | `GET /api/mygames/{id}` |
 | Add to library | `POST /api/mygames` |
@@ -66,7 +69,7 @@ sequenceDiagram
 ```mermaid
 sequenceDiagram
     actor User
-    participant Page as anime-details.page
+    participant Page as Episodic details
     participant Svc as MyAnimeService
     participant API as MyAnimesController
     participant DB as PostgreSQL
@@ -104,9 +107,9 @@ sequenceDiagram
     User->>Alert: Taps Remove
     Alert->>Svc: delete(myId)
     Svc->>API: DELETE /api/mygames/{id} (or anime/movie/series)
-    API->>DB: DELETE FROM my_X — cascades to quests + sessions
-    DB-->>API: 204
-    API-->>Svc: 204
+    API->>DB: Delete user tracking entry
+    DB-->>API: Entry removed
+    API-->>Svc: 200 OK
     Svc-->>Page: void
     Page->>Page: loadX() — page falls back to "Not in library"
 ```
@@ -115,18 +118,17 @@ sequenceDiagram
 
 | Case | Behaviour |
 |---|---|
-| Add to library while offline | Fails silently — the calling code swallows the error. UX could use a retry banner. |
+| Add to library while offline | Offline mode is read-only. The library page displays an error if saving fails. |
 | Episode count unknown (`totalEpisodes = 0`) | "Watch episode N" still works; status never auto-bumps to Completed (no end marker). |
 | Already at last episode | Primary action becomes **Mark completed**; tapping again with status=3 turns into **Replay** (reset to ep 0, status=Watching). |
 | Personal notes (markdown) | Rendered client-side; server stores plain text. No image embeds, no scripts. |
 | Library entry for a DLC | The DLC has its own `MyGame` row; the parent game's library status is independent. |
-| Delete cascade | Removing from library also drops linked quests and gaming sessions. This is intentional but irreversible — alert copy reflects that. |
+| Remove a game | Linked quests and gaming sessions remain. Their `MyGameId` is cleared. |
 
 ## Theming
 
 Library pages use the global `--app-chrome-*` and `--app-theme-accent-*` tokens defined in [`global.scss`](https://github.com/dominictosku/LuminaPath/blob/main/src/LuminaPath.MobileApp/src/global.scss). When the active `body.theme-*` class changes (driven by `MediaModeService`), the same component re-skins automatically — games are blue, anime pink, movies green, series yellow.
 
-## Related ADRs
+## Related decisions
 
-- [`backend-media-types.md`](../backend-media-types.md) — why every media type has its own table.
-- [ADR-0002](../04-decisions/0002-blazor-admin-and-angular-app.md) — why the user-facing library lives in Angular, not Blazor.
+- [ADR-0003](../04-decisions/0003-blazor-user-workflows.md) covers library management in Angular and Blazor.

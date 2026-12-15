@@ -13,16 +13,16 @@ import {
 } from '@ionic/angular/standalone';
 import { Game } from '../../games/models/games.model';
 import { GameService } from '../../games/services/game.service';
-import { Anime } from '../../animes/models/animes.model';
-import { AnimeService } from '../../animes/services/anime.service';
+import { Anime } from '../../anime/models/anime.model';
+import { AnimeService } from '../../anime/services/anime.service';
 import { Movie } from '../../movies/models/movies.model';
 import { MovieService } from '../../movies/services/movie.service';
 import { Series } from '../../series/models/series.model';
 import { SeriesService } from '../../series/services/series.service';
 import { GamingSession, GamingSessionService } from '../../planning/services/gaming-session.service';
 import { QuestBoardService, QuestBoardState } from '../../quests/services/quest-board.service';
-import { MediaFilter } from 'src/app/core/entities/mediaFilter';
-import { PaginateResult } from 'src/app/core/entities/paginatedResult';
+import { MediaFilter } from 'src/app/core/entities/media-filter';
+import { PaginateResult } from 'src/app/core/entities/paginated-result';
 import {
   DashboardActivityItem,
   DashboardFocusItem,

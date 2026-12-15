@@ -1,8 +1,7 @@
-import { type IBasicInfo } from "src/app/core/entities/iBasicInfo";
-import { type IGame } from "../interfaces/iGames";
+import { type IBasicInfo } from "src/app/core/entities/basic-info";
 import { MediaFile } from "src/app/shared/models/media-file.model";
 
-export class Game implements IGame, IBasicInfo {
+export class Game implements IBasicInfo {
   id: number;
   name: string;
   description: string;

@@ -1,4 +1,4 @@
-import { type IBasicInfo } from 'src/app/core/entities/iBasicInfo';
+import { type IBasicInfo } from 'src/app/core/entities/basic-info';
 import { MediaFile } from 'src/app/shared/models/media-file.model';
 
 export class Series implements IBasicInfo {

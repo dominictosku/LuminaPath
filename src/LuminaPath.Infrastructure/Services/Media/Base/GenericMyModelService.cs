@@ -56,7 +56,6 @@ namespace LuminaPath.Infrastructure.Services.ModelServices.Base
             Expression<Func<TEntity, bool>>? filter = null,
             Func<IQueryable<TEntity>, IOrderedQueryable<TEntity>>? orderBy = null)
         {
-            orderBy ??= DefaultOrderBy;
             Expression<Func<TEntity, bool>> userFilter = g => g.LuminaUserId == UserId;
             var combinedFilter = filter is null ? userFilter : CombineFilters(userFilter, filter);
             return await GetAllPaginated<TEntity>(mediaFilter, Includes, combinedFilter, orderBy);
@@ -70,7 +69,9 @@ namespace LuminaPath.Infrastructure.Services.ModelServices.Base
         {
             await using var dbContext = await GetDbContextAsync();
             IQueryable<TEntity> entities = GetEntities(dbContext).AsNoTracking();
-            entities = PrepareEntity(entities, filter, orderBy, includes);
+            // Release dates can be equal or absent across page boundaries.
+            var sort = orderBy ?? DefaultOrderBy;
+            entities = PrepareEntity(entities, filter, query => sort(query).ThenBy(item => item.Id), includes);
 
             var paginatedEntities = await CreatePaginatedList(entities, mediaFilter.Paging);
 

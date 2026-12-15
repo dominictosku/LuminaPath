@@ -289,7 +289,7 @@ Prerequisites for local development outside Docker:
 - Running PostgreSQL 17 and Redis instances (or use `docker compose -f compose.yml up -d db redis`)
 
 ```sh
-# Run backend API & Blazor Admin
+# Run the backend API and Blazor user and admin pages
 dotnet run --project src/LuminaPath/LuminaPath.csproj
 
 # Run Angular/Ionic frontend

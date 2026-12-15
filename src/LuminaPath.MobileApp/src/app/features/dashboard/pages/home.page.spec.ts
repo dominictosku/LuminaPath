@@ -9,12 +9,12 @@ import { LiveSessionTrackerService } from 'src/app/shared/services/live-session-
 import { DashboardMediaItem } from '../models/dashboard.model';
 import { HomePage } from './home.page';
 import { GameService } from '../../games/services/game.service';
-import { AnimeService } from '../../animes/services/anime.service';
+import { AnimeService } from '../../anime/services/anime.service';
 import { MovieService } from '../../movies/services/movie.service';
 import { SeriesService } from '../../series/services/series.service';
 import { GamingSessionService } from '../../planning/services/gaming-session.service';
 import { QuestBoardService } from '../../quests/services/quest-board.service';
-import { PaginateResult } from 'src/app/core/entities/paginatedResult';
+import { PaginateResult } from 'src/app/core/entities/paginated-result';
 
 function pageOf<T>(items: T[]): PaginateResult<T> {
   const page = new PaginateResult<T>();

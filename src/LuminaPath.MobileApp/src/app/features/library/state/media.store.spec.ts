@@ -7,8 +7,8 @@ import { RequestCache } from 'src/app/shared/services/request-cache.service';
 import { MediaStore } from './media.store';
 import { MediaLibraryFacade } from '../services/media-library.facade';
 import { MediaModeService } from 'src/app/shared/services/media-mode.service';
-import { PaginateResult } from 'src/app/core/entities/paginatedResult';
-import { MediaFilter } from 'src/app/core/entities/mediaFilter';
+import { PaginateResult } from 'src/app/core/entities/paginated-result';
+import { MediaFilter } from 'src/app/core/entities/media-filter';
 import { MediaItem, UserMediaEntry } from '../models/media-item.model';
 
 function makeItem(overrides: Partial<MediaItem> = {}): MediaItem {

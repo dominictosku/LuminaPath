@@ -47,6 +47,18 @@ describe('LibraryFilterPresetService', () => {
     expect(service.load('games')).toEqual([]);
   });
 
+  it('replaces a named view and keeps only the eight most recent presets', () => {
+    const mode = { id: 'games', label: 'Games' };
+    const current = Array.from({ length: 8 }, (_, i) => makePreset({ name: 'View ' + i }));
+    const replaced = service.upsert(mode, current, ' View 4 ', makePreset({ searchTerm: 'new' }));
+    expect(replaced.filter(item => item.name === 'View 4')).toHaveLength(1);
+    expect(replaced[0].searchTerm).toBe('new');
+    const next = service.upsert(mode, replaced, 'Another', makePreset());
+    expect(next).toHaveLength(8);
+    expect(next.some(item => item.name === 'View 7')).toBe(false);
+    expect(service.load(mode.id)).toEqual(next);
+  });
+
   it('persists presets per media mode', () => {
     service.save('games', [makePreset({ name: 'Best next' })]);
 

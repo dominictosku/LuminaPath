@@ -28,7 +28,7 @@ public sealed partial class GameImportPipeline
         var games = await LoadGames(context, user.Id).Where(g => candidates.Ids.Contains(g.Id))
             .AsNoTracking()
             .ToListAsync(cancellationToken);
-        var index = new GameLookupIndex(games);
+        var index = new MediaImportIndex<Game>(games);
 
         var result = new GameImportPreviewResult();
         var sequence = 1;
@@ -68,7 +68,7 @@ public sealed partial class GameImportPipeline
                     continue;
                 }
 
-                var game = index.FindGame(item);
+                var game = index.Find(item.Name, GetExternalIds(item));
                 if (game is null)
                 {
                     preview.GameAction = "Create";
@@ -120,7 +120,7 @@ public sealed partial class GameImportPipeline
         var candidates = await ImportCandidates.ForAsync(context.Games, rows.Select(i => i.Name),
             rows.SelectMany(i => GetExternalIds(i).Select(id => id.Value)), cancellationToken);
         var games = await LoadGames(context, user.Id).Where(g => candidates.Ids.Contains(g.Id)).ToListAsync(cancellationToken);
-        var index = new GameLookupIndex(games);
+        var index = new MediaImportIndex<Game>(games);
         var names = candidates.Names;
         var result = new GameImportResult();
         var sequence = 1;
@@ -146,7 +146,7 @@ public sealed partial class GameImportPipeline
                     continue;
                 }
 
-                var game = index.FindGame(item);
+                var game = index.Find(item.Name, GetExternalIds(item));
                 if (game is null)
                 {
                     game = CreateGame(item, names);

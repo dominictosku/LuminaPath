@@ -115,18 +115,26 @@ public sealed class PostgresTestcontainersIntegrationTests : IAsyncLifetime
                 db.MyGames.Add(new MyGame
                 {
                     LuminaUserId = "owner", Priority = 1,
-                    Game = new Game { Name = $"Game {i}", ReleaseDate = today.AddDays(i) },
+                    Game = new Game { Name = $"Game {i}", ReleaseDate = today.AddDays(Math.Min(i, 1)) },
                     Status = i == 100 ? GameStatus.Completed : GameStatus.Playing,
                 });
             await db.SaveChangesAsync();
         }
-        var service = new LibraryQueryService(new TestDbContextFactory(_options!));
+        var factory = new TestDbContextFactory(_options!);
+        var games = new MyGameService(factory, new ObjectMapper());
+        var firstPage = await games.GetAllPaginated("owner", new MediaFilter { Paging = new Paging(1, 50) });
+        var secondPage = await games.GetAllPaginated("owner", new MediaFilter { Paging = new Paging(2, 50) });
+        var ids = firstPage.Concat(secondPage).Select(item => item.Id).ToList();
+        Assert.Equal(100, ids.Distinct().Count());
+        Assert.Equal(ids.OrderBy(id => id), ids);
+
+        var service = new LibraryQueryService(factory);
         Assert.Equal(new LibrarySummary(101, 1, 100), await service.SummaryAsync("owner", default));
         Assert.Equal(new LibrarySummary(0, 0, 0), await service.SummaryAsync("other", default));
         Assert.Empty(await service.OptionsAsync("other", null, default));
         Assert.Single(await service.OptionsAsync("owner", "GAME 100", default));
         Assert.Single(await service.ReleasesAsync(today, today.AddDays(1), default));
-        var reader = new LuminaPath.Features.Media.Services.CatalogReader(new TestDbContextFactory(_options!));
+        var reader = new LuminaPath.Features.Media.Services.CatalogReader(factory);
         var filter = new LuminaPath.Features.Media.Services.CatalogFilter("all", "mine", null, null, "", "", "", "recent");
         var last = await reader.ReadAsync("owner", filter, 3);
         Assert.Equal(5, last.Items.Count);

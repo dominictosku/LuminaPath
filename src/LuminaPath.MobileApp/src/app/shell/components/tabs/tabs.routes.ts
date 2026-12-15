@@ -30,17 +30,17 @@ export const routes: Routes = [
       {
         path: 'discover/releases',
         loadComponent: () =>
-          import('../../../features/browse/pages/browse.page').then((m) => m.BrowsePage),
+          import('../../../features/release-calendar/pages/browse.page').then((m) => m.BrowsePage),
       },
       {
         path: 'weekly-schedule',
         loadComponent: () =>
-          import('../../../features/weekly-schedule/pages/weekly-schedule.page').then((m) => m.WeeklySchedulePage),
+          import('../../../features/planning/schedule/pages/weekly-schedule.page').then((m) => m.WeeklySchedulePage),
       },
       {
         path: 'statistic',
         loadComponent: () =>
-          import('../../../features/statistic/pages/statistic.page').then((m) => m.StatisticPage),
+          import('../../../features/statistics/pages/statistic.page').then((m) => m.StatisticPage),
       },
       {
         path: 'quests',

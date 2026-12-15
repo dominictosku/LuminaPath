@@ -47,16 +47,17 @@ import { LibraryHeroComponent } from '../components/library-hero/library-hero.co
 import { LibraryToolbarComponent } from '../components/library-toolbar/library-toolbar.component';
 import { LibraryAddDialogComponent } from '../components/library-add-dialog/library-add-dialog.component';
 import { LibraryCreateDialogComponent } from '../components/library-create-dialog/library-create-dialog.component';
-import { MyGameDetailsPage } from '../../my-games/pages/my-game-details.page';
+import { MyGameDetailsPage } from '../../games/pages/my-game-details.page';
 import { MovieDetailsPage } from '../../movies/pages/movie-details.page';
 import {
   AnimeDetailsModalComponent,
   SeriesDetailsModalComponent,
 } from '../components/episodic-details-modal/episodic-details-modal.component';
-import { MediaFilter } from 'src/app/core/entities/mediaFilter';
+import { MediaFilter } from 'src/app/core/entities/media-filter';
 import { LibraryIntelligenceService } from '../services/library-intelligence.service';
 import {
   LibraryFilterPreset,
+  LibraryFilterState,
   OwnershipFilter,
   ReleaseDateFilter,
   SmartFilter,
@@ -64,7 +65,7 @@ import {
   ViewMode,
 } from '../models/library-filter.model';
 import { LibraryFilterPresetService } from '../services/library-filter-preset.service';
-import { buildPageFilter, LibraryFilterState } from '../domain/library-filter.helpers';
+import { buildPageFilter } from '../domain/library-filter.helpers';
 import { LIBRARY_LIST_ROW_HEIGHT, LIBRARY_LIST_ROW_STRIDE } from '../domain/library-virtual-list';
 import { LibraryVirtualScroll } from '../services/library-virtual-scroll';
 import { LibraryBulkActions } from '../services/library-bulk-actions';
@@ -451,25 +452,10 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
   }
 
   saveCurrentPreset(): void {
-    const name = this.presetName.trim() || `${this.mediaMode.label} view ${this.savedPresets.length + 1}`;
-    const preset: LibraryFilterPreset = {
-      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-      name,
-      mediaModeId: this.mediaMode.id,
-      searchTerm: this.searchTerm,
-      ownershipFilter: this.ownershipFilter,
-      statusFilter: this.statusFilter,
-      platformFilter: this.platformFilter,
-      releaseDateFilter: this.releaseDateFilter,
-      releaseDateFrom: this.releaseDateFrom,
-      releaseDateTo: this.releaseDateTo,
-      sortMode: this.sortMode,
-      smartFilter: this.smartFilter,
-    };
-
-    this.savedPresets = [preset, ...this.savedPresets.filter((item) => item.name !== name)].slice(0, 8);
+    this.savedPresets = this.libraryFilterPresets.upsert(
+      this.mediaMode, this.savedPresets, this.presetName, this.filterState(),
+    );
     this.presetName = '';
-    this.persistSavedPresets();
   }
 
   applyPreset(preset: LibraryFilterPreset): void {
@@ -488,7 +474,7 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
   deletePreset(preset: LibraryFilterPreset, event?: Event): void {
     event?.stopPropagation();
     this.savedPresets = this.savedPresets.filter((item) => item.id !== preset.id);
-    this.persistSavedPresets();
+    this.libraryFilterPresets.save(this.mediaMode.id, this.savedPresets);
   }
 
   onCustomReleaseDateChange(): void {
@@ -735,8 +721,8 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
     target?.complete();
   }
 
-  private createPageFilter(pageIndex: number): MediaFilter {
-    const state: LibraryFilterState = {
+  private filterState(): LibraryFilterState {
+    return {
       searchTerm: this.searchTerm,
       ownershipFilter: this.ownershipFilter,
       statusFilter: this.statusFilter,
@@ -747,7 +733,10 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
       sortMode: this.sortMode,
       smartFilter: this.smartFilter,
     };
-    return buildPageFilter(state, {
+  }
+
+  private createPageFilter(pageIndex: number): MediaFilter {
+    return buildPageFilter(this.filterState(), {
       pageIndex,
       pageSize: this.pageSize,
       isGamesMode: this.isGamesMode,
@@ -769,10 +758,6 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
 
   private loadSavedPresets(): void {
     this.savedPresets = this.libraryFilterPresets.load(this.mediaMode.id);
-  }
-
-  private persistSavedPresets(): void {
-    this.libraryFilterPresets.save(this.mediaMode.id, this.savedPresets);
   }
 
   private addGameErrorMessage(error: unknown): string {

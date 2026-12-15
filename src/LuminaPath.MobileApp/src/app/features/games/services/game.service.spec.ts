@@ -8,8 +8,8 @@ import {
 import { ApiEndpointService } from 'src/app/shared/services/api-endpoint.service';
 import { GameService } from './game.service';
 import { Game } from '../models/games.model';
-import { MediaFilter } from 'src/app/core/entities/mediaFilter';
-import { PaginateResult } from 'src/app/core/entities/paginatedResult';
+import { MediaFilter } from 'src/app/core/entities/media-filter';
+import { PaginateResult } from 'src/app/core/entities/paginated-result';
 
 describe('GameService', () => {
   let service: GameService;

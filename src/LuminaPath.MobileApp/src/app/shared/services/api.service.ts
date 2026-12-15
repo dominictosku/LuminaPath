@@ -1,5 +1,5 @@
-import { MediaFilter } from 'src/app/core/entities/mediaFilter';
-import { PaginateResult } from 'src/app/core/entities/paginatedResult';
+import { MediaFilter } from 'src/app/core/entities/media-filter';
+import { PaginateResult } from 'src/app/core/entities/paginated-result';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { ApiEndpointService } from './api-endpoint.service';

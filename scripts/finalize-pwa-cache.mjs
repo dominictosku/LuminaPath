@@ -7,7 +7,7 @@ const offlineEntries = new Set([
   'src/app/shell/components/tabs/tabs.routes.ts',
   'src/app/features/dashboard/pages/home.page.ts',
   'src/app/features/library/pages/library.page.ts',
-  'src/app/features/statistic/pages/statistic.page.ts',
+  'src/app/features/statistics/pages/statistic.page.ts',
 ]);
 
 /** Prefetch the shell and offline pages. Other dynamic routes stay on demand. */

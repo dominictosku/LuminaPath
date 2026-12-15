@@ -1,7 +1,7 @@
 import { SpyObj, createSpyObj } from 'src/app/testing/vitest-helpers';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
-import { PaginateResult } from 'src/app/core/entities/paginatedResult';
+import { PaginateResult } from 'src/app/core/entities/paginated-result';
 import { Game } from 'src/app/features/games/models/games.model';
 import { GameService } from 'src/app/features/games/services/game.service';
 import { GamingSessionService } from 'src/app/features/planning/services/gaming-session.service';

@@ -12,10 +12,8 @@ import {
   Line,
   Mesh,
   MeshBasicMaterial,
-  NormalBlending,
   Object3D,
   PerspectiveCamera,
-  PlaneGeometry,
   Points,
   PointsMaterial,
   Raycaster,
@@ -34,19 +32,8 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { SkillTreeBranch, SkillTreeNode, SkillTreeNodeStatus, SkillTreePickedNode } from '../models/skill-tree.model';
-import { BeaconData, Constellation, ConstellationLine, NodeMeshes, SceneListeners } from './skill-tree-scene.types';
-import {
-  BEACON_FRAGMENT,
-  BEACON_VERTEX,
-  NEBULA_FRAGMENT,
-  NEBULA_VERTEX,
-  OUTLINE_FRAGMENT,
-  OUTLINE_VERTEX,
-  STARFIELD_FRAGMENT,
-  STARFIELD_VERTEX,
-  VEIL_FRAGMENT,
-  VEIL_VERTEX,
-} from './skill-tree-scene.shaders';
+import { Constellation, ConstellationLine, NodeMeshes, SceneListeners } from './skill-tree-scene.types';
+import { buildBeacon, buildNebula, buildOutline, buildStarfield, buildVeil } from './skill-tree-effects';
 
 const SKILL_SPACING = 22;
 const NODE_RADIUS = 0.28;
@@ -115,8 +102,10 @@ export class SkillTreeScene {
     this.raycaster.params.Points = { threshold: 0.4 };
     this.mouse = new Vector2(-10, -10);
 
-    this.buildStarfield();
-    this.buildNebula(branches);
+    this.starField = buildStarfield(this.renderer.getPixelRatio());
+    this.scene.add(this.starField);
+    this.nebula = buildNebula(branches, SKILL_SPACING);
+    this.scene.add(this.nebula);
     this.buildConstellations(branches);
     this.buildComposer();
 
@@ -366,66 +355,6 @@ export class SkillTreeScene {
     return this.targetSkillIdx;
   }
 
-  private buildStarfield(): void {
-    const N = 4000;
-    const geo = new BufferGeometry();
-    const pos = new Float32Array(N * 3);
-    const col = new Float32Array(N * 3);
-    const sizes = new Float32Array(N);
-    for (let i = 0; i < N; i++) {
-      pos[i * 3] = (Math.random() - 0.5) * 600;
-      pos[i * 3 + 1] = (Math.random() - 0.3) * 200;
-      pos[i * 3 + 2] = (Math.random() - 0.5) * 200 - 30;
-      const tint = Math.random();
-      if (tint < 0.85) {
-        col[i * 3] = 0.85 + Math.random() * 0.15;
-        col[i * 3 + 1] = 0.88 + Math.random() * 0.12;
-        col[i * 3 + 2] = 1.0;
-      } else if (tint < 0.95) {
-        col[i * 3] = 1.0; col[i * 3 + 1] = 0.85; col[i * 3 + 2] = 0.65;
-      } else {
-        col[i * 3] = 0.7; col[i * 3 + 1] = 0.78; col[i * 3 + 2] = 1.0;
-      }
-      sizes[i] = Math.random() * 1.6 + 0.2;
-    }
-    geo.setAttribute('position', new BufferAttribute(pos, 3));
-    geo.setAttribute('color', new BufferAttribute(col, 3));
-    geo.setAttribute('aSize', new BufferAttribute(sizes, 1));
-
-    const mat = new ShaderMaterial({
-      uniforms: { uTime: { value: 0 }, uPixelRatio: { value: this.renderer.getPixelRatio() } },
-      vertexShader: STARFIELD_VERTEX,
-      fragmentShader: STARFIELD_FRAGMENT,
-      transparent: true,
-      depthWrite: false,
-      blending: AdditiveBlending,
-    });
-    this.starField = new Points(geo, mat);
-    this.scene.add(this.starField);
-  }
-
-  private buildNebula(branches: SkillTreeBranch[]): void {
-    const group = new Group();
-    branches.forEach((branch, i) => {
-      const color = new Color().setHSL(branch.hue / 360, 0.55, 0.32);
-      const planeGeo = new PlaneGeometry(80, 60);
-      const mat = new ShaderMaterial({
-        transparent: true,
-        depthWrite: false,
-        blending: AdditiveBlending,
-        uniforms: { uColor: { value: color }, uTime: { value: 0 } },
-        vertexShader: NEBULA_VERTEX,
-        fragmentShader: NEBULA_FRAGMENT,
-      });
-      const mesh = new Mesh(planeGeo, mat);
-      mesh.position.set(i * SKILL_SPACING, 5, -34);
-      mesh.userData['shaderMat'] = mat;
-      group.add(mesh);
-    });
-    this.nebula = group;
-    this.scene.add(this.nebula);
-  }
-
   private buildConstellations(branches: SkillTreeBranch[]): void {
     branches.forEach((branch, i) => {
       const group = new Group();
@@ -483,10 +412,10 @@ export class SkillTreeScene {
         ring.lookAt(this.camera.position);
         group.add(ring);
 
-        const veil = this.buildVeil(core.position, dimColor, isCapstone);
+        const veil = buildVeil(core.position, dimColor, isCapstone, this.lineTimeUniform);
         group.add(veil);
 
-        const { beacon, beaconData } = this.buildBeacon(core.position, baseColor);
+        const { beacon, beaconData } = buildBeacon(core.position, baseColor, this.getGlowTexture(), this.renderer.getPixelRatio());
         group.add(beacon);
 
         nodeMeshes.set(node.id, { core, glow, ring, veil, beacon, beaconData, node });
@@ -556,7 +485,7 @@ export class SkillTreeScene {
         });
       });
 
-      const outline = this.buildOutline(baseColor);
+      const outline = buildOutline(baseColor, this.lineTimeUniform);
       group.add(outline);
 
       this.scene.add(group);
@@ -564,97 +493,6 @@ export class SkillTreeScene {
       this.updateOutline(i);
       this.refreshSkillVisuals(i);
     });
-  }
-
-  private buildVeil(at: Vector3, dimColor: Color, isCapstone: boolean): Mesh<BufferGeometry, ShaderMaterial> {
-    const size = isCapstone ? 3.0 : 2.0;
-    const geo = new PlaneGeometry(size, size);
-    const mat = new ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      blending: NormalBlending,
-      uniforms: {
-        uTime: this.lineTimeUniform,
-        uColor: { value: dimColor.clone().multiplyScalar(0.55) },
-        uOpacity: { value: 0.6 },
-      },
-      vertexShader: VEIL_VERTEX,
-      fragmentShader: VEIL_FRAGMENT,
-    });
-    const veil = new Mesh(geo, mat);
-    veil.position.copy(at);
-    veil.position.z -= 0.35;
-    veil.renderOrder = 0;
-    return veil;
-  }
-
-  private buildBeacon(at: Vector3, baseColor: Color): { beacon: Points<BufferGeometry, ShaderMaterial>; beaconData: BeaconData } {
-    const N = 5;
-    const positions = new Float32Array(N * 3);
-    const alphas = new Float32Array(N);
-    const sizes = new Float32Array(N);
-    const phases = new Float32Array(N);
-    const radii = new Float32Array(N);
-    const heightOffsets = new Float32Array(N);
-    const speeds = new Float32Array(N);
-    const angles = new Float32Array(N);
-    for (let i = 0; i < N; i++) {
-      phases[i] = Math.random();
-      radii[i] = 0.65 + Math.random() * 0.55;
-      heightOffsets[i] = (Math.random() - 0.5) * 0.5;
-      speeds[i] = 0.32 + Math.random() * 0.22;
-      angles[i] = Math.random() * Math.PI * 2;
-    }
-    const geo = new BufferGeometry();
-    geo.setAttribute('position', new BufferAttribute(positions, 3));
-    geo.setAttribute('aAlpha', new BufferAttribute(alphas, 1));
-    geo.setAttribute('aSize', new BufferAttribute(sizes, 1));
-    const mat = new ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      blending: AdditiveBlending,
-      uniforms: {
-        uColor: { value: baseColor.clone() },
-        uTexture: { value: this.getGlowTexture() },
-        uPixelRatio: { value: this.renderer.getPixelRatio() },
-      },
-      vertexShader: BEACON_VERTEX,
-      fragmentShader: BEACON_FRAGMENT,
-    });
-    const beacon = new Points(geo, mat);
-    beacon.position.copy(at);
-    beacon.visible = false;
-    beacon.frustumCulled = false;
-    beacon.renderOrder = 2;
-    return { beacon, beaconData: { phases, radii, heightOffsets, speeds, angles } };
-  }
-
-  private buildOutline(baseColor: Color): Line<BufferGeometry, ShaderMaterial> {
-    const samples = 64;
-    const positions = new Float32Array(samples * 3);
-    const progress = new Float32Array(samples);
-    for (let i = 0; i < samples; i++) progress[i] = i / (samples - 1);
-    const geo = new BufferGeometry();
-    geo.setAttribute('position', new BufferAttribute(positions, 3));
-    geo.setAttribute('aProgress', new BufferAttribute(progress, 1));
-    geo.setDrawRange(0, 0);
-
-    const mat = new ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      blending: AdditiveBlending,
-      uniforms: {
-        uTime: this.lineTimeUniform,
-        uColor: { value: baseColor.clone().lerp(new Color(0xffffff), 0.4) },
-        uOpacity: { value: 0.55 },
-      },
-      vertexShader: OUTLINE_VERTEX,
-      fragmentShader: OUTLINE_FRAGMENT,
-    });
-    const line = new Line(geo, mat);
-    line.frustumCulled = false;
-    line.renderOrder = 1;
-    return line;
   }
 
   private updateOutline(skillIdx: number): void {

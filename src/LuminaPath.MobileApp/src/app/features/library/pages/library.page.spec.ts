@@ -10,16 +10,16 @@ import { MediaStore } from '../state/media.store';
 import { LibraryPage } from './library.page';
 import { ReleaseNotificationService } from 'src/app/shared/services/release-notification.service';
 import { DataExportService } from 'src/app/shared/services/data-export.service';
-import { PaginateResult } from 'src/app/core/entities/paginatedResult';
+import { PaginateResult } from 'src/app/core/entities/paginated-result';
 import { MediaLibraryFacade } from '../services/media-library.facade';
 import { MediaItem, UserMediaEntry } from '../models/media-item.model';
 import { GameStatus } from '../models/library-status.model';
 import { GameService } from 'src/app/features/games/services/game.service';
-import { AnimeService } from 'src/app/features/animes/services/anime.service';
+import { AnimeService } from 'src/app/features/anime/services/anime.service';
 import { SeriesService } from 'src/app/features/series/services/series.service';
 import { AuthService } from 'src/app/core/auth/services/auth.service';
 import { Game } from 'src/app/features/games/models/games.model';
-import { Anime } from 'src/app/features/animes/models/animes.model';
+import { Anime } from 'src/app/features/anime/models/anime.model';
 import { Series } from 'src/app/features/series/models/series.model';
 
 function makeGame(overrides: Partial<MediaItem> = {}): MediaItem {

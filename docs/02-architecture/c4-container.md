@@ -9,10 +9,10 @@ flowchart TB
 
     subgraph host["🖥️ Self-hosted host (Docker Compose)"]
         nginx["nginx<br/><i>Reverse proxy, TLS</i>"]
-        api["api<br/><i>.NET 10 — REST API + Blazor admin</i>"]
+        api["api<br/><i>.NET 10 — REST API + Blazor pages</i>"]
         mobile["frontend<br/><i>Angular 21 + Ionic SPA</i>"]
         db[("postgres<br/><i>PostgreSQL 17</i>")]
-        redis[("redis<br/><i>Cache, sessions</i>")]
+        redis[("redis<br/><i>Distributed cache</i>")]
         storage["filesystem volume<br/><i>Cover art, uploads</i>"]
     end
 
@@ -47,11 +47,11 @@ flowchart TB
 - **Source**: [`src/LuminaPath/`](../../src/LuminaPath/), [`src/LuminaPath.Core/`](../../src/LuminaPath.Core/), [`src/LuminaPath.Infrastructure/`](../../src/LuminaPath.Infrastructure/)
 - **Responsibilities**:
     - REST API consumed by the mobile app (`/api/*`)
-    - Blazor admin UI (`/admin/*`)
+    - Blazor user workflows and administration (see [ADR-0003](../04-decisions/0003-blazor-user-workflows.md))
     - Auth (cookie-based)
     - Integration with external catalog / news sources
-    - Database migrations (automatic in development; production should use reviewed SQL scripts)
-- **State**: stateless beyond the request scope; persistence in Postgres / Redis / filesystem volume.
+    - Database migrations run automatically in development. Production startup migrations require explicit configuration.
+- **State**: Blazor keeps interactive sessions in memory. PostgreSQL and storage volumes hold durable data.
 
 ### `frontend`
 
@@ -73,7 +73,7 @@ flowchart TB
 ### `redis`
 
 - **Tech**: Redis
-- **Use**: session store + cache for external API responses (news feed, IGDB lookups).
+- **Use**: distributed cache for external API responses.
 
 ### `nginx`
 
@@ -96,5 +96,5 @@ the additional TLS proxy is optional.
 
 ## Container-level decisions
 
-- Why Blazor *and* Angular live in the same product — see [ADR-0002](../04-decisions/0002-blazor-admin-and-angular-app.md).
-- Why media types are modelled separately instead of one polymorphic `Media` — see [`backend-media-types.md`](../backend-media-types.md).
+- [ADR-0003](../04-decisions/0003-blazor-user-workflows.md) explains which Blazor and Angular workflows we maintain.
+- [Adding a media type](../backend-media-types.md) explains the catalog and personal tracking models.

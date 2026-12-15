@@ -1,17 +1,15 @@
 # API reference
 
-The .NET API ships with **Swagger / OpenAPI** out of the box. It is the source of truth for endpoint shapes — request/response DTOs are generated directly from the C# code, so it can't drift.
+ASP.NET Core generates the OpenAPI schema from the backend. The frontend checks in a copy of that schema and the generated TypeScript definitions.
 
 ## Browsing the live API
 
-Once the API is running (see [local setup](../05-runbooks/local-setup.md)):
+Swagger and the OpenAPI document are available in development. The local HTTPS launch profile uses these URLs.
 
 | Surface | URL |
 |---|---|
-| Swagger UI (interactive) | <http://localhost:8080/swagger> |
-| OpenAPI JSON | <http://localhost:8080/openapi/v1.json> |
-
-The launch profile already opens `/swagger` when you `dotnet run` the API project locally.
+| Swagger UI (interactive) | <https://localhost:7013/swagger> |
+| OpenAPI JSON | <https://localhost:7013/openapi/v1.json> |
 
 ## Authentication for `Try it out`
 
@@ -22,12 +20,13 @@ Most endpoints require an authenticated user (cookie auth via ASP.NET Core Ident
 
 ## Controller surface
 
-Each route is grouped under a controller in [`src/LuminaPath.Infrastructure/Controllers/`](../../src/LuminaPath.Infrastructure/Controllers/).
+REST controllers are grouped by feature under `src/LuminaPath/Api/Controllers/`.
 
 | Group | Controller | Purpose |
 |---|---|---|
 | Catalog | `GamesController`, `MoviesController`, `SeriesController`, `AnimesController` | Read public media metadata, list DLC / seasons. |
 | Library | `MyGamesController`, `MyMoviesController`, `MySeriesController`, `MyAnimesController` | CRUD on user-owned library entries (status, rating, progress). |
+| Library queries | `LibraryQueriesController` | User totals, game options and game releases in a date range. |
 | Quests | `QuestsController` | Board, skills, per-game quests, subtasks, reorder. |
 | Planning | `GamingSessionsController` | Scheduled & logged sessions, forecast input. |
 | Social | `FriendsController`, `DirectMessagesController` | Friend graph, DMs. |
@@ -35,18 +34,14 @@ Each route is grouped under a controller in [`src/LuminaPath.Infrastructure/Cont
 | Files | `FilesController` | Cover uploads, served from local FS or Azure Blob. |
 | Integrations | `SteamController`, `ChatController` | Steam linking, AI assistant streaming. |
 
-## Generating a typed client
+## Checking the schema and TypeScript definitions
 
-If you want a typed TypeScript client for the mobile app, generate from the OpenAPI spec:
+After restoring .NET dependencies and running `npm ci` in the mobile project, run these commands from the repository root.
 
-```bash
-npx @openapitools/openapi-generator-cli generate \
-  -i http://localhost:8080/openapi/v1.json \
-  -g typescript-angular \
-  -o src/LuminaPath.MobileApp/src/app/api-client
-```
+- `node scripts/export-openapi.mjs --check` compares both generated files without overwriting them.
+- `node scripts/export-openapi.mjs` updates both files after an intentional API change. Review and commit both together.
 
-Currently the mobile app uses hand-written services under `src/app/features/*/services/`. Switching to a generated client is a future decision worth recording as an ADR.
+Angular services still own HTTP calls. The quest service uses types from `src/app/shared/api/openapi.generated.d.ts` and maps them to feature models.
 
 ## When to update this page
 

@@ -9,8 +9,8 @@ A "quest" is a small unit of intent. Quests are typed (`main` / `sub` / `faction
 | Concern | Path |
 |---|---|
 | Domain entities | [`src/LuminaPath.Core/Models/Quest.cs`](../../src/LuminaPath.Core/Models/), `Skill.cs`, `QuestSubtask.cs` |
-| Service | [`src/LuminaPath.Infrastructure/Services/ModelServices/QuestService.cs`](../../src/LuminaPath.Infrastructure/Services/ModelServices/) |
-| Controller | [`QuestsController`](https://github.com/dominictosku/LuminaPath/blob/main/src/LuminaPath.Infrastructure/Controllers/QuestController.cs) |
+| Service | [`src/LuminaPath.Infrastructure/Services/Quests/QuestService.cs`](../../src/LuminaPath.Infrastructure/Services/Quests/) |
+| Controller | [`QuestsController`](https://github.com/dominictosku/LuminaPath/blob/main/src/LuminaPath/Api/Controllers/Quests/QuestController.cs) |
 | Page | [`features/quests/pages/quest-board.page.ts`](../../src/LuminaPath.MobileApp/src/app/features/quests/pages/) |
 | Service (client) | [`features/quests/services/quest-board.service.ts`](../../src/LuminaPath.MobileApp/src/app/features/quests/services/) |
 | Skill tree component | [`features/skill-tree/`](../../src/LuminaPath.MobileApp/src/app/features/skill-tree/) (lazy-loaded) |
@@ -127,4 +127,4 @@ The skill cards explicitly use `var(--accent)` / `var(--accent-strong)` / `var(-
 ## Related ADRs
 
 - [ADR-0001](../04-decisions/0001-record-architecture-decisions.md) — why decisions like the skills-as-cards layout are tracked here.
-- [ADR-0002](../04-decisions/0002-blazor-admin-and-angular-app.md) — why the quest board lives in Angular.
+- [ADR-0003](../04-decisions/0003-blazor-user-workflows.md) explains the quest workflows in both interfaces.

@@ -1,4 +1,4 @@
-import { Anime } from '../../animes/models/animes.model';
+import { Anime } from '../../anime/models/anime.model';
 import { Game, platformLabelFromValue } from '../../games/models/games.model';
 import { Movie } from '../../movies/models/movies.model';
 import { Series } from '../../series/models/series.model';

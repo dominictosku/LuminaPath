@@ -1,6 +1,6 @@
 import { EMPTY, Observable, expand, reduce } from 'rxjs';
-import { MediaFilter } from 'src/app/core/entities/mediaFilter';
-import { PaginateResult } from 'src/app/core/entities/paginatedResult';
+import { MediaFilter } from 'src/app/core/entities/media-filter';
+import { PaginateResult } from 'src/app/core/entities/paginated-result';
 
 type PageSource<T> = { getAll(filter: MediaFilter): Observable<PaginateResult<T>> };
 

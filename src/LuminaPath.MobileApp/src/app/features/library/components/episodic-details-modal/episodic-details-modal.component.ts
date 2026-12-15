@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { EpisodicMediaDetailsPage } from '../../pages/episodic-media-details/episodic-media-details.page';
-import { animeDetailsProviders } from '../../../animes/pages/anime-details.providers';
+import { animeDetailsProviders } from '../../../anime/pages/anime-details.providers';
 import { seriesDetailsProviders } from '../../../series/pages/series-details.providers';
 
 @Component({
