@@ -11,6 +11,7 @@ export default defineConfig({
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
     baseURL,
+    launchOptions: { executablePath: process.env['CHROME_BIN'] || undefined },
     trace: 'on-first-retry',
   },
   projects: [

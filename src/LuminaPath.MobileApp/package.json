@@ -16,6 +16,7 @@
     "test": "ng test",
     "test:smoke": "ng test --watch=false",
     "lint": "ng lint",
+    "api:check": "node ../../scripts/export-openapi.mjs --check",
     "api:types": "openapi-typescript openapi/openapi.json -o src/app/shared/api/openapi.generated.d.ts",
     "e2e": "playwright test",
     "e2e:ui": "playwright test --ui",

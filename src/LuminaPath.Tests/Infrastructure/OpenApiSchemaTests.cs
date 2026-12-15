@@ -78,6 +78,9 @@ public sealed class OpenApiSchemaTests(OpenApiWebApplicationFactory factory)
         Assert.Equal("LuminaPath API", doc.RootElement.GetProperty("info").GetProperty("title").GetString());
         var paths = doc.RootElement.GetProperty("paths");
         Assert.True(paths.TryGetProperty("/api/Games", out _));
+        Assert.True(paths.TryGetProperty("/api/library/summary", out _));
+        Assert.True(paths.TryGetProperty("/api/library/game-options", out _));
+        Assert.True(paths.TryGetProperty("/api/library/releases", out _));
         Assert.True(paths.TryGetProperty("/api/MyGames", out _));
         Assert.True(paths.TryGetProperty("/api/Quests/board", out _));
         Assert.True(paths.TryGetProperty("/api/imports/excel/preview", out _));

@@ -1,71 +1,71 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+
+const board = { xp: 0, currentStreakDays: 0, longestStreakDays: 0, quests: [], skills: [], folders: [], achievements: [] };
+const game = { id: 1, name: 'Star Trail', platforms: 1, playtime: 20, myGames: null };
+
+function mediaPage(data: unknown[], pageIndex = 1, totalCount = data.length) {
+  return { data, pageIndex, totalCount, totalPages: Math.ceil(totalCount / 100) };
+}
+
+async function mockApp(page: Page, signedIn = true) {
+  const state = { signedIn, offline: false, unexpected: new Set<string>() };
+  await page.route('**/assets/env.js*', route => route.fulfill({
+    contentType: 'application/javascript', body: "window.__LUMINAPATH_CONFIG__ = {apiEndpoint: '/api'};",
+  }));
+  await page.route('**/api/**', async route => {
+    if (state.offline) return route.abort('internetdisconnected');
+    const path = new URL(route.request().url()).pathname.toLowerCase();
+    const json = (value: unknown) => route.fulfill({ json: value });
+    switch (path) {
+      case '/api/login': state.signedIn = true; return json({});
+      case '/api/logout': state.signedIn = false; return json({});
+      case '/api/manage/info':
+        return state.signedIn ? json({ email: 'demo@example.test', isEmailConfirmed: true })
+          : route.fulfill({ status: 401, json: { status: 401 } });
+      case '/api/manage/roles': return json({ roles: ['User'] });
+      case '/api/manage/2fa': return json({ isTwoFactorEnabled: false, recoveryCodesLeft: 0 });
+      case '/api/quests/board': return json(board);
+      case '/api/steam/status':
+      case '/api/imports/psn/status':
+      case '/api/integrations/google/status': return json({ configured: false, connected: false });
+      case '/api/library/summary': return json({ total: 0, completed: 0, active: 0 });
+      case '/api/gamingsessions':
+      case '/api/library/game-options':
+      case '/api/library/releases': return json([]);
+      case '/api/games':
+      case '/api/animes':
+      case '/api/movies':
+      case '/api/series': return json(mediaPage([]));
+      default:
+        state.unexpected.add(route.request().method() + ' ' + path);
+        return route.fulfill({ status: 501, json: { title: 'Missing API fixture' } });
+    }
+  });
+  return state;
+}
 
 test.describe('LuminaPath smoke E2E', () => {
-  test('redirects unauthenticated visitors to login and exposes PWA manifest', async ({ page, request }) => {
-    await page.route('**/api/manage/info', (route) =>
-      route.fulfill({ status: 401, contentType: 'application/problem+json', body: '{"status":401}' }),
-    );
+  let state: Awaited<ReturnType<typeof mockApp>>;
+  test.beforeEach(async ({ page }) => { state = await mockApp(page); });
+  test.afterEach(() => { expect([...state.unexpected]).toEqual([]); });
 
+  test('redirects anonymous users and signs in and out', async ({ page, request }) => {
+    state.signedIn = false;
     await page.goto('/');
     await expect(page).toHaveURL(/\/auth\/login/);
-    await expect(page.getByRole('heading')).toBeVisible();
-
-    const manifestResp = await request.get('/manifest.webmanifest');
-    expect(manifestResp.ok()).toBe(true);
-    const manifest = await manifestResp.json();
-    expect(manifest.name).toBe('LuminaPath');
-    expect(manifest.display).toBe('standalone');
+    const manifest = await request.get('/manifest.webmanifest');
+    expect(await manifest.json()).toMatchObject({ name: 'LuminaPath', display: 'standalone' });
+    await page.locator('#email').fill('demo@example.test');
+    await page.locator('#password').fill('test-password');
+    await page.locator('button[type=submit]').click();
+    await expect(page).toHaveURL(/\/home/);
+    await page.goto('/settings');
+    await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+    await expect(page).toHaveURL(/\/auth\/login/);
+    expect(state.signedIn).toBe(false);
   });
 
-  test('renders core authenticated routes (dashboard, library, quests, settings) cleanly', async ({ page }) => {
-    await page.route('**/api/**', async (route) => {
-      const url = route.request().url();
-      if (url.includes('/api/manage/info')) {
-        return route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({ email: 'smoke@example.test', isEmailConfirmed: true }),
-        });
-      }
-      if (url.includes('/api/manage/roles')) {
-        return route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({ roles: ['User'] }),
-        });
-      }
-      if (url.includes('/api/Quests/board')) {
-        return route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({
-            xp: 0,
-            currentStreakDays: 0,
-            longestStreakDays: 0,
-            quests: [],
-            skills: [],
-            folders: [],
-            achievements: [],
-          }),
-        });
-      }
-      if (url.includes('/api/steam/status') || url.includes('/api/imports/psn/status') || url.includes('/api/integrations/google/status')) {
-        return route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({ configured: false, connected: false, email: null, lastSyncedAt: null, psnOnlineId: null, psnAccountId: null }),
-        });
-      }
-      if (url.includes('/api/MyGames') || url.includes('/api/MyAnimes') || url.includes('/api/MyMovies') || url.includes('/api/MySeries') || url.includes('/api/Games')) {
-        return route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({ data: [], pageIndex: 1, totalPages: 1, totalCount: 0, hasPreviousPage: false, hasNextPage: false }),
-        });
-      }
-      return route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
-    });
-
+  test('renders authenticated routes on desktop and mobile', async ({ page }) => {
     await page.goto('/home');
     await expect(page.getByRole('heading', { name: 'Home' })).toBeVisible();
     const navigation = page.getByRole('navigation', { name: 'Main navigation' });
@@ -85,25 +85,87 @@ test.describe('LuminaPath smoke E2E', () => {
     await expect(page.locator('app-library-import-card')).toBeVisible();
   });
 
-  test('reopens a verified account in read-only mode when its API is unreachable', async ({ page }) => {
-    let unreachable = false;
-    await page.route('**/api/**', async (route) => {
-      if (unreachable) return route.abort('internetdisconnected');
-      const url = new URL(route.request().url());
-      const body = url.pathname.endsWith('/manage/info') ? { email: 'offline@example.test' }
-        : url.pathname.endsWith('/manage/roles') ? { roles: ['Administrator'] }
-        : [];
-      return route.fulfill({ status: 200, json: body });
-    });
-
+  test('reopens a verified account offline and reconnects', async ({ page }) => {
     await page.goto('/home');
     await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeVisible();
-    unreachable = true;
-
+    state.offline = true;
     await page.goto('/settings');
     await expect(page).toHaveURL(/\/home$/);
-    await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeVisible();
     await expect(page.getByText('Cached pages are available in read-only mode.')).toBeVisible();
     await expect(page.locator('app-ai-chat')).toHaveCount(0);
+    state.offline = false;
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeVisible();
+    await expect(page.getByText('Cached pages are available in read-only mode.')).toHaveCount(0);
+    await page.goto('/settings');
+    await expect(page.locator('app-settings')).toBeVisible();
+  });
+
+  test('loads the last game in a 101-entry library', async ({ page }) => {
+    const games = Array.from({ length: 101 }, (_, i) => ({
+      ...game, id: i + 1, name: 'Entry ' + (i + 1), myGames: { id: i + 1, status: i === 100 ? 2 : 1 },
+    }));
+    await page.route('**/api/library/summary', route => route.fulfill({ json: { total: 101, completed: 0, active: 1 } }));
+    await page.route('**/api/games?*', route => {
+      const index = Number(new URL(route.request().url()).searchParams.get('paging.pageIndex'));
+      return route.fulfill({ json: mediaPage(games.slice((index - 1) * 100, index * 100), index, games.length) });
+    });
+    await page.goto('/home');
+    await expect(page.getByText('Entry 101', { exact: true }).first()).toBeVisible();
+    await expect(page.locator('.metric').filter({ hasText: 'Library' }).locator('strong')).toHaveText('101');
+  });
+
+  test('adds and updates a library entry', async ({ page }) => {
+    let entry: Record<string, unknown> | null = null;
+    await page.route('**/api/games?*', route => route.fulfill({ json: mediaPage([{ ...game, myGames: entry }]) }));
+    await page.route(/\/api\/mygames(\/8)?$/, route => {
+      const create = route.request().method() === 'POST';
+      entry = { ...route.request().postDataJSON(), id: 8 };
+      return route.fulfill({ status: create ? 201 : 200, json: entry });
+    });
+    await page.goto('/discover');
+    await page.getByRole('button', { name: 'Add to backlog: Star Trail' }).click();
+    await page.getByRole('button', { name: 'Add to backlog', exact: true }).click();
+    await expect.poll(() => entry).toMatchObject({ gameId: 1, status: 1 });
+    await page.goto('/library');
+    await page.getByRole('button', { name: 'Edit tracking for Star Trail' }).click();
+    await page.locator('input[name=timeSpend]').fill('4');
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await expect.poll(() => entry).toMatchObject({ id: 8, timeSpend: 4 });
+  });
+
+  test('completes a recurring quest and receives the next occurrence', async ({ page }) => {
+    const today = new Date();
+    today.setHours(12, 0, 0, 0);
+    const tomorrow = new Date(today);
+    tomorrow.setDate(today.getDate() + 1);
+    const quest = { id: 5, title: 'Daily walk', completed: false, type: 1, priority: 1, recurrence: 1,
+      dueDate: today.toISOString(), tags: [], subtasks: [], rewardXp: 75, sortOrder: 1 };
+    await page.route('**/api/quests/board', route => route.fulfill({ json: { ...board, quests: [quest] } }));
+    await page.route('**/api/quests/5', route => route.fulfill({ json: {
+      quest: { ...quest, completed: true }, totalXp: 75, unlockedAchievements: [],
+      spawnedQuest: { ...quest, id: 6, title: 'Next walk', dueDate: tomorrow.toISOString() },
+    } }));
+    await page.goto('/quests');
+    const saved = page.waitForRequest(request => request.method() === 'PATCH' && request.url().endsWith('/quests/5'));
+    await page.getByRole('button', { name: 'Toggle complete' }).first().click();
+    expect((await saved).postDataJSON()).toMatchObject({ completed: true });
+    await page.getByRole('button', { name: 'View upcoming quests' }).click();
+    await expect(page.getByText('Next walk', { exact: true }).first()).toBeVisible();
+  });
+
+  test('schedules and completes a gaming session', async ({ page }) => {
+    await page.route(/\/api\/gamingsessions(\/9)?$/, route => {
+      if (route.request().method() === 'GET') return route.fallback();
+      return route.fulfill({ json: { ...route.request().postDataJSON(), id: 9, gameName: null } });
+    });
+    await page.goto('/weekly-schedule');
+    await page.locator('.schedule-slot').nth(10).click();
+    await page.locator('.slot-choice--session').click();
+    await page.locator('.schedule-block--session').click();
+    const saved = page.waitForRequest(request => request.method() === 'PUT' && request.url().endsWith('/gamingsessions/9'));
+    await page.getByRole('button', { name: 'Complete', exact: true }).click();
+    expect((await saved).postDataJSON()).toMatchObject({ id: 9, completed: true });
+    await expect(page.locator('.schedule-block--session.schedule-block--done')).toBeVisible();
   });
 });

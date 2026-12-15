@@ -77,7 +77,19 @@ npm run test:smoke
 npm run build -- --configuration production
 ```
 
-The smoke tests need Chrome or Chromium. Set `CHROME_BIN` if it is not detected.
+The smoke suite uses Vitest. Run `npx playwright install chromium` or point
+`CHROME_BIN` at a local Chromium executable, then run `npm run e2e` for
+browser workflows with a mocked API.
+
+After restoring .NET and installing the frontend dependencies, run
+`npm run api:check` in the frontend directory to compare the OpenAPI schema
+and TypeScript definitions without overwriting them. Regenerate both from
+the repository root with `node scripts/export-openapi.mjs`.
+
+Set `LUMINAPATH_REQUIRE_DOCKER_TESTS=true` to require PostgreSQL integration
+tests. Local runs report these tests as skipped when Docker is unavailable.
+Container startup and migration failures fail the tests.
+
 Use `npm start` for the development server at <http://localhost:4200>.
 Use the npm commands so the license assets are prepared before a build.
 
