@@ -8,12 +8,13 @@
 @inherits UnifiedMediaPageBase
 @inject NavigationManager NavigationManager
 @inject IJSRuntime JS
+@inject Services.CatalogReader Reader
 @attribute [Authorize]
 
 <PageTitle>LuminaPath — Discover Catalog</PageTitle>
 
 @{
-    var filteredItems = GetFilteredItems();
+    var filteredItems = _items;
 }
 <section class="view active">
     <PageIntro Title="Discover">
@@ -27,14 +28,14 @@
         }
     </PageIntro>
 
-    <MediaFilterBar @bind-SelectedKind="_selectedKind"
-                    @bind-SearchQuery="_searchQuery"
-                    @bind-SelectedSort="_selectedSort"
-                    @bind-GenreFilter="_genreFilter"
-                    @bind-SourceFilter="_sourceFilter"
-                    @bind-FromYear="_fromYear"
-                    @bind-ToYear="_toYear"
-                    @bind-OwnershipFilter="_ownershipFilter"
+    <MediaFilterBar @bind-SelectedKind="_selectedKind" @bind-SelectedKind:after="ApplyFiltersAsync"
+                    @bind-SearchQuery="_searchQuery" @bind-SearchQuery:after="ApplyFiltersAsync"
+                    @bind-SelectedSort="_selectedSort" @bind-SelectedSort:after="ApplyFiltersAsync"
+                    @bind-GenreFilter="_genreFilter" @bind-GenreFilter:after="ApplyFiltersAsync"
+                    @bind-SourceFilter="_sourceFilter" @bind-SourceFilter:after="ApplyFiltersAsync"
+                    @bind-FromYear="_fromYear" @bind-FromYear:after="ApplyFiltersAsync"
+                    @bind-ToYear="_toYear" @bind-ToYear:after="ApplyFiltersAsync"
+                    @bind-OwnershipFilter="_ownershipFilter" @bind-OwnershipFilter:after="ApplyFiltersAsync"
                     ViewMode="@_viewMode"
                     ViewModeChanged="HandleViewModeChanged"
                     ShowStatusFilter="false"
@@ -55,7 +56,7 @@
     else if (filteredItems.Count == 0)
     {
         <div class="empty-state">
-            <strong>@(_allItems.Count == 0 ? "The catalog is empty" : "No titles match your filters")</strong>
+            <strong>@(_tabCounts["all"] == 0 ? "The catalog is empty" : "No titles match your filters")</strong>
             <p style="margin:6px 0 14px">Try switching media tabs, broadening your search, or creating a new catalog entry.</p>
             @if (CanUserEdit)
             {
@@ -81,6 +82,14 @@
                 <MediaCard Item="item" OnSelect="OpenDetail" />
             }
         </div>
+    }
+    @if (_pageCount > 1)
+    {
+        <nav class="intro-actions" aria-label="Catalog pages">
+            <button class="btn btn-ghost" disabled="@(_loading || _page == 1)" @onclick="() => ChangePageAsync(-1)">Previous</button>
+            <span aria-live="polite">Page @_page of @_pageCount</span>
+            <button class="btn btn-ghost" disabled="@(_loading || _page >= _pageCount)" @onclick="() => ChangePageAsync(1)">Next</button>
+        </nav>
     }
 </section>
 
@@ -121,7 +130,10 @@
     private int? _toYear;
     private string _ownershipFilter = "all";
 
-    private List<UnifiedMediaItem> _allItems = [];
+    private List<UnifiedMediaItem> _items = [];
+    private int _page = 1;
+    private int _pageCount;
+    private int _revision;
     private IReadOnlyDictionary<string, int> _tabCounts = new Dictionary<string, int>
     {
         ["all"] = 0, ["game"] = 0, ["movie"] = 0, ["series"] = 0, ["anime"] = 0
@@ -136,86 +148,23 @@
         _ => "game"
     };
 
-    private List<UnifiedMediaItem> GetFilteredItems()
+    protected override async Task OnParametersSetAsync()
     {
-        IEnumerable<UnifiedMediaItem> query = _allItems;
-
-        if (_selectedKind != "all")
-        {
-            query = query.Where(i => string.Equals(i.Kind, _selectedKind, StringComparison.OrdinalIgnoreCase));
-        }
-
-        if (_ownershipFilter == "mine")
-        {
-            query = query.Where(i => i.InLibrary);
-        }
-        else if (_ownershipFilter == "unowned")
-        {
-            query = query.Where(i => !i.InLibrary);
-        }
-
-        if (!string.IsNullOrWhiteSpace(_searchQuery))
-        {
-            var q = _searchQuery.Trim();
-            query = query.Where(i =>
-                i.Title.Contains(q, StringComparison.OrdinalIgnoreCase)
-                || (i.Description?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false)
-                || i.Platform.Contains(q, StringComparison.OrdinalIgnoreCase)
-                || i.Source.Contains(q, StringComparison.OrdinalIgnoreCase)
-                || i.Genres.Any(g => g.Contains(q, StringComparison.OrdinalIgnoreCase)));
-        }
-
-        if (!string.IsNullOrWhiteSpace(_genreFilter))
-        {
-            var gf = _genreFilter.Trim();
-            query = query.Where(i => i.Genres.Any(g => g.Contains(gf, StringComparison.OrdinalIgnoreCase)));
-        }
-
-        if (!string.IsNullOrWhiteSpace(_sourceFilter))
-        {
-            var sf = _sourceFilter.Trim();
-            query = query.Where(i =>
-                i.Source.Contains(sf, StringComparison.OrdinalIgnoreCase)
-                || i.Platform.Contains(sf, StringComparison.OrdinalIgnoreCase));
-        }
-
-        if (_fromYear.HasValue)
-        {
-            query = query.Where(i => i.Year.HasValue && i.Year.Value >= _fromYear.Value);
-        }
-
-        if (_toYear.HasValue)
-        {
-            query = query.Where(i => i.Year.HasValue && i.Year.Value <= _toYear.Value);
-        }
-
-        query = _selectedSort switch
-        {
-            "title" => query.OrderBy(i => i.Title),
-            "rating" => query.OrderByDescending(i => i.Rating ?? 0).ThenBy(i => i.Title),
-            "hours" => query.OrderByDescending(i => i.TotalHours).ThenByDescending(i => i.EstimatedHours).ThenBy(i => i.Title),
-            "release" => query.OrderByDescending(i => i.ReleaseDate).ThenBy(i => i.Title),
-            _ => query.OrderByDescending(i => i.ReleaseDate).ThenByDescending(i => i.MediaId)
-        };
-
-        return query.ToList();
+        if (QueryView is "grid" or "table") _viewMode = QueryView;
+        ApplyRouteDefaults();
+        await ApplyFiltersAsync();
     }
 
-    protected override async Task OnInitializedAsync()
+    private Task ApplyFiltersAsync()
     {
-        await base.OnInitializedAsync();
-        ApplyRouteDefaults();
-        await LoadCatalogAsync();
+        _page = 1;
+        return LoadCatalogAsync();
     }
 
-    protected override void OnParametersSet()
+    private Task ChangePageAsync(int delta)
     {
-        base.OnParametersSet();
-        if (!string.IsNullOrWhiteSpace(QueryView) && (QueryView == "grid" || QueryView == "table"))
-        {
-            _viewMode = QueryView;
-        }
-        ApplyRouteDefaults();
+        _page += delta;
+        return LoadCatalogAsync();
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -256,7 +205,7 @@
         await LoadCatalogAsync();
         if (ActiveDetailItem is not null)
         {
-            ActiveDetailItem = _allItems.FirstOrDefault(i => i.Kind == ActiveDetailItem.Kind && i.MediaId == ActiveDetailItem.MediaId);
+            ActiveDetailItem = _items.FirstOrDefault(i => i.Kind == ActiveDetailItem.Kind && i.MediaId == ActiveDetailItem.MediaId);
         }
         StateHasChanged();
     }
@@ -307,84 +256,21 @@
 
     private async Task LoadCatalogAsync()
     {
+        var revision = ++_revision;
         _loading = true;
         try
         {
-            var gamesTask = GameService.GetAll();
-            var moviesTask = MovieService.GetAll();
-            var seriesTask = SeriesService.GetAll();
-            var animesTask = AnimeService.GetAll();
-
-            Task<List<MyGame>>? myGamesTask = null;
-            Task<List<MyMovie>>? myMoviesTask = null;
-            Task<List<Core.Models.MySeries>>? mySeriesTask = null;
-            Task<List<MyAnime>>? myAnimesTask = null;
-
-            if (!string.IsNullOrWhiteSpace(UserId))
-            {
-                myGamesTask = MyGameService.GetMyMedia(UserId);
-                myMoviesTask = MyMovieService.GetMyMedia(UserId);
-                mySeriesTask = MySeriesService.GetMyMedia(UserId);
-                myAnimesTask = MyAnimeService.GetMyMedia(UserId);
-                await Task.WhenAll(gamesTask, moviesTask, seriesTask, animesTask, myGamesTask, myMoviesTask, mySeriesTask, myAnimesTask);
-            }
-            else
-            {
-                await Task.WhenAll(gamesTask, moviesTask, seriesTask, animesTask);
-            }
-
-            var games = await gamesTask;
-            var movies = await moviesTask;
-            var seriesList = await seriesTask;
-            var animes = await animesTask;
-
-            Dictionary<int, MyGame> myGamesById = myGamesTask is null ? [] : (await myGamesTask).GroupBy(x => x.GameId).ToDictionary(g => g.Key, g => g.First());
-            Dictionary<int, MyMovie> myMoviesById = myMoviesTask is null ? [] : (await myMoviesTask).GroupBy(x => x.MovieId).ToDictionary(g => g.Key, g => g.First());
-            Dictionary<int, Core.Models.MySeries> mySeriesById = mySeriesTask is null ? [] : (await mySeriesTask).GroupBy(x => x.SeriesId).ToDictionary(g => g.Key, g => g.First());
-            Dictionary<int, MyAnime> myAnimesById = myAnimesTask is null ? [] : (await myAnimesTask).GroupBy(x => x.AnimeId).ToDictionary(g => g.Key, g => g.First());
-
-            var list = new List<UnifiedMediaItem>(games.Count + movies.Count + seriesList.Count + animes.Count);
-            var gameCount = 0;
-            var seriesCount = 0;
-            var animeCount = 0;
-
-            foreach (var g in games.Where(g => g.ParentGameId is null))
-            {
-                myGamesById.TryGetValue(g.Id, out var mg);
-                list.Add(UnifiedMediaItem.FromGame(g, mg));
-                gameCount++;
-            }
-            foreach (var m in movies)
-            {
-                myMoviesById.TryGetValue(m.Id, out var mm);
-                list.Add(UnifiedMediaItem.FromMovie(m, mm));
-            }
-            foreach (var s in seriesList.Where(s => s.ParentSeriesId is null))
-            {
-                mySeriesById.TryGetValue(s.Id, out var ms);
-                list.Add(UnifiedMediaItem.FromSeries(s, ms));
-                seriesCount++;
-            }
-            foreach (var a in animes.Where(a => a.ParentAnimeId is null))
-            {
-                myAnimesById.TryGetValue(a.Id, out var ma);
-                list.Add(UnifiedMediaItem.FromAnime(a, ma));
-                animeCount++;
-            }
-
-            _allItems = list;
-            _tabCounts = new Dictionary<string, int>
-            {
-                ["all"] = list.Count,
-                ["game"] = gameCount,
-                ["movie"] = movies.Count,
-                ["series"] = seriesCount,
-                ["anime"] = animeCount
-            };
+            var result = await Reader.ReadAsync(UserId, new Services.CatalogFilter(
+                _selectedKind, _ownershipFilter, _fromYear, _toYear, _searchQuery, _genreFilter, _sourceFilter, _selectedSort), _page);
+            if (revision != _revision) return;
+            _items = result.Items;
+            _page = result.Page;
+            _pageCount = result.Pages;
+            _tabCounts = result.Counts;
         }
         finally
         {
-            _loading = false;
+            if (revision == _revision) _loading = false;
         }
     }
 }

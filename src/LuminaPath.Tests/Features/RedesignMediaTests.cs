@@ -192,7 +192,7 @@ public class RedesignMediaTests
     [Fact]
     public void CatalogPage_DialogParameters_IncludeOnSubmitFileAndOnDeleteImage()
     {
-        var source = ReadServerSource("Features", "Media", "UnifiedMediaPageBase.cs");
+        var source = ReadServerSource("Features", "Media", "Services", "CatalogDialogService.cs");
 
         Assert.Contains("{ x => x.OnSubmitFile", source);
         Assert.Contains("{ x => x.OnDeleteImage", source);

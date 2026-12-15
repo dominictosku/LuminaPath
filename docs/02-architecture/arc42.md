@@ -23,7 +23,7 @@ Keep the catalog shared and give each user a separate entry for each title. Two 
 | Project | Responsibility |
 |---|---|
 | `LuminaPath.MobileApp` | Angular and Ionic user interface |
-| `LuminaPath` | ASP.NET Core API and Blazor admin UI |
+| `LuminaPath` | ASP.NET Core API and Blazor user and admin pages |
 | `LuminaPath.Core` | Domain models, data transfer objects and mappings |
 | `LuminaPath.Infrastructure` | Application services, EF Core persistence, storage and integrations |
 
@@ -41,7 +41,7 @@ Library reads and writes use the signed-in user’s ID to check ownership. Share
 
 ## 9. Architecture decisions
 
-[ADR-0002](../04-decisions/0002-blazor-admin-and-angular-app.md) explains why Angular handles everyday tracking and Blazor gives operators direct access to server-side tools.
+Angular supports mobile tracking. Blazor provides administration and user workflows such as library management, quests and statistics. [ADR-0003](../04-decisions/0003-blazor-user-workflows.md) explains how the two interfaces share responsibilities.
 
 ## 10. Quality requirements
 

@@ -18,6 +18,15 @@ namespace LuminaPath.Tests.Features;
 public sealed class LibraryMutationTests
 {
     [Theory]
+    [InlineData(2, 3, 5, 3, MediaStatus.Completed)]
+    [InlineData(0, 12, 1, 1, MediaStatus.Watching)]
+    [InlineData(4, null, 2, 6, MediaStatus.Watching)]
+    public void EpisodeProgressMaintainsLimits(int current, int? total, int amount, int next, MediaStatus expected)
+    {
+        Assert.Equal((next, expected), EpisodeProgress.Advance(current, MediaStatus.Planned, total, amount));
+    }
+
+    [Theory]
     [InlineData("rating")]
     [InlineData("status")]
     [InlineData("session")]

@@ -1,3 +1,4 @@
+using static LuminaPath.Features.Pages.QuestPresentation;
 using LuminaPath.Core.Dtos;
 using LuminaPath.Core.Enums;
 using LuminaPath.Core.Models;
@@ -13,14 +14,6 @@ public partial class Quests : IDisposable
     {
         Quests,
         Skills
-    }
-
-    private enum QuestFilter
-    {
-        Today,
-        Upcoming,
-        Inbox,
-        All
     }
 
     private QuestBoardDto _board = new();
@@ -620,148 +613,6 @@ public partial class Quests : IDisposable
                 Snackbar.Add($"Achievement unlocked: {achievement.Title}", Severity.Success);
             }
         }
-    }
-
-    private static string CompletionMessage(QuestMutationResultDto mutation)
-    {
-        var message = $"+{mutation.Quest.RewardXp} XP earned";
-        if (mutation.AwardedSkillXp is int skillXp)
-        {
-            message += $" · +{skillXp} skill XP";
-        }
-        if (mutation.SpawnedQuest is not null)
-        {
-            message += " · next recurrence created";
-        }
-        return message;
-    }
-
-    private static List<string> ParseTags(string tags)
-    {
-        return tags
-            .Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .Take(8)
-            .ToList();
-    }
-
-    private static bool IsToday(DateTime? value) => IsSameDay(value, DateTime.Today);
-
-    private static bool IsOverdue(DateTime? value) => value.HasValue && value.Value.Date < DateTime.Today;
-
-    private static bool IsSameDay(DateTime? value, DateTime day) => value.HasValue && value.Value.Date == day.Date;
-
-    private static string DueState(QuestDto quest)
-    {
-        if (quest.DueDate is null) return "inbox";
-        if (IsOverdue(quest.DueDate)) return "overdue";
-        if (IsToday(quest.DueDate)) return "today";
-        return quest.DueDate.Value.Date <= DateTime.Today.AddDays(3) ? "soon" : "later";
-    }
-
-    private static string DueDateLabel(QuestDto quest)
-    {
-        if (quest.DueDate is null) return "Inbox";
-        var date = quest.DueDate.Value.Date;
-        var today = DateTime.Today;
-        if (date == today) return "Today";
-        if (date == today.AddDays(1)) return "Tomorrow";
-        if (date == today.AddDays(-1)) return "Yesterday";
-        var diff = (date - today).Days;
-        if (diff < -1 && diff >= -7) return $"{Math.Abs(diff)}d overdue";
-        if (diff > 1 && diff <= 7) return $"In {diff}d";
-        return date.ToString("MMM d");
-    }
-
-    private static string TypeLabel(QuestType type) => type switch
-    {
-        QuestType.Main => "Main",
-        QuestType.Faction => "Faction",
-        _ => "Sub"
-    };
-
-    private static string PriorityLabel(QuestPriority priority) => priority switch
-    {
-        QuestPriority.High => "High",
-        QuestPriority.Low => "Low",
-        _ => "Medium"
-    };
-
-    private static string RecurrenceLabel(QuestRecurrence recurrence) => recurrence switch
-    {
-        QuestRecurrence.Daily => "Daily",
-        QuestRecurrence.Weekly => "Weekly",
-        QuestRecurrence.Monthly => "Monthly",
-        _ => "No repeat"
-    };
-
-    private static string FilterLabel(QuestFilter filter) => filter switch
-    {
-        QuestFilter.Today => "Focus",
-        QuestFilter.Upcoming => "Upcoming",
-        QuestFilter.Inbox => "Inbox",
-        _ => "All"
-    };
-
-    private static string FilterIcon(QuestFilter filter) => filter switch
-    {
-        QuestFilter.Today => Icons.Material.Filled.Today,
-        QuestFilter.Upcoming => Icons.Material.Filled.Event,
-        QuestFilter.Inbox => Icons.Material.Filled.LibraryBooks,
-        _ => Icons.Material.Filled.FilterList
-    };
-
-    private static string TypeIcon(QuestType type) => type switch
-    {
-        QuestType.Main => Icons.Material.Filled.Map,
-        QuestType.Faction => Icons.Material.Filled.Groups,
-        _ => Icons.Material.Filled.Flag
-    };
-
-    private static int GetDisplayRewardXp(QuestDto quest) => quest.RewardXp > 0
-        ? quest.RewardXp
-        : quest.Type switch
-        {
-            QuestType.Main => 50,
-            QuestType.Faction => 35,
-            _ => 25
-        };
-
-    private static string TypeColor(QuestType type) => type switch
-    {
-        QuestType.Main => "#f59e0b",
-        QuestType.Faction => "#a855f7",
-        _ => "#0ea5e9"
-    };
-
-    private static int SkillLevel(QuestSkillDto skill)
-    {
-        return (skill.Xp / 100) + 1;
-    }
-
-    private static int SkillProgress(QuestSkillDto skill)
-    {
-        return skill.Xp % 100;
-    }
-
-    private static string ToMudIcon(string icon)
-    {
-        return icon switch
-        {
-            var value when value == Icons.Material.Filled.Brush => Icons.Material.Filled.Brush,
-            var value when value == Icons.Material.Filled.Restaurant => Icons.Material.Filled.Restaurant,
-            var value when value == Icons.Material.Filled.MenuBook => Icons.Material.Filled.MenuBook,
-            var value when value == Icons.Material.Filled.Code => Icons.Material.Filled.Code,
-            "brush-outline" => Icons.Material.Filled.Brush,
-            "restaurant-outline" => Icons.Material.Filled.Restaurant,
-            "book-outline" => Icons.Material.Filled.MenuBook,
-            _ => Icons.Material.Filled.Code
-        };
-    }
-
-    private static string ToFormIcon(string icon)
-    {
-        return ToMudIcon(icon);
     }
 
     private sealed record QuestSection(string Title, string Subtitle, string Icon, string Tone, List<QuestDto> Quests);

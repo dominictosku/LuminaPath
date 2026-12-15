@@ -40,10 +40,10 @@ public sealed class LibraryQueryService(IDbContextFactory<LuminaPathDbContext> f
             .ToListAsync(token);
     }
 
-    public async Task<List<CalendarRelease>> ReleasesAsync(DateTime from, DateTime to, CancellationToken token)
+    public async Task<List<CalendarRelease>> ReleasesAsync(DateTime from, DateTime to, CancellationToken token, bool includeChildren = false)
     {
         await using var db = await factory.CreateDbContextAsync(token);
-        return await db.Games.Where(g => g.ParentGameId == null && g.ReleaseDate >= from && g.ReleaseDate < to)
+        return await db.Games.Where(g => (includeChildren || g.ParentGameId == null) && g.ReleaseDate >= from && g.ReleaseDate < to)
             .OrderBy(g => g.ReleaseDate).ThenBy(g => g.Id)
             .Select(g => new CalendarRelease(g.Id, g.Name, g.ReleaseDate!.Value))
             .ToListAsync(token);

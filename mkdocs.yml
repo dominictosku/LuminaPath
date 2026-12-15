@@ -85,6 +85,7 @@ nav:
       - ADR template: 04-decisions/template.md
       - "ADR-0001 — Record architecture decisions": 04-decisions/0001-record-architecture-decisions.md
       - "ADR-0002 — Two front-ends": 04-decisions/0002-blazor-admin-and-angular-app.md
+      - "ADR-0003 — Keep user workflows in Blazor": 04-decisions/0003-blazor-user-workflows.md
   - Runbooks:
       - 05-runbooks/index.md
       - Local setup: 05-runbooks/local-setup.md

@@ -12,6 +12,7 @@ Code answers "what". Tests answer "does it work". ADRs answer **"why didn't you 
 |---|---|---|
 | [0001](0001-record-architecture-decisions.md) | Record architecture decisions | Accepted |
 | [0002](0002-blazor-admin-and-angular-app.md) | Two front-ends: Blazor admin + Angular user app | Accepted |
+| [0003](0003-blazor-user-workflows.md) | Keep user workflows in Blazor | Accepted |
 
 ## Writing a new ADR
 
