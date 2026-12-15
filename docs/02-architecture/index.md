@@ -1,5 +1,7 @@
 # Architecture
 
+Start with the [arc42 overview](arc42.md) for the main design decisions, a typical library request and the deployment risks.
+
 LuminaPath is documented using the [C4 model](https://c4model.com/) — four nested levels of zoom:
 
 | Level | Question it answers | Page |

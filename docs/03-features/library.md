@@ -54,7 +54,7 @@ sequenceDiagram
     Svc->>API: POST /api/mygames {gameId, status, ...}
     API->>DB: INSERT INTO my_games
     DB-->>API: New row (with id)
-    API-->>Svc: 200 OK + MyGameDto
+    API-->>Svc: 201 Created + MyGameDto
     Svc-->>Facade: UserMediaEntry
     Facade-->>Page: UserMediaEntry
     Page->>Page: applyFilters() — update visible list
