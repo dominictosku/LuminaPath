@@ -9,7 +9,7 @@ import { Platforms } from 'src/app/features/games/models/games.model';
 import { FileUploadService } from 'src/app/shared/services/file-upload.service';
 import { extractErrorMessage } from 'src/app/shared/utils/extract-error';
 
-import { MediaFile } from '../../models/mediaFile.model';
+import { MediaFile } from 'src/app/shared/models/media-file.model';
 import { MediaStatusOption } from '../../models/media-library-form.model';
 import { CreateMediaForm } from './library-create-dialog.model';
 

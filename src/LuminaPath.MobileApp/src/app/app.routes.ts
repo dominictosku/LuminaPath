@@ -20,6 +20,6 @@ export const routes: Routes = [
   },
   {
     path: '',
-    loadChildren: () => import('./shared/components/tabs/tabs.routes').then((m) => m.routes),
+    loadChildren: () => import('./shell/components/tabs/tabs.routes').then((m) => m.routes),
   },
 ];

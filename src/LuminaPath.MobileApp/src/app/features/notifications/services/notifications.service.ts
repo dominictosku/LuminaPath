@@ -1,3 +1,4 @@
+import { collectMediaPages } from 'src/app/shared/services/media-pages';
 import { Injectable, inject } from '@angular/core';
 import { Observable, catchError, combineLatest, finalize, map, of, shareReplay, takeUntil } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -119,7 +120,7 @@ export class NotificationsService {
     const horizon = new Date(today);
     horizon.setDate(today.getDate() + RELEASE_WINDOW_DAYS + 1);
 
-    const games$ = this.gameService.getAll().pipe(
+    const games$ = collectMediaPages(this.gameService).pipe(
       map((res) => res.data ?? []),
       catchError(() => of([] as Game[])),
     );

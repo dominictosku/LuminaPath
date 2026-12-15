@@ -1,4 +1,4 @@
-import { MediaFile } from './mediaFile.model';
+import { MediaFile } from 'src/app/shared/models/media-file.model';
 
 export type MediaKind = 'games' | 'animes' | 'movies' | 'series';
 
@@ -31,12 +31,4 @@ export interface MediaItem {
   episodeCount?: number | null;
 }
 
-export type LibraryEntryDetails = {
-  status: number;
-  timeSpend: number | null;
-  rating?: number | null;
-  startDate?: string | null;
-  endDate?: string | null;
-  personalNotes?: string | null;
-  currentEpisode?: number | null;
-};
+export type { LibraryEntryDetails } from 'src/app/shared/models/library-entry-details';

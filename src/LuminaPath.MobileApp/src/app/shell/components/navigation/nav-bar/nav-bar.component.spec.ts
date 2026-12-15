@@ -6,7 +6,7 @@ import { of } from 'rxjs';
 
 import { SessionScope } from 'src/app/core/auth/services/session-scope.service';
 import { NavBarComponent } from './nav-bar.component';
-import { NotificationsService } from 'src/app/shared/services/notifications.service';
+import { NotificationsService } from 'src/app/features/notifications/services/notifications.service';
 import { LiveSessionTrackerService } from 'src/app/shared/services/live-session-tracker.service';
 
 describe('NavBarComponent', () => {

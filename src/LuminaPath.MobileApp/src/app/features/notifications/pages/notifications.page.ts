@@ -14,7 +14,7 @@ import {
   NotificationCategoryPreference,
   NotificationItem,
   NotificationsService,
-} from 'src/app/shared/services/notifications.service';
+} from 'src/app/features/notifications/services/notifications.service';
 
 @Component({
   selector: 'app-notifications-page',

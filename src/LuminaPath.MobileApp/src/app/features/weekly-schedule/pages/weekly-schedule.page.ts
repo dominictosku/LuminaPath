@@ -1,11 +1,9 @@
-import { collectMediaPages } from 'src/app/shared/services/media-pages';
-import { AfterViewInit, ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, OnInit, ViewChild, inject } from '@angular/core';
+import { WeeklyScheduleDraftService } from '../services/weekly-schedule-draft.service';
+import { WeeklyScheduleStore } from '../state/weekly-schedule.store';
+import { AfterViewInit, ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, ViewChild, inject } from '@angular/core';
 import { IonContent, IonIcon, IonSpinner } from '@ionic/angular/standalone';
 import { firstValueFrom } from 'rxjs';
 
-import { Game } from '../../games/models/games.model';
-import { GameService } from '../../games/services/game.service';
-import { MyGameService } from '../../my-games/services/my-game.service';
 import { QuestBoardService } from '../../quests/services/quest-board.service';
 import type {
   Quest,
@@ -54,7 +52,6 @@ import {
   questDraftRange,
   questDurationMinutes,
   sessionDraftForSession,
-  toLibraryGame,
   type LibraryGameOption,
   type QuestScheduleDraft,
   type SessionScheduleDraft,
@@ -62,14 +59,9 @@ import {
 import type { DragPayload } from '../domain/weekly-schedule.drag';
 import {
   buildSidebarQuestGroups,
-  cloneSessionWindow,
-  expandedSessionWindow,
   overviewSessionWindow,
-  sessionWindowContains,
-  upsertSessionInWindow,
   visibleGames as visibleGameOptions,
   weekSessionWindow,
-  type SessionWindow,
   type SidebarQuestGroup,
 } from '../domain/weekly-schedule.view';
 import {
@@ -88,8 +80,7 @@ type ScheduleViewMode = 'planner' | 'overview';
 type ScheduleLoadOptions = {
   autoScrollCalendar?: boolean;
   restoreCalendarScrollTop?: number;
-  forceBoard?: boolean;
-  forceLibrary?: boolean;
+  refresh?: boolean;
 };
 
 @Component({
@@ -97,6 +88,7 @@ type ScheduleLoadOptions = {
   templateUrl: './weekly-schedule.page.html',
   styleUrls: ['./weekly-schedule.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [WeeklyScheduleStore],
   imports: [
     IonContent,
     IonIcon,
@@ -106,10 +98,9 @@ type ScheduleLoadOptions = {
     WeeklyScheduleSidebarComponent,
   ],
 })
-export class WeeklySchedulePage implements OnInit, AfterViewInit {
+export class WeeklySchedulePage implements AfterViewInit {
+  private readonly drafts = inject(WeeklyScheduleDraftService);
   private questService = inject(QuestBoardService);
-  private gameService = inject(GameService);
-  private myGameService = inject(MyGameService);
   private sessionService = inject(GamingSessionService);
   private planningCalendar = inject(PlanningCalendarService);
   private readonly cdr = inject(ChangeDetectorRef);
@@ -131,8 +122,9 @@ export class WeeklySchedulePage implements OnInit, AfterViewInit {
   protected weekAnchor = startOfWeek(new Date());
   protected weekDays: WeekScheduleDay[] = buildWeekDays(this.weekAnchor);
   protected title = weekTitle(this.weekAnchor);
-  protected isLoading = true;
-  protected isOverviewLoading = false;
+  private readonly store = inject(WeeklyScheduleStore);
+  protected get isLoading() { return this.store.loading(); }
+  protected get isOverviewLoading() { return this.store.overviewLoading(); }
   protected isSaving = false;
   protected viewMode: ScheduleViewMode = 'planner';
   protected overviewMode: CalendarMode = 'week';
@@ -154,24 +146,14 @@ export class WeeklySchedulePage implements OnInit, AfterViewInit {
     sessions: true,
   };
 
-  private quests: Quest[] = [];
-  private folders: QuestFolder[] = [];
-  private sessions: GamingSession[] = [];
-  private overviewSessions: GamingSession[] = [];
-  private overviewSessionRange: SessionWindow | null = null;
-  private games: LibraryGameOption[] = [];
-  private allGames: Game[] = [];
-  private boardLoaded = false;
-  private libraryLoaded = false;
-  private readonly overviewCachePaddingDays = 42;
   private readonly defaultCalendarStartMinutes = 6 * 60;
   private calendarAutoScrollQueued = false;
   protected blocksByDay = new Map<string, WeekScheduleBlock[]>();
 
   @ViewChild('calendarScroll') private calendarScroll?: ElementRef<HTMLElement>;
 
-  async ngOnInit(): Promise<void> {
-    await this.load({ autoScrollCalendar: true });
+  async ionViewWillEnter(): Promise<void> {
+    await this.load({ autoScrollCalendar: true, refresh: true });
   }
 
   ngAfterViewInit(): void {
@@ -179,62 +161,19 @@ export class WeeklySchedulePage implements OnInit, AfterViewInit {
   }
 
   protected async load(options: ScheduleLoadOptions = {}): Promise<void> {
-    this.isLoading = true;
     this.errorMessage = '';
+    if (options.refresh) void this.refreshOverviewCalendar(true);
     try {
-      const weekWindow = weekSessionWindow(this.weekAnchor);
-      const calendarWindow = overviewSessionWindow(this.overviewMode, this.overviewAnchor);
-      const shouldLoadBoard = options.forceBoard || !this.boardLoaded;
-      const shouldLoadLibrary = options.forceLibrary || !this.libraryLoaded;
-      const shouldLoadOverview = !sessionWindowContains(this.overviewSessionRange, calendarWindow);
-      const expandedOverviewWindow = shouldLoadOverview
-        ? expandedSessionWindow(calendarWindow, this.overviewCachePaddingDays)
-        : null;
-
-      const [board, sessions, overviewSessions, library] = await Promise.all([
-        shouldLoadBoard ? this.questService.getBoard() : Promise.resolve(null),
-        firstValueFrom(this.sessionService.list(weekWindow)),
-        expandedOverviewWindow
-          ? firstValueFrom(this.sessionService.list(expandedOverviewWindow))
-          : Promise.resolve(null),
-        shouldLoadLibrary
-          ? Promise.all([
-            firstValueFrom(collectMediaPages(this.myGameService)),
-            firstValueFrom(collectMediaPages(this.gameService)),
-          ])
-          : Promise.resolve(null),
-      ]);
-
-      if (board) {
-        this.quests = board.quests ?? [];
-        this.folders = [...(board.folders ?? [])].sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name));
-        this.boardLoaded = true;
-      }
-      this.sessions = sessions ?? [];
-      if (expandedOverviewWindow && overviewSessions) {
-        this.setOverviewSessionCache(expandedOverviewWindow, overviewSessions);
-      }
-      if (library) {
-        const [myGames, games] = library;
-        this.games = (myGames.data ?? [])
-          .map(toLibraryGame)
-          .filter((item): item is LibraryGameOption => item !== null)
-          .sort((a, b) => a.gameName.localeCompare(b.gameName));
-        this.allGames = games.data ?? [];
-        this.libraryLoaded = true;
-      }
+      if (!await this.store.loadWeek(weekSessionWindow(this.weekAnchor), options.refresh)) return;
       this.rebuildCalendar();
       this.buildOverviewCalendar();
-    } catch {
-      this.errorMessage = 'Weekly schedule could not be loaded.';
-    } finally {
-      this.isLoading = false;
       if (options.restoreCalendarScrollTop !== undefined) {
         this.queueCalendarScrollRestore(options.restoreCalendarScrollTop);
       }
-      if (options.autoScrollCalendar) {
-        this.queueCalendarAutoScroll();
-      }
+      if (options.autoScrollCalendar) this.queueCalendarAutoScroll();
+    } catch {
+      this.errorMessage = 'Weekly schedule could not be loaded.';
+    } finally {
       this.cdr.markForCheck();
     }
   }
@@ -331,14 +270,14 @@ export class WeeklySchedulePage implements OnInit, AfterViewInit {
       {
         id: 'quests',
         label: 'Scheduled quests',
-        count: this.quests.filter(isScheduledQuest).length,
+        count: this.store.quests().filter(isScheduledQuest).length,
         color: '#7c3aed',
         icon: 'sparkles-outline',
       },
       {
         id: 'sessions',
         label: 'Gaming sessions',
-        count: this.sessions.length,
+        count: this.store.sessions().length,
         color: '#06b6d4',
         icon: 'game-controller-outline',
       },
@@ -346,11 +285,11 @@ export class WeeklySchedulePage implements OnInit, AfterViewInit {
   }
 
   protected sidebarQuestGroups(): SidebarQuestGroup[] {
-    return buildSidebarQuestGroups(this.quests, this.folders, this.questSearch);
+    return buildSidebarQuestGroups(this.store.quests(), this.store.folders(), this.questSearch);
   }
 
   protected visibleGames(): LibraryGameOption[] {
-    return visibleGameOptions(this.games, this.gameSearch);
+    return visibleGameOptions(this.store.games(), this.gameSearch);
   }
 
   protected blocksForDay(day: WeekScheduleDay): WeekScheduleBlock[] {
@@ -360,7 +299,7 @@ export class WeeklySchedulePage implements OnInit, AfterViewInit {
   protected openCreateQuest(day: WeekScheduleDay, minutes: number): void {
     const selectedGame = this.pendingGameId == null
       ? null
-      : this.games.find((game) => game.myGameId === this.pendingGameId) ?? null;
+      : this.store.games().find((game) => game.myGameId === this.pendingGameId) ?? null;
 
     this.draft = createQuestDraftForSlot(day, minutes, selectedGame);
     this.sessionDraft = null;
@@ -371,10 +310,10 @@ export class WeeklySchedulePage implements OnInit, AfterViewInit {
   protected openSlotActions(day: WeekScheduleDay, minutes: number): void {
     const selectedQuest = this.pendingQuestId == null
       ? null
-      : this.quests.find((quest) => quest.id === this.pendingQuestId) ?? null;
+      : this.store.quests().find((quest) => quest.id === this.pendingQuestId) ?? null;
     const selectedGame = this.pendingGameId == null
       ? null
-      : this.games.find((game) => game.myGameId === this.pendingGameId) ?? null;
+      : this.store.games().find((game) => game.myGameId === this.pendingGameId) ?? null;
     this.slotActionDraft = {
       day,
       minutes,
@@ -447,38 +386,7 @@ export class WeeklySchedulePage implements OnInit, AfterViewInit {
     this.isSaving = true;
     this.draftError = '';
     try {
-      let result: QuestMutationResult | null = null;
-      if (this.draft.mode === 'create') {
-        result = await this.questService.createQuest({
-          title,
-          notes: this.draft.notes.trim() || null,
-          type: this.draft.type,
-          priority: this.draft.priority,
-          recurrence: this.draft.recurrence,
-          dueDate: this.draft.scheduledDate,
-          scheduledStartAt: range.start.toISOString(),
-          scheduledEndAt: range.end.toISOString(),
-          folderId: this.draft.folderId,
-          myGameId: this.draft.myGameId,
-        });
-      } else if (this.draft.questId != null) {
-        result = await this.questService.updateQuest(this.draft.questId, {
-          title,
-          notes: this.draft.notes.trim(),
-          type: this.draft.type,
-          priority: this.draft.priority,
-          recurrence: this.draft.recurrence,
-          dueDate: this.draft.scheduledDate,
-          scheduledStartAt: range.start.toISOString(),
-          scheduledEndAt: range.end.toISOString(),
-          editScope: this.draft.editScope,
-          folderId: this.draft.folderId ?? undefined,
-          clearFolder: this.draft.folderId == null,
-          myGameId: this.draft.myGameId ?? undefined,
-          clearMyGame: this.draft.myGameId == null,
-        });
-      }
-
+      const result = await this.drafts.saveQuest(this.draft, range);
       if (result) {
         this.applyQuestMutation(result);
       }
@@ -526,7 +434,7 @@ export class WeeklySchedulePage implements OnInit, AfterViewInit {
 
   protected async toggleDraftComplete(): Promise<void> {
     if (!this.draft || this.draft.mode !== 'edit' || this.draft.questId == null || this.isSaving) return;
-    const quest = this.quests.find((item) => item.id === this.draft!.questId);
+    const quest = this.store.quests().find((item) => item.id === this.draft!.questId);
     if (!quest) return;
     this.isSaving = true;
     try {
@@ -558,7 +466,7 @@ export class WeeklySchedulePage implements OnInit, AfterViewInit {
   }
 
   protected openQuestById(questId: number): void {
-    const quest = this.quests.find((item) => item.id === questId);
+    const quest = this.store.quests().find((item) => item.id === questId);
     if (!quest) return;
 
     this.draft = editQuestDraftForQuest(quest, {
@@ -570,8 +478,8 @@ export class WeeklySchedulePage implements OnInit, AfterViewInit {
   }
 
   protected openSessionById(sessionId: number): void {
-    const session = this.sessions.find((item) => item.id === sessionId)
-      ?? this.overviewSessions.find((item) => item.id === sessionId);
+    const session = this.store.sessions().find((item) => item.id === sessionId)
+      ?? this.store.overviewSessions().find((item) => item.id === sessionId);
     if (!session) return;
 
     this.sessionDraft = sessionDraftForSession(session);
@@ -590,22 +498,14 @@ export class WeeklySchedulePage implements OnInit, AfterViewInit {
       return;
     }
 
-    const session = this.sessions.find((item) => item.id === draft.sessionId)
-      ?? this.overviewSessions.find((item) => item.id === draft.sessionId);
+    const session = this.store.sessions().find((item) => item.id === draft.sessionId)
+      ?? this.store.overviewSessions().find((item) => item.id === draft.sessionId);
     if (!session) return;
 
     this.isSaving = true;
     this.sessionDraftError = '';
     try {
-      const updated = await firstValueFrom(this.sessionService.update(session.id, {
-        id: session.id,
-        myGameId: draft.myGameId,
-        scheduledAt: scheduledAt.toISOString(),
-        durationMinutes: draft.durationMinutes,
-        completed: draft.completed,
-        completedAt: session.completedAt,
-        notes: draft.notes.trim() || null,
-      }));
+      const updated = await this.drafts.saveSession(session, draft, scheduledAt);
       this.upsertSession(updated);
       this.closeSessionDraft();
     } catch {
@@ -661,7 +561,7 @@ export class WeeklySchedulePage implements OnInit, AfterViewInit {
     if (!payload) return;
 
     if (payload.type === 'quest') {
-      const quest = this.quests.find((item) => item.id === payload.questId);
+      const quest = this.store.quests().find((item) => item.id === payload.questId);
       if (!quest) return;
       await this.scheduleQuestAt(quest, day.date, minutes);
       return;
@@ -673,7 +573,7 @@ export class WeeklySchedulePage implements OnInit, AfterViewInit {
     }
 
     if (payload.type === 'session') {
-      const session = this.sessions.find((item) => item.id === payload.sessionId);
+      const session = this.store.sessions().find((item) => item.id === payload.sessionId);
       if (!session) return;
       await this.rescheduleSessionAt(session, day.date, minutes);
       return;
@@ -748,20 +648,20 @@ export class WeeklySchedulePage implements OnInit, AfterViewInit {
   }
 
   protected folderColor(folderId: number | null | undefined): string {
-    return scheduleFolderColor(this.folders, folderId);
+    return scheduleFolderColor(this.store.folders(), folderId);
   }
 
   protected folderOptions(): QuestFolder[] {
-    return this.folders;
+    return this.store.folders();
   }
 
   protected gameOptions(): LibraryGameOption[] {
-    return this.games;
+    return this.store.games();
   }
 
   protected selectedQuest(): Quest | null {
     if (!this.draft || this.draft.questId == null) return null;
-    return this.quests.find((quest) => quest.id === this.draft!.questId) ?? null;
+    return this.store.quests().find((quest) => quest.id === this.draft!.questId) ?? null;
   }
 
   protected trackByDay(_: number, day: WeekScheduleDay): string {
@@ -777,9 +677,9 @@ export class WeeklySchedulePage implements OnInit, AfterViewInit {
     this.title = weekTitle(this.weekAnchor);
     this.blocksByDay = buildWeeklyScheduleBlocksByDay({
       days: this.weekDays,
-      quests: this.quests,
-      sessions: this.sessions,
-      folders: this.folders,
+      quests: this.store.quests(),
+      sessions: this.store.sessions(),
+      folders: this.store.folders(),
       groupVisibility: this.groupVisibility,
     });
   }
@@ -788,37 +688,24 @@ export class WeeklySchedulePage implements OnInit, AfterViewInit {
     const calendar = this.planningCalendar.build({
       mode: this.overviewMode,
       anchor: this.overviewAnchor,
-      sessions: this.overviewSessions,
-      games: this.allGames,
-      quests: this.quests,
+      sessions: this.store.overviewSessions(),
+      games: this.store.allGames(),
+      quests: this.store.quests(),
     });
     this.overviewTitle = calendar.title;
     this.overviewDays = calendar.days;
   }
 
-  private async refreshOverviewCalendar(): Promise<void> {
-    const window = overviewSessionWindow(this.overviewMode, this.overviewAnchor);
-    if (!sessionWindowContains(this.overviewSessionRange, window)) {
-      this.isOverviewLoading = true;
-      this.errorMessage = '';
-      try {
-        const expandedWindow = expandedSessionWindow(window, this.overviewCachePaddingDays);
-        const sessions = await firstValueFrom(this.sessionService.list(expandedWindow));
-        this.setOverviewSessionCache(expandedWindow, sessions ?? []);
-      } catch {
-        this.errorMessage = 'Calendar sessions could not be loaded.';
-      } finally {
-        this.isOverviewLoading = false;
-      }
+  private async refreshOverviewCalendar(refresh = false): Promise<void> {
+    this.errorMessage = '';
+    try {
+      const range = overviewSessionWindow(this.overviewMode, this.overviewAnchor);
+      if (await this.store.loadOverview(range, refresh)) this.buildOverviewCalendar();
+    } catch {
+      this.errorMessage = 'Calendar sessions could not be loaded.';
+    } finally {
+      this.cdr.markForCheck();
     }
-
-    this.buildOverviewCalendar();
-    this.cdr.markForCheck();
-  }
-
-  private setOverviewSessionCache(window: SessionWindow, sessions: GamingSession[]): void {
-    this.overviewSessionRange = cloneSessionWindow(window);
-    this.overviewSessions = sessions;
   }
 
   private async openProjectedQuestBlock(block: WeekScheduleBlock): Promise<void> {
@@ -914,7 +801,6 @@ export class WeeklySchedulePage implements OnInit, AfterViewInit {
     const start = dateAtMinutes(day, minutes);
     const end = new Date(start);
     end.setMinutes(start.getMinutes() + clampedDuration(minutes, questDurationMinutes(quest)));
-    const previousQuests = this.quests;
     this.upsertQuest({
       ...quest,
       dueDate: dateKey(start),
@@ -930,7 +816,7 @@ export class WeeklySchedulePage implements OnInit, AfterViewInit {
       });
       this.applyQuestMutation(result);
     } catch {
-      this.quests = previousQuests;
+      this.store.upsertQuest(quest);
       this.rebuildCalendar();
       this.buildOverviewCalendar();
       this.errorMessage = 'Quest could not be scheduled.';
@@ -968,8 +854,6 @@ export class WeeklySchedulePage implements OnInit, AfterViewInit {
   private async rescheduleSessionAt(session: GamingSession, day: Date, minutes: number): Promise<void> {
     const start = dateAtMinutes(day, minutes);
     const durationMinutes = clampedDuration(minutes, session.durationMinutes);
-    const previousSessions = this.sessions;
-    const previousOverviewSessions = this.overviewSessions;
     this.upsertSession({
       ...session,
       scheduledAt: start.toISOString(),
@@ -987,8 +871,7 @@ export class WeeklySchedulePage implements OnInit, AfterViewInit {
       }));
       this.upsertSession(updated);
     } catch {
-      this.sessions = previousSessions;
-      this.overviewSessions = previousOverviewSessions;
+      this.store.upsertSession(session, weekSessionWindow(this.weekAnchor));
       this.rebuildCalendar();
       this.buildOverviewCalendar();
       this.errorMessage = 'Gaming session could not be rescheduled.';
@@ -1005,35 +888,26 @@ export class WeeklySchedulePage implements OnInit, AfterViewInit {
   }
 
   private upsertQuest(quest: Quest): void {
-    const existingIndex = this.quests.findIndex((item) => item.id === quest.id);
-    this.quests = existingIndex === -1
-      ? [quest, ...this.quests]
-      : this.quests.map((item) => item.id === quest.id ? quest : item);
-    this.rebuildCalendar();
-    this.buildOverviewCalendar();
-    this.cdr.markForCheck();
+    this.store.upsertQuest(quest);
+    this.refreshViews();
   }
 
   private removeQuest(questId: number): void {
-    this.quests = this.quests.filter((quest) => quest.id !== questId);
-    this.rebuildCalendar();
-    this.buildOverviewCalendar();
-    this.cdr.markForCheck();
+    this.store.removeQuest(questId);
+    this.refreshViews();
   }
 
   private upsertSession(session: GamingSession): void {
-    this.sessions = upsertSessionInWindow(this.sessions, session, weekSessionWindow(this.weekAnchor));
-    if (this.overviewSessionRange) {
-      this.overviewSessions = upsertSessionInWindow(this.overviewSessions, session, this.overviewSessionRange);
-    }
-    this.rebuildCalendar();
-    this.buildOverviewCalendar();
-    this.cdr.markForCheck();
+    this.store.upsertSession(session, weekSessionWindow(this.weekAnchor));
+    this.refreshViews();
   }
 
   private removeSession(sessionId: number): void {
-    this.sessions = this.sessions.filter((session) => session.id !== sessionId);
-    this.overviewSessions = this.overviewSessions.filter((session) => session.id !== sessionId);
+    this.store.removeSession(sessionId);
+    this.refreshViews();
+  }
+
+  private refreshViews(): void {
     this.rebuildCalendar();
     this.buildOverviewCalendar();
     this.cdr.markForCheck();

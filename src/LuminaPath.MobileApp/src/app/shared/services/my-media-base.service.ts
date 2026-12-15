@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { ApiEndpointService } from './api-endpoint.service';
 import { ApiService } from './api.service';
-import type { LibraryEntryDetails } from '../../features/library/models/media-item.model';
+import type { LibraryEntryDetails } from '../models/library-entry-details';
 
 /**
  * Shared base for user-library media services (`MyAnimeService`,

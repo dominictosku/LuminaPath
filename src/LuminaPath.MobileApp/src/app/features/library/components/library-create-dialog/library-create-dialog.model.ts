@@ -1,5 +1,5 @@
 import { LibraryEntryDetails, MediaKind } from '../../models/media-item.model';
-import { MediaFile } from '../../models/mediaFile.model';
+import { MediaFile } from 'src/app/shared/models/media-file.model';
 
 /**
  * Draft state the create dialog binds to. The page maps this to the typed

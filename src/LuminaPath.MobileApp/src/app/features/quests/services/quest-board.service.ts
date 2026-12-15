@@ -4,284 +4,26 @@ import { firstValueFrom } from 'rxjs';
 import { ApiEndpointService } from 'src/app/shared/services/api-endpoint.service';
 import { RequestCache } from 'src/app/shared/services/request-cache.service';
 
-export type QuestType = 'main' | 'sub' | 'faction';
+import type { ApiSchemas } from 'src/app/shared/api/api-schema.types';
+import type {
+  QuestType, QuestPriority, QuestRecurrence, Quest, QuestFolder, QuestFolderCreate, QuestFolderUpdate, QuestCreate, QuestUpdate, QuestOccurrenceCreate, QuestSubtaskUpdate, QuestReorderItem, QuestMutationResult, QuestBoardState
+} from '../models/quest-board.model';
+export type * from '../models/quest-board.model';
 
-export type QuestPriority = 'low' | 'medium' | 'high';
+type ApiQuestBoard = ApiSchemas['QuestBoardDto'];
+type ApiQuest = ApiSchemas['QuestDto'];
+type ApiQuestFolder = ApiSchemas['QuestFolderDto'];
+type ApiQuestMutationResult = ApiSchemas['QuestMutationResultDto'];
+type ApiQuestType = ApiSchemas['QuestType'];
+type ApiQuestPriority = ApiSchemas['QuestPriority'];
+type ApiQuestRecurrence = ApiSchemas['QuestRecurrence'];
 
-export type QuestRecurrence = 'none' | 'daily' | 'weekly' | 'monthly';
-
-export type QuestEditScope = 'occurrence' | 'series';
-
-export type Quest = {
-  id: number;
-  title: string;
-  notes?: string | null;
-  type: QuestType;
-  priority: QuestPriority;
-  recurrence: QuestRecurrence;
-  dueDate?: string | null;
-  scheduledStartAt?: string | null;
-  scheduledEndAt?: string | null;
-  questSeriesId?: number | null;
-  overridesQuestSeries?: boolean;
-  seriesOccurrenceDate?: string | null;
-  projectsQuestSeries?: boolean;
-  seriesRecurrence?: QuestRecurrence | null;
-  seriesScheduledStartAt?: string | null;
-  seriesScheduledEndAt?: string | null;
-  tags: string[];
-  completed: boolean;
-  completedAt?: string;
-  createdAt?: string;
-  updatedAt?: string;
-  rewardXp: number;
-  sortOrder: number;
-  myGameId?: number | null;
-  gameName?: string | null;
-  skillId?: number | null;
-  skillName?: string | null;
-  folderId?: number | null;
-  folderName?: string | null;
-  folderEmoji?: string | null;
-  subtasks: QuestSubtask[];
-};
-
-export type QuestFolder = {
-  id: number;
-  name: string;
-  emoji: string;
-  color?: string | null;
-  sectionName?: string | null;
-  sortOrder: number;
-};
-
-export type QuestFolderCreate = {
-  name: string;
-  emoji: string;
-  color?: string | null;
-  sectionName?: string | null;
-};
-
-export type QuestFolderUpdate = {
-  name?: string;
-  emoji?: string;
-  color?: string | null;
-  clearColor?: boolean;
-  sectionName?: string | null;
-  clearSectionName?: boolean;
-  sortOrder?: number;
-};
-
-export type QuestSubtask = {
-  id: number;
-  title: string;
-  completed: boolean;
-  completedAt?: string;
-  sortOrder: number;
-};
-
-export type QuestCreate = {
-  title: string;
-  notes?: string | null;
-  type?: QuestType;
-  priority?: QuestPriority;
-  recurrence?: QuestRecurrence;
-  dueDate?: string | null;
-  scheduledStartAt?: string | null;
-  scheduledEndAt?: string | null;
-  tags?: string[];
-  myGameId?: number | null;
-  skillId?: number | null;
-  folderId?: number | null;
-};
-
-export type QuestUpdate = {
-  title?: string;
-  notes?: string | null;
-  type?: QuestType;
-  priority?: QuestPriority;
-  recurrence?: QuestRecurrence;
-  dueDate?: string | null;
-  clearDueDate?: boolean;
-  scheduledStartAt?: string | null;
-  scheduledEndAt?: string | null;
-  clearSchedule?: boolean;
-  editScope?: QuestEditScope;
-  tags?: string[];
-  completed?: boolean;
-  myGameId?: number | null;
-  clearMyGame?: boolean;
-  sortOrder?: number;
-  skillId?: number | null;
-  clearSkill?: boolean;
-  folderId?: number | null;
-  clearFolder?: boolean;
-};
-
-export type QuestOccurrenceCreate = {
-  occurrenceDate: string;
-  scheduledStartAt?: string | null;
-  scheduledEndAt?: string | null;
-};
-
-export type QuestSubtaskUpdate = {
-  title?: string;
-  completed?: boolean;
-  sortOrder?: number;
-};
-
-export type QuestReorderItem = {
-  id: number;
-  sortOrder: number;
-  type: QuestType;
-};
-
-export type QuestMutationResult = {
-  quest: Quest;
-  spawnedQuest?: Quest | null;
-  totalXp: number;
-  currentStreakDays: number;
-  longestStreakDays: number;
-  awardedSkillXp?: number | null;
-  awardedSkillId?: number | null;
-  unlockedAchievements: AchievementInfo[];
-};
-
-export type AchievementInfo = {
-  code: string;
-  title: string;
-  description: string;
-  icon: string;
-  unlockedAt: string;
-};
-
-export type QuestSkill = {
-  id: number;
-  name: string;
-  icon: string;
-  color: string;
-  xp: number;
-  nodes: string[];
-  unlockedNodes: number[];
-};
-
-export type QuestBoardState = {
-  xp: number;
-  currentStreakDays: number;
-  longestStreakDays: number;
-  lastCompletionDate?: string | null;
-  quests: Quest[];
-  skills: QuestSkill[];
-  /**
-   * Optional so existing test fixtures + dashboard derivation snapshots
-   * stay compile-clean. `toState()` always returns a real array.
-   */
-  folders?: QuestFolder[];
-  achievements: AchievementInfo[];
-};
-
-type ApiQuestType = 0 | 1 | 2;
-type ApiQuestPriority = 0 | 1 | 2;
-type ApiQuestRecurrence = 0 | 1 | 2 | 3;
-
-type ApiQuestBoard = {
-  xp: number;
-  currentStreakDays: number;
-  longestStreakDays: number;
-  lastCompletionDate?: string | null;
-  quests: ApiQuest[];
-  skills: ApiQuestSkill[];
-  folders?: ApiQuestFolder[];
-  achievements: ApiAchievement[];
-};
-
-type ApiQuest = {
-  id: number;
-  title: string;
-  notes?: string | null;
-  type: ApiQuestType;
-  priority: ApiQuestPriority;
-  recurrence: ApiQuestRecurrence;
-  dueDate?: string | null;
-  scheduledStartAt?: string | null;
-  scheduledEndAt?: string | null;
-  questSeriesId?: number | null;
-  overridesQuestSeries?: boolean;
-  seriesOccurrenceDate?: string | null;
-  projectsQuestSeries?: boolean;
-  seriesRecurrence?: ApiQuestRecurrence | null;
-  seriesScheduledStartAt?: string | null;
-  seriesScheduledEndAt?: string | null;
-  tags: string[];
-  rewardXp: number;
-  completed: boolean;
-  completedAt?: string;
-  createdAt?: string;
-  updatedAt?: string;
-  sortOrder: number;
-  myGameId?: number | null;
-  gameName?: string | null;
-  skillId?: number | null;
-  skillName?: string | null;
-  questFolderId?: number | null;
-  folderName?: string | null;
-  folderEmoji?: string | null;
-  subtasks: ApiQuestSubtask[];
-};
-
-type ApiQuestFolder = {
-  id: number;
-  name: string;
-  emoji: string;
-  color?: string | null;
-  sectionName?: string | null;
-  sortOrder: number;
-};
-
-type ApiQuestSubtask = {
-  id: number;
-  title: string;
-  completed: boolean;
-  completedAt?: string;
-  sortOrder: number;
-};
-
-type ApiAchievement = {
-  code: string;
-  title: string;
-  description: string;
-  icon: string;
-  unlockedAt: string;
-};
-
-type ApiQuestMutationResult = {
-  quest: ApiQuest;
-  spawnedQuest?: ApiQuest | null;
-  totalXp: number;
-  currentStreakDays: number;
-  longestStreakDays: number;
-  awardedSkillXp?: number | null;
-  awardedSkillId?: number | null;
-  unlockedAchievements: ApiAchievement[];
-};
-
-type ApiQuestSkill = {
-  id: number;
-  name: string;
-  icon: string;
-  color: string;
-  xp: number;
-  sortOrder: number;
-  nodes: ApiQuestSkillNode[];
-};
-
-type ApiQuestSkillNode = {
-  id: number;
-  name: string;
-  unlocked: boolean;
-  unlockedAt?: string;
-  sortOrder: number;
-};
+function achievement(a: ApiSchemas['AchievementDto']) {
+  return {
+    code: a.code ?? '', title: a.title ?? '', description: a.description ?? '',
+    icon: a.icon ?? '', unlockedAt: a.unlockedAt ?? '',
+  };
+}
 
 @Injectable({
   providedIn: 'root',
@@ -306,7 +48,7 @@ export class QuestBoardService {
   }
 
   async createQuest(input: QuestCreate): Promise<QuestMutationResult> {
-    const payload = {
+    const payload: ApiSchemas['QuestCreateDto'] = {
       title: input.title,
       notes: input.notes ?? null,
       type: this.toApiQuestType(input.type ?? 'sub'),
@@ -326,7 +68,7 @@ export class QuestBoardService {
   }
 
   async updateQuest(id: number, input: QuestUpdate): Promise<QuestMutationResult> {
-    const payload: Record<string, unknown> = {};
+    const payload: ApiSchemas['QuestUpdateDto'] = {};
     if (input.title !== undefined) payload['title'] = input.title;
     if (input.notes !== undefined) payload['notes'] = input.notes;
     if (input.type !== undefined) payload['type'] = this.toApiQuestType(input.type);
@@ -354,7 +96,7 @@ export class QuestBoardService {
   }
 
   async materializeOccurrence(id: number, input: QuestOccurrenceCreate): Promise<QuestMutationResult> {
-    const payload = {
+    const payload: ApiSchemas['QuestOccurrenceCreateDto'] = {
       occurrenceDate: input.occurrenceDate,
       scheduledStartAt: input.scheduledStartAt ?? null,
       scheduledEndAt: input.scheduledEndAt ?? null,
@@ -376,7 +118,7 @@ export class QuestBoardService {
   }
 
   async createFolder(input: QuestFolderCreate): Promise<QuestFolder> {
-    const payload = {
+    const payload: ApiSchemas['QuestFolderCreateDto'] = {
       name: input.name,
       emoji: input.emoji,
       color: input.color ?? null,
@@ -390,7 +132,7 @@ export class QuestBoardService {
   }
 
   async updateFolder(id: number, input: QuestFolderUpdate): Promise<QuestFolder> {
-    const payload: Record<string, unknown> = {};
+    const payload: ApiSchemas['QuestFolderUpdateDto'] = {};
     if (input.name !== undefined) payload['name'] = input.name;
     if (input.emoji !== undefined) payload['emoji'] = input.emoji;
     if (input.color !== undefined) payload['color'] = input.color;
@@ -433,7 +175,7 @@ export class QuestBoardService {
   }
 
   async updateSubtask(questId: number, subtaskId: number, input: QuestSubtaskUpdate): Promise<QuestMutationResult> {
-    const payload: Record<string, unknown> = {};
+    const payload: ApiSchemas['QuestSubtaskUpdateDto'] = {};
     if (input.title !== undefined) payload['title'] = input.title;
     if (input.completed !== undefined) payload['completed'] = input.completed;
     if (input.sortOrder !== undefined) payload['sortOrder'] = input.sortOrder;
@@ -483,39 +225,39 @@ export class QuestBoardService {
 
   private toState(board: ApiQuestBoard): QuestBoardState {
     return {
-      xp: board.xp,
-      currentStreakDays: board.currentStreakDays ?? 0,
-      longestStreakDays: board.longestStreakDays ?? 0,
+      xp: Number(board.xp ?? 0),
+      currentStreakDays: Number(board.currentStreakDays ?? 0),
+      longestStreakDays: Number(board.longestStreakDays ?? 0),
       lastCompletionDate: board.lastCompletionDate ?? null,
-      quests: board.quests.map((quest) => this.toQuest(quest)),
-      skills: board.skills.map((skill) => ({
-        id: skill.id,
-        name: skill.name,
-        icon: skill.icon,
-        color: skill.color,
-        xp: skill.xp,
-        nodes: skill.nodes.map((node) => node.name),
-        unlockedNodes: skill.nodes
+      quests: (board.quests ?? []).map((quest) => this.toQuest(quest)),
+      skills: (board.skills ?? []).map((skill) => ({
+        id: Number(skill.id ?? 0),
+        name: skill.name ?? '',
+        icon: skill.icon ?? '',
+        color: skill.color ?? '',
+        xp: Number(skill.xp ?? 0),
+        nodes: (skill.nodes ?? []).map((node) => node.name ?? ''),
+        unlockedNodes: (skill.nodes ?? [])
           .map((node, index) => (node.unlocked ? index : -1))
           .filter((index) => index >= 0),
       })),
       folders: (board.folders ?? []).map((folder) => this.toFolder(folder)),
-      achievements: (board.achievements ?? []).map((a) => ({ ...a })),
+      achievements: (board.achievements ?? []).map(achievement),
     };
   }
 
   private toQuest(apiQuest: ApiQuest): Quest {
     return {
-      id: apiQuest.id,
-      title: apiQuest.title,
+      id: Number(apiQuest.id ?? 0),
+      title: apiQuest.title ?? '',
       notes: apiQuest.notes ?? null,
-      type: this.toQuestType(apiQuest.type),
-      priority: this.toPriority(apiQuest.priority),
+      type: this.toQuestType(apiQuest.type ?? 1),
+      priority: this.toPriority(apiQuest.priority ?? 1),
       recurrence: this.toRecurrence(apiQuest.recurrence ?? 0),
       dueDate: apiQuest.dueDate ?? null,
       scheduledStartAt: apiQuest.scheduledStartAt ?? null,
       scheduledEndAt: apiQuest.scheduledEndAt ?? null,
-      questSeriesId: apiQuest.questSeriesId ?? null,
+      questSeriesId: apiQuest.questSeriesId == null ? null : Number(apiQuest.questSeriesId),
       overridesQuestSeries: apiQuest.overridesQuestSeries ?? false,
       seriesOccurrenceDate: apiQuest.seriesOccurrenceDate ?? null,
       projectsQuestSeries: apiQuest.projectsQuestSeries ?? true,
@@ -523,50 +265,51 @@ export class QuestBoardService {
       seriesScheduledStartAt: apiQuest.seriesScheduledStartAt ?? null,
       seriesScheduledEndAt: apiQuest.seriesScheduledEndAt ?? null,
       tags: apiQuest.tags ?? [],
-      completed: apiQuest.completed,
-      completedAt: apiQuest.completedAt,
+      completed: apiQuest.completed ?? false,
+      completedAt: apiQuest.completedAt ?? undefined,
       createdAt: apiQuest.createdAt,
       updatedAt: apiQuest.updatedAt,
-      rewardXp: apiQuest.rewardXp,
-      sortOrder: apiQuest.sortOrder,
-      myGameId: apiQuest.myGameId ?? null,
+      rewardXp: Number(apiQuest.rewardXp ?? 0),
+      sortOrder: Number(apiQuest.sortOrder ?? 0),
+      myGameId: apiQuest.myGameId == null ? null : Number(apiQuest.myGameId),
       gameName: apiQuest.gameName ?? null,
-      skillId: apiQuest.skillId ?? null,
+      skillId: apiQuest.skillId == null ? null : Number(apiQuest.skillId),
       skillName: apiQuest.skillName ?? null,
-      folderId: apiQuest.questFolderId ?? null,
+      folderId: apiQuest.questFolderId == null ? null : Number(apiQuest.questFolderId),
       folderName: apiQuest.folderName ?? null,
       folderEmoji: apiQuest.folderEmoji ?? null,
       subtasks: (apiQuest.subtasks ?? []).map((s) => ({
-        id: s.id,
-        title: s.title,
-        completed: s.completed,
-        completedAt: s.completedAt,
-        sortOrder: s.sortOrder,
+        id: Number(s.id ?? 0),
+        title: s.title ?? '',
+        completed: s.completed ?? false,
+        completedAt: s.completedAt ?? undefined,
+        sortOrder: Number(s.sortOrder ?? 0),
       })),
     };
   }
 
   private toFolder(folder: ApiQuestFolder): QuestFolder {
     return {
-      id: folder.id,
-      name: folder.name,
+      id: Number(folder.id ?? 0),
+      name: folder.name ?? '',
       emoji: folder.emoji ?? '',
       color: folder.color ?? null,
       sectionName: folder.sectionName ?? null,
-      sortOrder: folder.sortOrder,
+      sortOrder: Number(folder.sortOrder ?? 0),
     };
   }
 
   private toMutation(api: ApiQuestMutationResult): QuestMutationResult {
+    if (!api.quest) throw new Error('Quest mutation response is missing its quest.');
     return {
       quest: this.toQuest(api.quest),
       spawnedQuest: api.spawnedQuest ? this.toQuest(api.spawnedQuest) : null,
-      totalXp: api.totalXp,
-      currentStreakDays: api.currentStreakDays ?? 0,
-      longestStreakDays: api.longestStreakDays ?? 0,
-      awardedSkillXp: api.awardedSkillXp ?? null,
-      awardedSkillId: api.awardedSkillId ?? null,
-      unlockedAchievements: (api.unlockedAchievements ?? []).map((a) => ({ ...a })),
+      totalXp: Number(api.totalXp ?? 0),
+      currentStreakDays: Number(api.currentStreakDays ?? 0),
+      longestStreakDays: Number(api.longestStreakDays ?? 0),
+      awardedSkillXp: api.awardedSkillXp == null ? null : Number(api.awardedSkillXp),
+      awardedSkillId: api.awardedSkillId == null ? null : Number(api.awardedSkillId),
+      unlockedAchievements: (api.unlockedAchievements ?? []).map(achievement),
     };
   }
 
@@ -579,10 +322,10 @@ export class QuestBoardService {
       quests: [],
       skills: state.skills.map((skill, skillIndex) => ({
         id: skill.id > 0 ? skill.id : 0,
-        name: skill.name,
-        icon: skill.icon,
-        color: skill.color,
-        xp: skill.xp,
+        name: skill.name ?? '',
+        icon: skill.icon ?? '',
+        color: skill.color ?? '',
+        xp: Number(skill.xp ?? 0),
         sortOrder: skillIndex,
         nodes: skill.nodes.map((node, nodeIndex) => ({
           id: 0,

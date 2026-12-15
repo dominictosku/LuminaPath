@@ -4,7 +4,7 @@ import { AuthService } from './core/auth/services/auth.service';
 import { IonApp, IonRouterOutlet, NavController, Platform, ToastController } from '@ionic/angular/standalone';
 import { App } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
-import { NavBarComponent } from './shared/components/navigation/nav-bar/nav-bar.component'
+import { NavBarComponent } from './shell/components/navigation/nav-bar/nav-bar.component'
 import { AiChatComponent } from './shared/components/ai-chat/ai-chat.component';
 import { ErrorBannerComponent } from './shared/components/error-banner/error-banner.component';
 import { GlobalSearchComponent } from './shared/components/global-search/global-search.component';

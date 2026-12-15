@@ -1,5 +1,5 @@
 import { type IBasicInfo } from 'src/app/core/entities/iBasicInfo';
-import { MediaFile } from '../../library/models/mediaFile.model';
+import { MediaFile } from 'src/app/shared/models/media-file.model';
 
 export class Anime implements IBasicInfo {
   id = 0;

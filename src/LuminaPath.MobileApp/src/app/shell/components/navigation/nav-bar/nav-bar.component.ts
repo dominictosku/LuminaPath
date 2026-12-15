@@ -6,7 +6,7 @@ import { AuthService } from 'src/app/core/auth/services/auth.service';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
 
 import { Subscription, catchError, filter, finalize, of } from 'rxjs';
-import { NotificationItem, NotificationsService } from 'src/app/shared/services/notifications.service';
+import { NotificationItem, NotificationsService } from 'src/app/features/notifications/services/notifications.service';
 import { shouldHideAppNavigation } from 'src/app/shared/utils/app-shell-navigation';
 import { MediaMode, MediaModeOption, MediaModeService } from 'src/app/shared/services/media-mode.service';
 import { GlobalSearchService } from 'src/app/shared/services/global-search.service';

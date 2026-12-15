@@ -1,4 +1,4 @@
-import { MediaFile } from 'src/app/features/library/models/mediaFile.model';
+import { MediaFile } from 'src/app/shared/models/media-file.model';
 
 /** Tone tokens used by both metric tiles and focus chips for color theming. */
 export type DashboardTone = 'blue' | 'green' | 'amber' | 'rose';

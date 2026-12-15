@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 // Pages allowed by the Angular offline route guard need code on the first offline launch.
 const offlineEntries = new Set([
   'src/app/core/auth/pages/login/login.page.ts',
-  'src/app/shared/components/tabs/tabs.routes.ts',
+  'src/app/shell/components/tabs/tabs.routes.ts',
   'src/app/features/dashboard/pages/home.page.ts',
   'src/app/features/library/pages/library.page.ts',
   'src/app/features/statistic/pages/statistic.page.ts',
