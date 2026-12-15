@@ -1,3 +1,4 @@
+import { collectMediaPages } from 'src/app/shared/services/media-pages';
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, computed, inject } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
@@ -69,7 +70,7 @@ type DashboardSnapshot = {
   questBoard: QuestBoardState | null;
 };
 
-const DASHBOARD_CACHE_KEY = 'home:dashboard';
+const DASHBOARD_CACHE_KEY = 'home:dashboard:v2';
 
 function emptyDashboardSnapshot(): DashboardSnapshot {
   return {
@@ -202,14 +203,14 @@ export class HomePage implements OnInit {
     const animesFilter = this.dashboardLibraryFilter();
     const moviesFilter = this.dashboardLibraryFilter();
     const seriesFilter = this.dashboardLibraryFilter();
-    const releasePlanFilter = this.releasePlanFilter();
+    const releasePlanFilter = new MediaFilter();
 
     forkJoin({
-      games: this.gameService.getAll(gamesFilter),
-      animes: this.animeService.getAll(animesFilter),
-      movies: this.movieService.getAll(moviesFilter),
-      series: this.seriesService.getAll(seriesFilter),
-      releasePlanGames: this.gameService.getAll(releasePlanFilter).pipe(catchError(() => of(emptyPage<Game>()))),
+      games: collectMediaPages(this.gameService, gamesFilter),
+      animes: collectMediaPages(this.animeService, animesFilter),
+      movies: collectMediaPages(this.movieService, moviesFilter),
+      series: collectMediaPages(this.seriesService, seriesFilter),
+      releasePlanGames: collectMediaPages(this.gameService, releasePlanFilter).pipe(catchError(() => of(emptyPage<Game>()))),
       sessions: this.sessionService.list({ from: today, to: addDays(today, 14) }).pipe(catchError(() => of([]))),
       board: from(this.questBoardService.getBoard()).pipe(catchError(() => of(null))),
     }).subscribe({
@@ -309,13 +310,6 @@ export class HomePage implements OnInit {
     filter.MyMedia = true;
     filter.Ownership = 'mine';
     filter.SortBy = 'recently-added';
-    filter.setCount(1000);
-    return filter;
-  }
-
-  private releasePlanFilter(): MediaFilter {
-    const filter = new MediaFilter();
-    filter.Paging.Count = 500;
     return filter;
   }
 

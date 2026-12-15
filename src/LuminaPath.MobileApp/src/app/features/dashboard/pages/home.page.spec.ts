@@ -196,7 +196,7 @@ describe('HomePage', () => {
 
     const gameFilter = gameService.getAll.mock.calls.find(([filter]) => filter?.MyMedia)?.[0];
     expect(gameFilter?.MyMedia).toBe(true);
-    expect(gameFilter?.Paging.Count).toBe(1000);
+    expect(gameFilter?.Paging.Count).toBe(100);
     expect(component.libraryTotal).toBe(132);
     expect(component.metrics.find((metric) => metric.label === 'Library')?.value).toBe('132');
   });
@@ -242,7 +242,7 @@ describe('HomePage', () => {
     expect(component.releasePlanGames).toEqual([catalogRelease]);
     const releasePlanFilter = gameService.getAll.mock.lastCall![0];
     expect(releasePlanFilter?.MyMedia).toBe(false);
-    expect(releasePlanFilter?.Paging.Count).toBe(500);
+    expect(releasePlanFilter?.Paging.Count).toBe(100);
   });
 
   it('keeps the dashboard loaded when the release-plan catalog fails', async () => {

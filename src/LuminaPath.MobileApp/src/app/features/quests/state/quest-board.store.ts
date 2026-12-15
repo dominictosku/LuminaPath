@@ -1,3 +1,4 @@
+import { collectMediaPages } from 'src/app/shared/services/media-pages';
 import { computed, inject } from '@angular/core';
 import { signalStore, withComputed, withHooks, withMethods, withState, patchState } from '@ngrx/signals';
 import { firstValueFrom } from 'rxjs';
@@ -152,7 +153,7 @@ export const QuestBoardStore = signalStore(
 
     const loadLibrary = async (): Promise<void> => {
       try {
-        const result = await firstValueFrom(myGameService.getAll());
+        const result = await firstValueFrom(collectMediaPages(myGameService));
         patchState(store, {
           library: (result.data ?? [])
             .map((myGame: MyGame) => ({

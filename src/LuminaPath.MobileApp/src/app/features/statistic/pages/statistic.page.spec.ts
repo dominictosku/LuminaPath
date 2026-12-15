@@ -1,7 +1,8 @@
 import { SpyObj, createSpyObj, flushMicrotasks } from 'src/app/testing/vitest-helpers';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideIonicAngular } from '@ionic/angular/standalone';
-import { of } from 'rxjs';
+import { RequestCache } from 'src/app/shared/services/request-cache.service';
+import { of, throwError } from 'rxjs';
 
 import { PaginateResult } from 'src/app/core/entities/paginatedResult';
 import { AnimeService } from '../../animes/services/anime.service';
@@ -55,6 +56,22 @@ describe('StatisticPage', () => {
 
     fixture = TestBed.createComponent(StatisticPage);
     component = fixture.componentInstance;
+  });
+
+  it('keeps the previous snapshot if a later page fails', () => {
+    TestBed.inject(RequestCache).openScope('test');
+    const first = pageOf([{ id: 1, name: 'First' } as never]);
+    first.totalPages = 2;
+    const last = pageOf([{ id: 101, name: 'Last' } as never]);
+    last.pageIndex = last.totalPages = 2;
+    gameService.getAll.mockReturnValueOnce(of(first)).mockReturnValueOnce(of(last));
+    component.loadStatistic();
+    expect(gameService.getAll.mock.calls[1][0]?.Paging.PageIndex).toBe(2);
+    expect(component.releasePlanGames.map(game => game.id)).toEqual([1, 101]);
+    gameService.getAll.mockReturnValueOnce(of(first)).mockReturnValueOnce(throwError(() => new Error('offline')));
+    component.loadStatistic(new CustomEvent('refresh'));
+    component.loadStatistic();
+    expect(component.releasePlanGames.map(game => game.id)).toEqual([1, 101]);
   });
 
   it('builds backlog health from owned media', async () => {

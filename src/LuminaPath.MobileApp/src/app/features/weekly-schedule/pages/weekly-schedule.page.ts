@@ -1,8 +1,8 @@
+import { collectMediaPages } from 'src/app/shared/services/media-pages';
 import { AfterViewInit, ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, OnInit, ViewChild, inject } from '@angular/core';
 import { IonContent, IonIcon, IonSpinner } from '@ionic/angular/standalone';
 import { firstValueFrom } from 'rxjs';
 
-import { MediaFilter } from 'src/app/core/entities/mediaFilter';
 import { Game } from '../../games/models/games.model';
 import { GameService } from '../../games/services/game.service';
 import { MyGameService } from '../../my-games/services/my-game.service';
@@ -199,8 +199,8 @@ export class WeeklySchedulePage implements OnInit, AfterViewInit {
           : Promise.resolve(null),
         shouldLoadLibrary
           ? Promise.all([
-            firstValueFrom(this.myGameService.getAll(this.libraryFilter())),
-            firstValueFrom(this.gameService.getAll(this.libraryFilter())),
+            firstValueFrom(collectMediaPages(this.myGameService)),
+            firstValueFrom(collectMediaPages(this.gameService)),
           ])
           : Promise.resolve(null),
       ]);
@@ -1037,12 +1037,6 @@ export class WeeklySchedulePage implements OnInit, AfterViewInit {
     this.rebuildCalendar();
     this.buildOverviewCalendar();
     this.cdr.markForCheck();
-  }
-
-  private libraryFilter(): MediaFilter {
-    const filter = new MediaFilter();
-    filter.Paging.Count = 500;
-    return filter;
   }
 
   private queueCalendarAutoScroll(): void {

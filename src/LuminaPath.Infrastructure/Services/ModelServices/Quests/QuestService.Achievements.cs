@@ -22,7 +22,7 @@ public partial class QuestService
 
         var completedCount = await dbContext.Quests
             .AsNoTracking()
-            .CountAsync(q => q.LuminaUserId == userId && q.Completed);
+            .CountAsync(q => q.LuminaUserId == userId && (q.Completed || q.Id == justCompleted.Id));
 
         var newlyUnlocked = new List<Achievement>();
         void Try(string code)
@@ -33,7 +33,7 @@ public partial class QuestService
                 {
                     Code = code,
                     UnlockedAt = now,
-                    QuestProfileId = profile.Id
+                    QuestProfile = profile
                 });
                 alreadySet.Add(code);
             }
@@ -64,7 +64,6 @@ public partial class QuestService
         if (newlyUnlocked.Count > 0)
         {
             await dbContext.Achievements.AddRangeAsync(newlyUnlocked);
-            await dbContext.SaveChangesAsync();
         }
 
         return newlyUnlocked;

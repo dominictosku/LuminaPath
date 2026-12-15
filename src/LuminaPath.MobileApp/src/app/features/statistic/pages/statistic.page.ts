@@ -1,3 +1,4 @@
+import { collectMediaPages } from 'src/app/shared/services/media-pages';
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, ViewEncapsulation, inject } from '@angular/core';
 import {
   IonContent,
@@ -9,7 +10,7 @@ import {
 // declare which icons they render, so the page is responsible for ensuring
 // every name used by any descendant template (including ones bound from
 // data like `StatMetric.icon` and `HealthFlag.icon`) is registered here.
-import { catchError, forkJoin, of } from 'rxjs';
+import { forkJoin } from 'rxjs';
 
 import { MediaFilter } from 'src/app/core/entities/mediaFilter';
 import { AnimeService } from '../../animes/services/anime.service';
@@ -66,7 +67,7 @@ type StatisticSnapshot = {
   releasePlanGames: Game[];
 };
 
-const STATISTIC_CACHE_KEY = 'statistic:items:v2';
+const STATISTIC_CACHE_KEY = 'statistic:items:v3';
 const PSN_TROPHY_CACHE_KEY = 'statistic:psn-trophies';
 
 @Component({
@@ -204,12 +205,12 @@ export class StatisticPage implements OnInit {
     }
     this.errorMessage = '';
 
-    const filter = this.createLargeFilter();
+    const filter = new MediaFilter();
     forkJoin({
-      games: this.gameService.getAll(filter).pipe(catchError(() => of({ data: [] }))),
-      animes: this.animeService.getAll(filter).pipe(catchError(() => of({ data: [] }))),
-      movies: this.movieService.getAll(filter).pipe(catchError(() => of({ data: [] }))),
-      series: this.seriesService.getAll(filter).pipe(catchError(() => of({ data: [] }))),
+      games: collectMediaPages(this.gameService, filter),
+      animes: collectMediaPages(this.animeService, filter),
+      movies: collectMediaPages(this.movieService, filter),
+      series: collectMediaPages(this.seriesService, filter),
     }).subscribe({
       next: ({ games, animes, movies, series }) => {
         this.releasePlanGames = games.data ?? [];
@@ -313,13 +314,6 @@ export class StatisticPage implements OnInit {
     });
 
     this.flags = computeFlags(this.activeItems, this.backlogItems, this.quickWins, remainingHours, completionRate, missingEstimates);
-  }
-
-  private createLargeFilter(): MediaFilter {
-    const filter = new MediaFilter();
-    filter.Paging.PageIndex = 1;
-    filter.Paging.Count = 500;
-    return filter;
   }
 
   private completeRefresh(event?: CustomEvent): void {

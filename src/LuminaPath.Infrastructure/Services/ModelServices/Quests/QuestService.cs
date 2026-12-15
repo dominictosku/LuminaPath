@@ -244,6 +244,7 @@ namespace LuminaPath.Infrastructure.Services.ModelServices
 
             var quest = await dbContext.Quests
                 .Include(q => q.QuestSeries)
+                .Include(q => q.Subtasks)
                 .FirstOrDefaultAsync(q => q.Id == id && q.LuminaUserId == userId);
 
             if (quest == null)

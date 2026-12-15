@@ -12,6 +12,34 @@ namespace Test.Services
 {
     public class QuestServiceTests
     {
+        [Theory]
+        [InlineData(1, "first_quest")]
+        [InlineData(10, "ten_quests")]
+        [InlineData(100, "hundred_quests")]
+        public async Task CompletionAwardsMilestoneAndCompletedSubtasksExactlyOnce(int milestone, string code)
+        {
+            var options = Utilities.DbContext.TestDbContextOptions();
+            const string user = "player";
+            await using (var db = new LuminaPathDbContext(options))
+            {
+                db.Users.Add(NewUser(user));
+                for (var i = 1; i < milestone; i++)
+                    db.Quests.Add(new Quest { Title = $"Previous {i}", LuminaUserId = user, Completed = true });
+                await db.SaveChangesAsync();
+            }
+            var service = new QuestService(new TestDbContextFactory(options));
+            var id = Success(await service.CreateAsync(user, new QuestCreateDto { Title = "Boss", Type = QuestType.Main })).Quest.Id;
+            var task = Success(await service.AddSubtaskAsync(user, id, new QuestSubtaskCreateDto { Title = "Prepare" }));
+            Success(await service.UpdateSubtaskAsync(user, id, task.Quest.Subtasks.Single().Id,
+                new QuestSubtaskUpdateDto { Completed = true }));
+            var complete = new QuestUpdateDto { Completed = true };
+            var result = Success(await service.UpdateAsync(user, id, complete));
+            Assert.Contains(result.UnlockedAchievements, a => a.Code == code);
+            Assert.Contains(result.UnlockedAchievements, a => a.Code == "completionist");
+            Assert.Empty(Success(await service.UpdateAsync(user, id, complete)).UnlockedAchievements);
+            Assert.Single((await service.GetBoardAsync(user)).Achievements, a => a.Code == code);
+        }
+
         [Fact]
         public async Task GetBoardAsync_ReturnsEmptyBoard_ForNewUser()
         {
