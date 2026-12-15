@@ -205,8 +205,10 @@ public partial class ExcelService
         };
 
         await using var context = await _dbContextFactory.CreateDbContextAsync();
-        var mediaItems = await spec.LoadMedia(context).ToListAsync();
-        var names = new HashSet<string>(mediaItems.Select(media => media.Name), StringComparer.OrdinalIgnoreCase);
+        var candidates = await ImportCandidates.ForAsync(context.Set<TMedia>(), items.Select(i => i.Name),
+            items.SelectMany(i => i.ExternalIds.Values));
+        var mediaItems = await spec.LoadMedia(context, user.Id).Where(m => candidates.Ids.Contains(m.Id)).ToListAsync();
+        var names = candidates.Names;
         var seenRows = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var importedByExportedId = new Dictionary<int, TMedia>();
         var parentLinks = new List<(TMedia Media, int ParentExportedId)>();
@@ -325,7 +327,9 @@ public partial class ExcelService
         };
 
         await using var context = await _dbContextFactory.CreateDbContextAsync();
-        var mediaItems = await spec.LoadMedia(context).AsNoTracking().ToListAsync();
+        var candidates = await ImportCandidates.ForAsync(context.Set<TMedia>(), items.Select(i => i.Name),
+            items.SelectMany(i => i.ExternalIds.Values));
+        var mediaItems = await spec.LoadMedia(context, user.Id).Where(m => candidates.Ids.Contains(m.Id)).AsNoTracking().ToListAsync();
         var seenRows = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var item in items)
@@ -543,9 +547,9 @@ public partial class ExcelService
             "Animes",
             "Anime",
             BuildAnimeItem,
-            context => context.Animes
+            (context, owner) => context.Animes
                 .Include(anime => anime.ExternalIds)
-                .Include(anime => anime.MyAnimes)
+                .Include(anime => anime.MyAnimes!.Where(entry => entry.LuminaUserId == owner))
                 .AsSplitQuery(),
             name => new Anime { Name = name },
             ApplyAnimeValues,
@@ -562,9 +566,9 @@ public partial class ExcelService
             "Movies",
             "Movie",
             BuildMovieItem,
-            context => context.Movies
+            (context, owner) => context.Movies
                 .Include(movie => movie.ExternalIds)
-                .Include(movie => movie.MyMovies)
+                .Include(movie => movie.MyMovies!.Where(entry => entry.LuminaUserId == owner))
                 .AsSplitQuery(),
             name => new Movie { Name = name },
             ApplyMovieValues,
@@ -581,9 +585,9 @@ public partial class ExcelService
             "Series",
             "Series",
             BuildSeriesItem,
-            context => context.Series
+            (context, owner) => context.Series
                 .Include(series => series.ExternalIds)
-                .Include(series => series.MySeries)
+                .Include(series => series.MySeries!.Where(entry => entry.LuminaUserId == owner))
                 .AsSplitQuery(),
             name => new Series { Name = name },
             ApplySeriesValues,
@@ -784,7 +788,7 @@ public partial class ExcelService
             string sheetName,
             string mediaType,
             Func<IXLWorksheet, int, Dictionary<string, int>, string, LibraryWorkbookItem> buildItem,
-            Func<LuminaPathDbContext, IQueryable<TMedia>> loadMedia,
+            Func<LuminaPathDbContext, string, IQueryable<TMedia>> loadMedia,
             Func<string, TMedia> createMedia,
             Action<TMedia, LibraryWorkbookItem> applyMediaValues,
             Func<TMedia, IEnumerable<TMyMedia>> getLibraryItems,
@@ -809,7 +813,7 @@ public partial class ExcelService
         public string SheetName { get; }
         public string MediaType { get; }
         public Func<IXLWorksheet, int, Dictionary<string, int>, string, LibraryWorkbookItem> BuildItem { get; }
-        public Func<LuminaPathDbContext, IQueryable<TMedia>> LoadMedia { get; }
+        public Func<LuminaPathDbContext, string, IQueryable<TMedia>> LoadMedia { get; }
         public Func<string, TMedia> CreateMedia { get; }
         public Action<TMedia, LibraryWorkbookItem> ApplyMediaValues { get; }
         public Func<TMedia, IEnumerable<TMyMedia>> GetLibraryItems { get; }

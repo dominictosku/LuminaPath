@@ -1,3 +1,4 @@
+import { LibraryQueryService, LibrarySummary } from 'src/app/features/library/services/library-query.service';
 import { collectMediaPages } from 'src/app/shared/services/media-pages';
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, ViewEncapsulation, inject } from '@angular/core';
 import {
@@ -10,7 +11,7 @@ import {
 // declare which icons they render, so the page is responsible for ensuring
 // every name used by any descendant template (including ones bound from
 // data like `StatMetric.icon` and `HealthFlag.icon`) is registered here.
-import { forkJoin } from 'rxjs';
+import { catchError, forkJoin, of } from 'rxjs';
 
 import { MediaFilter } from 'src/app/core/entities/mediaFilter';
 import { AnimeService } from '../../animes/services/anime.service';
@@ -64,6 +65,7 @@ import { ReleasePlanComponent } from '../../release-calendar/components/release-
 
 type StatisticSnapshot = {
   items: BacklogItem[];
+  summary?: LibrarySummary | null;
   releasePlanGames: Game[];
 };
 
@@ -110,6 +112,7 @@ export class StatisticPage implements OnInit {
   private readonly seriesService = inject(SeriesService);
   private readonly statisticService = inject(StatisticService);
   private readonly cache = inject(RequestCache);
+  private readonly queries = inject(LibraryQueryService);
   private readonly cdr = inject(ChangeDetectorRef);
 
   items: BacklogItem[] = [];
@@ -195,7 +198,7 @@ export class StatisticPage implements OnInit {
     if (cached) {
       this.items = cached.items;
       this.releasePlanGames = cached.releasePlanGames;
-      this.buildStatistics();
+      this.buildStatistics(cached.summary);
       this.isLoading = false;
       if (!event && this.cache.isFresh(STATISTIC_CACHE_KEY)) {
         return;
@@ -206,13 +209,15 @@ export class StatisticPage implements OnInit {
     this.errorMessage = '';
 
     const filter = new MediaFilter();
+    filter.MyMedia = true;
     forkJoin({
-      games: collectMediaPages(this.gameService, filter),
+      summary: this.queries.summary().pipe(catchError(() => of(null))),
+      games: collectMediaPages(this.gameService),
       animes: collectMediaPages(this.animeService, filter),
       movies: collectMediaPages(this.movieService, filter),
       series: collectMediaPages(this.seriesService, filter),
     }).subscribe({
-      next: ({ games, animes, movies, series }) => {
+      next: ({ summary, games, animes, movies, series }) => {
         this.releasePlanGames = games.data ?? [];
         this.items = [
           ...this.releasePlanGames.map(fromGame),
@@ -221,10 +226,10 @@ export class StatisticPage implements OnInit {
           ...(series.data ?? []).map(fromSeries),
         ];
         this.cache.set(STATISTIC_CACHE_KEY, {
-          items: this.items,
+          summary, items: this.items,
           releasePlanGames: this.releasePlanGames,
         });
-        this.buildStatistics();
+        this.buildStatistics(summary);
         this.isLoading = false;
         this.completeRefresh(event);
         this.cdr.markForCheck();
@@ -252,7 +257,7 @@ export class StatisticPage implements OnInit {
    * and time bars; trend feeds the metrics card; everything funnels into the
    * final metrics + flags so they pick up the latest counts.
    */
-  private buildStatistics(): void {
+  private buildStatistics(summary?: LibrarySummary | null): void {
     this.ownedItems = this.items.filter((item) => item.status >= 0);
     this.completedItems = this.ownedItems.filter((item) => item.completed);
     this.activeItems = this.ownedItems.filter((item) => item.active);
@@ -303,9 +308,9 @@ export class StatisticPage implements OnInit {
       consumedHours,
       estimatedHours,
       completionRate,
-      ownedCount: this.ownedItems.length,
-      completedCount: this.completedItems.length,
-      activeCount: this.activeItems.length,
+      ownedCount: summary?.total ?? this.ownedItems.length,
+      completedCount: summary?.completed ?? this.completedItems.length,
+      activeCount: summary?.active ?? this.activeItems.length,
       backlogCount: this.backlogItems.length,
       topGenre: this.topGenres[0],
       ratedCount: this.ratedCount,

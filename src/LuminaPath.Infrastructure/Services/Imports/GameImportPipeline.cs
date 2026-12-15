@@ -22,7 +22,10 @@ public sealed partial class GameImportPipeline
         CancellationToken cancellationToken = default)
     {
         await using var context = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
-        var games = await LoadGames(context, user.Id)
+        var rows = items.ToList();
+        var candidates = await ImportCandidates.ForAsync(context.Games, rows.Select(i => i.Name),
+            rows.SelectMany(i => GetExternalIds(i).Select(id => id.Value)), cancellationToken);
+        var games = await LoadGames(context, user.Id).Where(g => candidates.Ids.Contains(g.Id))
             .AsNoTracking()
             .ToListAsync(cancellationToken);
         var index = new GameLookupIndex(games);
@@ -31,7 +34,7 @@ public sealed partial class GameImportPipeline
         var sequence = 1;
         var seenRows = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        foreach (var item in items)
+        foreach (var item in rows)
         {
             sequence++;
             var rowNumber = item.RowNumber ?? sequence;
@@ -113,16 +116,19 @@ public sealed partial class GameImportPipeline
         CancellationToken cancellationToken = default)
     {
         await using var context = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
-        var games = await LoadGames(context, user.Id).ToListAsync(cancellationToken);
+        var rows = items.ToList();
+        var candidates = await ImportCandidates.ForAsync(context.Games, rows.Select(i => i.Name),
+            rows.SelectMany(i => GetExternalIds(i).Select(id => id.Value)), cancellationToken);
+        var games = await LoadGames(context, user.Id).Where(g => candidates.Ids.Contains(g.Id)).ToListAsync(cancellationToken);
         var index = new GameLookupIndex(games);
-        var names = new HashSet<string>(games.Select(game => game.Name), StringComparer.OrdinalIgnoreCase);
+        var names = candidates.Names;
         var result = new GameImportResult();
         var sequence = 1;
         var seenRows = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var importedByExportedId = new Dictionary<int, Game>();
         var parentLinks = new List<(Game Game, int ParentExportedId)>();
 
-        foreach (var item in items)
+        foreach (var item in rows)
         {
             sequence++;
             var rowNumber = item.RowNumber ?? sequence;

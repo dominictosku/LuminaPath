@@ -127,6 +127,31 @@ public sealed class PostgresTestcontainersIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task LibraryQueries_ReturnScopedTotalsAndOptionsBeyondOnePage()
+    {
+        if (!DockerAvailableOrRequired()) return;
+        var today = DateTime.UtcNow.Date;
+        await using (var db = new LuminaPathDbContext(_options!))
+        {
+            db.Users.Add(new LuminaPath.Infrastructure.Identity.LuminaUser { Id = "owner", UserName = "player" });
+            for (var i = 0; i < 101; i++)
+                db.MyGames.Add(new MyGame
+                {
+                    LuminaUserId = "owner", Priority = 1,
+                    Game = new Game { Name = $"Game {i}", ReleaseDate = today.AddDays(i) },
+                    Status = i == 100 ? GameStatus.Completed : GameStatus.Playing,
+                });
+            await db.SaveChangesAsync();
+        }
+        var service = new LibraryQueryService(new TestDbContextFactory(_options!));
+        Assert.Equal(new LibrarySummary(101, 1, 100), await service.SummaryAsync("owner", default));
+        Assert.Equal(new LibrarySummary(0, 0, 0), await service.SummaryAsync("other", default));
+        Assert.Empty(await service.OptionsAsync("other", null, default));
+        Assert.Single(await service.OptionsAsync("owner", "GAME 100", default));
+        Assert.Single(await service.ReleasesAsync(today, today.AddDays(1), default));
+    }
+
+    [Fact]
     public async Task PostgresXmin_DetectsOptimisticConcurrencyConflict()
     {
         if (!DockerAvailableOrRequired())

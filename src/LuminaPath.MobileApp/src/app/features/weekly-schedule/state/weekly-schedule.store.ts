@@ -1,13 +1,10 @@
+import { LibraryQueryService, CalendarRelease } from 'src/app/features/library/services/library-query.service';
 import { inject } from '@angular/core';
 import { patchState, signalStore, withMethods, withState } from '@ngrx/signals';
 import { firstValueFrom } from 'rxjs';
-import { collectMediaPages } from 'src/app/shared/services/media-pages';
-import { Game } from '../../games/models/games.model';
-import { GameService } from '../../games/services/game.service';
-import { MyGameService } from '../../my-games/services/my-game.service';
 import { Quest, QuestBoardService, QuestFolder } from '../../quests/services/quest-board.service';
 import { GamingSession, GamingSessionService } from '../../planning/services/gaming-session.service';
-import { LibraryGameOption, toLibraryGame } from '../domain/weekly-schedule.drafts';
+import { LibraryGameOption } from '../domain/weekly-schedule.drafts';
 import { SessionWindow, expandedSessionWindow, sessionWindowContains, upsertSessionInWindow } from '../domain/weekly-schedule.view';
 
 export const WeeklyScheduleStore = signalStore(
@@ -15,7 +12,7 @@ export const WeeklyScheduleStore = signalStore(
     quests: [] as Quest[],
     folders: [] as QuestFolder[],
     games: [] as LibraryGameOption[],
-    allGames: [] as Game[],
+    releases: [] as CalendarRelease[],
     sessions: [] as GamingSession[],
     overviewSessions: [] as GamingSession[],
     overviewRange: null as SessionWindow | null,
@@ -26,8 +23,7 @@ export const WeeklyScheduleStore = signalStore(
   withMethods(store => {
     const quests = inject(QuestBoardService);
     const sessions = inject(GamingSessionService);
-    const library = inject(MyGameService);
-    const games = inject(GameService);
+    const library = inject(LibraryQueryService);
     let weekRevision = 0;
     let overviewRevision = 0;
 
@@ -37,20 +33,17 @@ export const WeeklyScheduleStore = signalStore(
         const reload = refresh || !store.loaded();
         patchState(store, { loading: true });
         try {
-          const [week, board, owned, catalog] = await Promise.all([
+          const [week, board, owned] = await Promise.all([
             firstValueFrom(sessions.list(range)),
             reload ? quests.getBoard() : null,
-            reload ? firstValueFrom(collectMediaPages(library)) : null,
-            reload ? firstValueFrom(collectMediaPages(games)) : null,
+            reload ? firstValueFrom(library.gameOptions()) : null,
           ]);
           if (revision !== weekRevision) return false;
-          if (board && owned && catalog) {
+          if (board && owned) {
             patchState(store, {
               quests: board.quests,
               folders: [...(board.folders ?? [])].sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name)),
-              games: owned.data.map(toLibraryGame).filter((g): g is LibraryGameOption => !!g)
-                .sort((a, b) => a.gameName.localeCompare(b.gameName)),
-              allGames: catalog.data,
+              games: owned,
               loaded: true,
             });
           }
@@ -73,9 +66,12 @@ export const WeeklyScheduleStore = signalStore(
         const expanded = expandedSessionWindow(range, 42);
         patchState(store, { overviewLoading: true });
         try {
-          const result = await firstValueFrom(sessions.list(expanded));
+          const [result, releases] = await Promise.all([
+            firstValueFrom(sessions.list(expanded)),
+            firstValueFrom(library.releases(expanded)),
+          ]);
           if (revision !== overviewRevision) return false;
-          patchState(store, { overviewRange: expanded, overviewSessions: result });
+          patchState(store, { overviewRange: expanded, overviewSessions: result, releases });
           return true;
         } catch (error) {
           if (revision === overviewRevision) throw error;

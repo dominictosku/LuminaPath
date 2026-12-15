@@ -10,6 +10,7 @@ internal static class ModelServiceCollectionExtensions
 {
     public static IServiceCollection AddModelServices(this IServiceCollection services)
     {
+        services.AddScoped<LibraryQueryService>();
         services.AddScoped<GameService>();
         services.AddScoped<IGenericModelService<Game>>(sp => sp.GetRequiredService<GameService>());
         services.AddScoped<MyGameService>();
@@ -32,7 +33,7 @@ internal static class ModelServiceCollectionExtensions
 
         services.AddScoped<QuestService>();
         services.AddScoped<IQuestService>(sp => sp.GetRequiredService<QuestService>());
-        services.AddScoped<IQuestSubtaskService>(sp => sp.GetRequiredService<QuestService>());
+        services.AddScoped<IQuestSubtaskService, QuestSubtaskService>();
         services.AddScoped<QuestFolderService>();
         services.AddScoped<IQuestFolderService>(sp => sp.GetRequiredService<QuestFolderService>());
 

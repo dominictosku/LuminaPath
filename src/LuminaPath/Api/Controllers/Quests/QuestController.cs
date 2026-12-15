@@ -18,7 +18,6 @@ namespace LuminaPath.Api.Controllers
         private readonly IQuestFolderService _folders;
         private readonly IQuestSubtaskService _subtasks;
 
-        [ActivatorUtilitiesConstructor]
         public QuestsController(
             IQuestService service,
             IQuestFolderService folders,
@@ -29,11 +28,6 @@ namespace LuminaPath.Api.Controllers
             _service = service;
             _folders = folders;
             _subtasks = subtasks;
-        }
-
-        public QuestsController(QuestService service, UserManager<LuminaUser> userManager)
-            : this(service, service, service, userManager)
-        {
         }
 
         [HttpGet("board")]

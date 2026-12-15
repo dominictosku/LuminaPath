@@ -1,7 +1,6 @@
+import { LibraryQueryService } from 'src/app/features/library/services/library-query.service';
 import { TestBed } from '@angular/core/testing';
 import { of, Subject } from 'rxjs';
-import { GameService } from '../../games/services/game.service';
-import { MyGameService } from '../../my-games/services/my-game.service';
 import { QuestBoardService } from '../../quests/services/quest-board.service';
 import { GamingSession, GamingSessionService } from '../../planning/services/gaming-session.service';
 import { weekSessionWindow } from '../domain/weekly-schedule.view';
@@ -12,13 +11,12 @@ describe('WeeklyScheduleStore', () => {
     const first = new Subject<GamingSession[]>();
     const list = vi.fn().mockReturnValueOnce(first).mockReturnValue(of([{ id: 2 }]));
     const getBoard = vi.fn().mockResolvedValue({ quests: [], folders: [] });
-    const catalog = { getAll: () => of({ data: [] }) };
+    const catalog = { gameOptions: () => of([]), releases: () => of([]) };
     TestBed.configureTestingModule({ providers: [
       WeeklyScheduleStore,
       { provide: GamingSessionService, useValue: { list } },
       { provide: QuestBoardService, useValue: { getBoard } },
-      { provide: GameService, useValue: catalog },
-      { provide: MyGameService, useValue: catalog },
+      { provide: LibraryQueryService, useValue: catalog },
     ] });
     const store = TestBed.inject(WeeklyScheduleStore);
     const range = weekSessionWindow(new Date(2026, 1, 9));

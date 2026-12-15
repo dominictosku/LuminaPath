@@ -314,15 +314,6 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Bad Request */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
-                    };
-                };
             };
         };
         delete?: never;
@@ -5251,6 +5242,122 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/library/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["LibrarySummary"];
+                        "application/json": components["schemas"]["LibrarySummary"];
+                        "text/json": components["schemas"]["LibrarySummary"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/library/game-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    search?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["LibraryGameOption"][];
+                        "application/json": components["schemas"]["LibraryGameOption"][];
+                        "text/json": components["schemas"]["LibraryGameOption"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/library/releases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    from?: string;
+                    to?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["CalendarRelease"][];
+                        "application/json": components["schemas"]["CalendarRelease"][];
+                        "text/json": components["schemas"]["CalendarRelease"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -5356,6 +5463,13 @@ export interface components {
             currentWatchTimeMinutes?: null | number | string;
             /** Format: int32 */
             currentEpisode?: null | number | string;
+        };
+        CalendarRelease: {
+            /** Format: int32 */
+            id: number | string;
+            name: string;
+            /** Format: date-time */
+            releaseDate: string;
         };
         ChatRequest: {
             messages?: components["schemas"]["ChatRequestMessage"][];
@@ -5741,6 +5855,21 @@ export interface components {
             createdLibraryItems?: number | string;
             /** Format: int32 */
             updatedLibraryItems?: number | string;
+        };
+        LibraryGameOption: {
+            /** Format: int32 */
+            myGameId: number | string;
+            gameName: string;
+            /** Format: int32 */
+            playtime: null | number | string;
+        };
+        LibrarySummary: {
+            /** Format: int32 */
+            total: number | string;
+            /** Format: int32 */
+            completed: number | string;
+            /** Format: int32 */
+            active: number | string;
         };
         LoginRequest: {
             email: string;

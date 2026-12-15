@@ -311,7 +311,7 @@ public partial class Quests : IDisposable
             return;
         }
 
-        var result = await QuestService.AddSubtaskAsync(UserId, quest.Id, new QuestSubtaskCreateDto { Title = title });
+        var result = await Subtasks.AddSubtaskAsync(UserId, quest.Id, new QuestSubtaskCreateDto { Title = title });
         result.Match(
             mutation =>
             {
@@ -334,7 +334,7 @@ public partial class Quests : IDisposable
             return;
         }
 
-        var result = await QuestService.UpdateSubtaskAsync(UserId, quest.Id, subtask.Id, new QuestSubtaskUpdateDto
+        var result = await Subtasks.UpdateSubtaskAsync(UserId, quest.Id, subtask.Id, new QuestSubtaskUpdateDto
         {
             Completed = !subtask.Completed
         });
@@ -359,7 +359,7 @@ public partial class Quests : IDisposable
             return;
         }
 
-        var result = await QuestService.DeleteSubtaskAsync(UserId, quest.Id, subtask.Id);
+        var result = await Subtasks.DeleteSubtaskAsync(UserId, quest.Id, subtask.Id);
         result.Match(
             _ =>
             {

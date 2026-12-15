@@ -5,7 +5,8 @@
 @using Microsoft.AspNetCore.Authorization
 @attribute [Authorize]
 @inherits BaseAuth
-@inject QuestService QuestService
+@inject IQuestService QuestService
+@inject IQuestSubtaskService Subtasks
 @inject MyGameService MyGameService
 @inject ISnackbar Snackbar
 

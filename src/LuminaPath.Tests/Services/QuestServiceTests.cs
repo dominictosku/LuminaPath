@@ -29,8 +29,9 @@ namespace Test.Services
             }
             var service = new QuestService(new TestDbContextFactory(options));
             var id = Success(await service.CreateAsync(user, new QuestCreateDto { Title = "Boss", Type = QuestType.Main })).Quest.Id;
-            var task = Success(await service.AddSubtaskAsync(user, id, new QuestSubtaskCreateDto { Title = "Prepare" }));
-            Success(await service.UpdateSubtaskAsync(user, id, task.Quest.Subtasks.Single().Id,
+            var subtasks = new QuestSubtaskService(new TestDbContextFactory(options), TimeProvider.System);
+            var task = Success(await subtasks.AddSubtaskAsync(user, id, new QuestSubtaskCreateDto { Title = "Prepare" }));
+            Success(await subtasks.UpdateSubtaskAsync(user, id, task.Quest.Subtasks.Single().Id,
                 new QuestSubtaskUpdateDto { Completed = true }));
             var complete = new QuestUpdateDto { Completed = true };
             var result = Success(await service.UpdateAsync(user, id, complete));
@@ -508,7 +509,7 @@ namespace Test.Services
                 questId = quest.Id;
             }
 
-            var service = new QuestService(new TestDbContextFactory(options));
+            var service = new QuestSubtaskService(new TestDbContextFactory(options), TimeProvider.System);
             var added = Success(await service.AddSubtaskAsync(userId, questId, new QuestSubtaskCreateDto { Title = "  Write test  " }));
             var subtask = Assert.Single(added.Quest.Subtasks);
             Assert.Equal("Write test", subtask.Title);

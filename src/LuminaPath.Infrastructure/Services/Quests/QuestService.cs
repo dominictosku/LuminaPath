@@ -1,3 +1,5 @@
+using static LuminaPath.Infrastructure.Services.ModelServices.QuestRules;
+using static LuminaPath.Infrastructure.Services.ModelServices.QuestRecurrenceService;
 using LuminaPath.Core.Dtos;
 using LuminaPath.Core.Entities.Results;
 using LuminaPath.Core.Enums;
@@ -8,7 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace LuminaPath.Infrastructure.Services.ModelServices
 {
-    public partial class QuestService : IQuestService, IQuestFolderService, IQuestSubtaskService
+    public sealed class QuestService : IQuestService
     {
         private readonly IDbContextFactory<LuminaPathDbContext> _dbContextFactory;
         private readonly TimeProvider _timeProvider;
@@ -32,52 +34,11 @@ namespace LuminaPath.Infrastructure.Services.ModelServices
 
         private DateTime UtcNow => _timeProvider.GetUtcNow().UtcDateTime;
 
-        public async Task<QuestBoardDto> GetBoardAsync(string userId)
-        {
-            await using var dbContext = await _dbContextFactory.CreateDbContextAsync();
+        public Task<QuestBoardDto> GetBoardAsync(string userId)
+            => QuestBoardQueryService.GetBoardAsync(_dbContextFactory, userId);
 
-            var profile = await dbContext.QuestProfiles
-                .AsNoTracking()
-                .Include(p => p.Achievements)
-                .FirstOrDefaultAsync(profile => profile.LuminaUserId == userId);
-
-            var quests = await LoadQuestDtos(dbContext, userId);
-            var skills = await LoadSkillDtos(dbContext, userId);
-            var folders = await LoadFolderDtos(dbContext, userId);
-
-            return new QuestBoardDto
-            {
-                Xp = profile?.TotalXp ?? 0,
-                CurrentStreakDays = profile?.CurrentStreakDays ?? 0,
-                LongestStreakDays = profile?.LongestStreakDays ?? 0,
-                LastCompletionDate = profile?.LastCompletionDate?.ToDateTime(TimeOnly.MinValue),
-                Quests = quests,
-                Skills = skills,
-                Folders = folders,
-                Achievements = profile?.Achievements
-                    .OrderByDescending(a => a.UnlockedAt)
-                    .Select(ProjectAchievementDto)
-                    .ToList() ?? []
-            };
-        }
-
-        public async Task<List<QuestDto>> GetQuestsForMyGameAsync(string userId, int myGameId)
-        {
-            await using var dbContext = await _dbContextFactory.CreateDbContextAsync();
-
-            if (await ResolveOwnedMyGameIdAsync(dbContext, userId, myGameId) is null)
-            {
-                return [];
-            }
-
-            var quests = await QueryQuestDetails(dbContext, userId)
-                .Where(quest => quest.MyGameId == myGameId)
-                .OrderBy(quest => quest.SortOrder)
-                .ThenBy(quest => quest.Id)
-                .ToListAsync();
-
-            return quests.Select(ProjectQuestDto).ToList();
-        }
+        public Task<List<QuestDto>> GetQuestsForMyGameAsync(string userId, int myGameId)
+            => QuestBoardQueryService.GetQuestsForMyGameAsync(_dbContextFactory, userId, myGameId);
 
         public async Task<Result<QuestMutationResultDto, FailedResult>> CreateAsync(string userId, QuestCreateDto dto)
         {
@@ -135,7 +96,7 @@ namespace LuminaPath.Infrastructure.Services.ModelServices
             await dbContext.Quests.AddAsync(quest);
             await dbContext.SaveChangesAsync();
 
-            return await BuildMutationResultAsync(dbContext, userId, quest.Id);
+            return await QuestBoardQueryService.BuildMutationResultAsync(dbContext, userId, quest.Id);
         }
 
         public async Task<Result<QuestMutationResultDto, FailedResult>> MaterializeOccurrenceAsync(
@@ -199,7 +160,7 @@ namespace LuminaPath.Infrastructure.Services.ModelServices
                 existing.ProjectsQuestSeries = false;
                 existing.UpdatedAt = now;
                 await dbContext.SaveChangesAsync();
-                return await BuildMutationResultAsync(dbContext, userId, existing.Id);
+                return await QuestBoardQueryService.BuildMutationResultAsync(dbContext, userId, existing.Id);
             }
 
             var nextSort = await dbContext.Quests
@@ -235,7 +196,7 @@ namespace LuminaPath.Infrastructure.Services.ModelServices
 
             await dbContext.Quests.AddAsync(occurrence);
             await dbContext.SaveChangesAsync();
-            return await BuildMutationResultAsync(dbContext, userId, occurrence.Id);
+            return await QuestBoardQueryService.BuildMutationResultAsync(dbContext, userId, occurrence.Id);
         }
 
         public async Task<Result<QuestMutationResultDto, FailedResult>> UpdateAsync(string userId, int id, QuestUpdateDto dto)
@@ -414,7 +375,7 @@ namespace LuminaPath.Infrastructure.Services.ModelServices
                         spawned = await SpawnNextRecurrenceAsync(dbContext, userId, quest, now);
                     }
 
-                    unlockedAchievements = await EvaluateAchievementsAsync(dbContext, userId, profile, quest, now);
+                    unlockedAchievements = await QuestAchievementService.EvaluateAchievementsAsync(dbContext, userId, profile, quest, now);
                 }
                 else
                 {
@@ -446,10 +407,10 @@ namespace LuminaPath.Infrastructure.Services.ModelServices
                 return FailedResult.Conflict("The quest was modified by another request. Please reload and try again.");
             }
 
-            var result = await BuildMutationResultAsync(dbContext, userId, quest.Id, spawned?.Id);
+            var result = await QuestBoardQueryService.BuildMutationResultAsync(dbContext, userId, quest.Id, spawned?.Id);
             result.AwardedSkillXp = awardedSkillXp;
             result.AwardedSkillId = awardedSkillId;
-            result.UnlockedAchievements = unlockedAchievements.Select(ProjectAchievementDto).ToList();
+            result.UnlockedAchievements = unlockedAchievements.Select(QuestBoardQueryService.ProjectAchievementDto).ToList();
             return result;
         }
 
@@ -566,7 +527,7 @@ namespace LuminaPath.Infrastructure.Services.ModelServices
                 return FailedResult.Conflict("The quest was modified by another request. Please reload and try again.");
             }
 
-            return await BuildMutationResultAsync(dbContext, userId, quest.Id);
+            return await QuestBoardQueryService.BuildMutationResultAsync(dbContext, userId, quest.Id);
         }
 
         private static QuestEditScope ResolveEditScope(Quest quest, QuestUpdateDto dto)
@@ -661,7 +622,7 @@ namespace LuminaPath.Infrastructure.Services.ModelServices
             profile.TotalXp = Math.Max(0, board.Xp);
             profile.UpdatedAt = now;
 
-            await UpsertSkillsAsync(dbContext, userId, board.Skills, now);
+            await QuestSkillService.UpsertSkillsAsync(dbContext, userId, board.Skills, now);
             await dbContext.SaveChangesAsync();
 
             return await GetBoardAsync(userId);

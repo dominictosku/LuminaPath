@@ -5,97 +5,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace LuminaPath.Infrastructure.Services.ModelServices;
 
-public partial class QuestService
+internal static class QuestRecurrenceService
 {
-    private static async Task<int?> ResolveOwnedMyGameIdAsync(LuminaPathDbContext dbContext, string userId, int? myGameId)
-    {
-        if (!myGameId.HasValue)
-        {
-            return null;
-        }
-
-        var ownsGame = await dbContext.MyGames
-            .AsNoTracking()
-            .AnyAsync(myGame => myGame.Id == myGameId.Value && myGame.LuminaUserId == userId);
-
-        return ownsGame ? myGameId.Value : null;
-    }
-
-    private static async Task<int?> ResolveOwnedSkillIdAsync(LuminaPathDbContext dbContext, string userId, int? skillId)
-    {
-        if (!skillId.HasValue)
-        {
-            return null;
-        }
-
-        var ownsSkill = await dbContext.QuestSkills
-            .AsNoTracking()
-            .AnyAsync(skill => skill.Id == skillId.Value && skill.LuminaUserId == userId);
-
-        return ownsSkill ? skillId.Value : null;
-    }
-
-    private static async Task<int?> ResolveOwnedFolderIdAsync(LuminaPathDbContext dbContext, string userId, int? folderId)
-    {
-        if (!folderId.HasValue)
-        {
-            return null;
-        }
-
-        var ownsFolder = await dbContext.QuestFolders
-            .AsNoTracking()
-            .AnyAsync(folder => folder.Id == folderId.Value && folder.LuminaUserId == userId);
-
-        return ownsFolder ? folderId.Value : null;
-    }
-
-    private static IQueryable<Quest> QueryQuestDetails(LuminaPathDbContext dbContext, string userId)
-    {
-        return dbContext.Quests
-            .AsNoTracking()
-            .Include(q => q.MyGame).ThenInclude(myGame => myGame!.Game)
-            .Include(q => q.Skill)
-            .Include(q => q.QuestFolder)
-            .Include(q => q.QuestSeries)
-            .Include(q => q.Subtasks)
-            .Where(q => q.LuminaUserId == userId);
-    }
-
-    private static async Task<QuestMutationResultDto> BuildMutationResultAsync(
-        LuminaPathDbContext dbContext,
-        string userId,
-        int questId,
-        int? spawnedId = null)
-    {
-        var quest = await QueryQuestDetails(dbContext, userId)
-            .FirstAsync(q => q.Id == questId);
-
-        QuestDto? spawned = null;
-        if (spawnedId is int sid)
-        {
-            var spawnedEntity = await QueryQuestDetails(dbContext, userId)
-                .FirstOrDefaultAsync(q => q.Id == sid);
-            if (spawnedEntity != null)
-            {
-                spawned = ProjectQuestDto(spawnedEntity);
-            }
-        }
-
-        var profile = await dbContext.QuestProfiles
-            .AsNoTracking()
-            .FirstOrDefaultAsync(p => p.LuminaUserId == userId);
-
-        return new QuestMutationResultDto
-        {
-            Quest = ProjectQuestDto(quest),
-            SpawnedQuest = spawned,
-            TotalXp = profile?.TotalXp ?? 0,
-            CurrentStreakDays = profile?.CurrentStreakDays ?? 0,
-            LongestStreakDays = profile?.LongestStreakDays ?? 0
-        };
-    }
-
-    private static async Task<Quest?> SpawnNextRecurrenceAsync(LuminaPathDbContext dbContext, string userId, Quest source, DateTime now)
+    internal static async Task<Quest?> SpawnNextRecurrenceAsync(LuminaPathDbContext dbContext, string userId, Quest source, DateTime now)
     {
         var series = source.QuestSeriesId.HasValue || source.QuestSeries != null
             ? await EnsureQuestSeriesAsync(dbContext, userId, source, now)
@@ -186,7 +98,7 @@ public partial class QuestService
         return clone;
     }
 
-    private static async Task<QuestSeries> EnsureQuestSeriesAsync(
+    internal static async Task<QuestSeries> EnsureQuestSeriesAsync(
         LuminaPathDbContext dbContext,
         string userId,
         Quest source,
@@ -221,7 +133,7 @@ public partial class QuestService
         return series;
     }
 
-    private static QuestSeries CreateSeriesFromQuest(Quest source, DateTime now)
+    internal static QuestSeries CreateSeriesFromQuest(Quest source, DateTime now)
     {
         return new QuestSeries
         {
@@ -244,7 +156,7 @@ public partial class QuestService
         };
     }
 
-    private static void ApplySeriesToQuest(Quest quest, QuestSeries series)
+    internal static void ApplySeriesToQuest(Quest quest, QuestSeries series)
     {
         quest.Title = series.Title;
         quest.Notes = series.Notes;
@@ -264,7 +176,7 @@ public partial class QuestService
         quest.SeriesOccurrenceDate = series.DueDate ?? ScheduleDueDate(series.ScheduledStartAt);
     }
 
-    private static bool TryResolveOccurrenceSchedule(
+    internal static bool TryResolveOccurrenceSchedule(
         QuestSeries series,
         DateTime occurrenceDate,
         QuestOccurrenceCreateDto dto,
@@ -301,7 +213,7 @@ public partial class QuestService
         return true;
     }
 
-    private static DateTime ShiftForRecurrence(DateTime value, QuestRecurrence recurrence)
+    internal static DateTime ShiftForRecurrence(DateTime value, QuestRecurrence recurrence)
     {
         return recurrence switch
         {
@@ -312,27 +224,7 @@ public partial class QuestService
         };
     }
 
-    private static async Task<QuestProfile> GetOrCreateProfileAsync(LuminaPathDbContext dbContext, string userId, DateTime now)
-    {
-        var profile = await dbContext.QuestProfiles
-            .FirstOrDefaultAsync(p => p.LuminaUserId == userId);
-
-        if (profile != null)
-        {
-            return profile;
-        }
-
-        profile = new QuestProfile
-        {
-            LuminaUserId = userId,
-            CreatedAt = now,
-            UpdatedAt = now
-        };
-        await dbContext.QuestProfiles.AddAsync(profile);
-        return profile;
-    }
-
-    private static DateTime? NormalizeDate(DateTime? value)
+    internal static DateTime? NormalizeDate(DateTime? value)
     {
         if (!value.HasValue)
         {
@@ -345,12 +237,12 @@ public partial class QuestService
             : DateTime.SpecifyKind(date.ToUniversalTime(), DateTimeKind.Utc);
     }
 
-    private static DateTime NormalizeDateOnly(DateTime value)
+    internal static DateTime NormalizeDateOnly(DateTime value)
     {
         return DateTime.SpecifyKind(value.Date, DateTimeKind.Utc);
     }
 
-    private static DateTime? ScheduleDueDate(DateTime? scheduledStartAt)
+    internal static DateTime? ScheduleDueDate(DateTime? scheduledStartAt)
     {
         if (!scheduledStartAt.HasValue)
         {
@@ -361,7 +253,7 @@ public partial class QuestService
         return DateTime.SpecifyKind(start.Date, DateTimeKind.Utc);
     }
 
-    private static bool TryBuildSchedule(
+    internal static bool TryBuildSchedule(
         DateTime? scheduledStartAt,
         DateTime? scheduledEndAt,
         out DateTime? normalizedStart,
@@ -390,133 +282,5 @@ public partial class QuestService
         }
 
         return true;
-    }
-
-    private static List<string> NormalizeTags(List<string> tags)
-    {
-        return (tags ?? new())
-            .Select(tag => (tag ?? string.Empty).Trim())
-            .Where(tag => !string.IsNullOrWhiteSpace(tag))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .Take(8)
-            .ToList();
-    }
-
-    private static QuestDto ProjectQuestDto(Quest quest)
-    {
-        return new QuestDto
-        {
-            Id = quest.Id,
-            Title = quest.Title,
-            Notes = quest.Notes,
-            Type = quest.Type,
-            Priority = quest.Priority,
-            Recurrence = quest.Recurrence,
-            DueDate = quest.DueDate,
-            ScheduledStartAt = quest.ScheduledStartAt,
-            ScheduledEndAt = quest.ScheduledEndAt,
-            QuestSeriesId = quest.QuestSeriesId,
-            OverridesQuestSeries = quest.OverridesQuestSeries,
-            SeriesOccurrenceDate = quest.SeriesOccurrenceDate,
-            ProjectsQuestSeries = quest.ProjectsQuestSeries,
-            SeriesRecurrence = quest.QuestSeries?.Recurrence,
-            SeriesScheduledStartAt = quest.QuestSeries?.ScheduledStartAt,
-            SeriesScheduledEndAt = quest.QuestSeries?.ScheduledEndAt,
-            Tags = quest.Tags ?? new(),
-            RewardXp = quest.RewardXp,
-            Completed = quest.Completed,
-            CompletedAt = quest.CompletedAt,
-            CreatedAt = quest.CreatedAt,
-            UpdatedAt = quest.UpdatedAt,
-            SortOrder = quest.SortOrder,
-            MyGameId = quest.MyGameId,
-            GameName = quest.MyGame == null ? null : quest.MyGame.Game!.Name,
-            SkillId = quest.SkillId,
-            SkillName = quest.Skill == null ? null : quest.Skill.Name,
-            QuestFolderId = quest.QuestFolderId,
-            FolderName = quest.QuestFolder?.Name,
-            FolderEmoji = quest.QuestFolder?.Emoji,
-            Subtasks = (quest.Subtasks ?? new())
-                .OrderBy(s => s.SortOrder)
-                .ThenBy(s => s.Id)
-                .Select(s => new QuestSubtaskDto
-                {
-                    Id = s.Id,
-                    Title = s.Title,
-                    Completed = s.Completed,
-                    CompletedAt = s.CompletedAt,
-                    SortOrder = s.SortOrder
-                })
-                .ToList()
-        };
-    }
-
-    private static AchievementDto ProjectAchievementDto(Achievement achievement)
-    {
-        var def = AchievementCatalog.TryGet(achievement.Code);
-        return new AchievementDto
-        {
-            Code = achievement.Code,
-            Title = def?.Title ?? achievement.Code,
-            Description = def?.Description ?? string.Empty,
-            Icon = def?.Icon ?? "trophy-outline",
-            UnlockedAt = achievement.UnlockedAt
-        };
-    }
-
-    private static async Task<List<QuestDto>> LoadQuestDtos(LuminaPathDbContext dbContext, string userId)
-    {
-        var quests = await QueryQuestDetails(dbContext, userId)
-            .OrderBy(quest => quest.SortOrder)
-            .ThenBy(quest => quest.Id)
-            .ToListAsync();
-
-        return quests.Select(ProjectQuestDto).ToList();
-    }
-
-    private static int RewardFor(QuestType type)
-    {
-        return type switch
-        {
-            QuestType.Main => 150,
-            QuestType.Faction => 100,
-            _ => 75
-        };
-    }
-
-    private static int SkillRewardFor(QuestType type)
-    {
-        return type switch
-        {
-            QuestType.Main => 30,
-            QuestType.Faction => 20,
-            _ => 15
-        };
-    }
-
-    private static void UpdateStreakOnCompletion(QuestProfile profile, DateTime now)
-    {
-        var today = DateOnly.FromDateTime(now);
-        var last = profile.LastCompletionDate;
-
-        if (last == today)
-        {
-            return;
-        }
-
-        if (last is DateOnly previous && previous.AddDays(1) == today)
-        {
-            profile.CurrentStreakDays = Math.Max(1, profile.CurrentStreakDays + 1);
-        }
-        else
-        {
-            profile.CurrentStreakDays = 1;
-        }
-
-        profile.LastCompletionDate = today;
-        if (profile.CurrentStreakDays > profile.LongestStreakDays)
-        {
-            profile.LongestStreakDays = profile.CurrentStreakDays;
-        }
     }
 }

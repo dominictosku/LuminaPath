@@ -1,3 +1,4 @@
+import { LibraryQueryService, LibrarySummary } from 'src/app/features/library/services/library-query.service';
 import { collectMediaPages } from 'src/app/shared/services/media-pages';
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, computed, inject } from '@angular/core';
 import { DatePipe } from '@angular/common';
@@ -64,6 +65,7 @@ type DashboardSnapshot = {
   animes: Anime[];
   movies: Movie[];
   series: Series[];
+  summary?: LibrarySummary | null;
   releasePlanGames: Game[];
   libraryTotal: number;
   sessions: GamingSession[];
@@ -123,6 +125,7 @@ export class HomePage implements OnInit {
   private cache = inject(RequestCache);
   private router = inject(Router);
   private liveSessions = inject(LiveSessionTrackerService);
+  private readonly queries = inject(LibraryQueryService);
   private readonly cdr = inject(ChangeDetectorRef);
   readonly runningGameIds = computed(() => this.liveSessions.sessions().map((session) => session.gameId));
   actionMessage = '';
@@ -206,6 +209,7 @@ export class HomePage implements OnInit {
     const releasePlanFilter = new MediaFilter();
 
     forkJoin({
+      summary: this.queries.summary().pipe(catchError(() => of(null))),
       games: collectMediaPages(this.gameService, gamesFilter),
       animes: collectMediaPages(this.animeService, animesFilter),
       movies: collectMediaPages(this.movieService, moviesFilter),
@@ -221,7 +225,8 @@ export class HomePage implements OnInit {
           movies: result.movies.data ?? [],
           series: result.series.data ?? [],
           releasePlanGames: result.releasePlanGames.data ?? [],
-          libraryTotal:
+          summary: result.summary,
+          libraryTotal: result.summary?.total ??
             this.totalOf(result.games) +
             this.totalOf(result.animes) +
             this.totalOf(result.movies) +
@@ -261,10 +266,10 @@ export class HomePage implements OnInit {
     this.libraryTotal = snapshot.libraryTotal;
     this.sessions = snapshot.sessions;
     this.questBoard = snapshot.questBoard;
-    this.buildDashboard();
+    this.buildDashboard(snapshot.summary);
   }
 
-  private buildDashboard() {
+  private buildDashboard(summary?: LibrarySummary | null) {
     this.mediaItems = [
       ...this.games.map(fromGame),
       ...this.animes.map(fromAnime),
@@ -281,13 +286,13 @@ export class HomePage implements OnInit {
     this.playedHours = sumPlayedHours(this.ownedItems);
 
     const { completed, rate } = completionRateFor(this.ownedItems);
-    this.completionRate = rate;
+    this.completionRate = summary?.total ? Math.round(100 * summary.completed / summary.total) : rate;
     this.heroProgress = this.featuredItem ? progressOf(this.featuredItem) : 0;
     this.metrics = buildMetrics({
       libraryTotal: this.libraryTotal,
       ownedItemCount: this.ownedItems.length,
-      activeItemCount: this.playingItems.length,
-      completedItemCount: completed,
+      activeItemCount: summary?.active ?? this.playingItems.length,
+      completedItemCount: summary?.completed ?? completed,
       completionRate: this.completionRate,
       remainingHours: this.ownedItems.some(item => !isCompleted(item) && item.estimatedHours <= 0) ? null : this.remainingHours,
     });

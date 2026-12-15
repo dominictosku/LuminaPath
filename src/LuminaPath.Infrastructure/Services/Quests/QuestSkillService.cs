@@ -4,9 +4,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace LuminaPath.Infrastructure.Services.ModelServices;
 
-public partial class QuestService
+internal static class QuestSkillService
 {
-    private static async Task<List<QuestSkillDto>> LoadSkillDtos(LuminaPathDbContext dbContext, string userId)
+    internal static async Task<List<QuestSkillDto>> LoadSkillDtos(LuminaPathDbContext dbContext, string userId)
     {
         var skills = await dbContext.QuestSkills
             .AsNoTracking()
@@ -39,7 +39,7 @@ public partial class QuestService
         }).ToList();
     }
 
-    private static async Task UpsertSkillsAsync(
+    internal static async Task UpsertSkillsAsync(
         LuminaPathDbContext dbContext,
         string userId,
         List<QuestSkillDto> incoming,

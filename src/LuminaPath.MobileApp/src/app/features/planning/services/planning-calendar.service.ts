@@ -58,7 +58,7 @@ type CalendarBuildInput = {
   mode: CalendarMode;
   anchor: Date;
   sessions: GamingSession[];
-  games: Game[];
+  games: (Pick<Game, 'id' | 'name'> & { releaseDate: Date | string })[];
   quests: Quest[];
 };
 

@@ -4,9 +4,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace LuminaPath.Infrastructure.Services.ModelServices;
 
-public partial class QuestService
+internal static class QuestAchievementService
 {
-    private static async Task<List<Achievement>> EvaluateAchievementsAsync(
+    internal static async Task<List<Achievement>> EvaluateAchievementsAsync(
         LuminaPathDbContext dbContext,
         string userId,
         QuestProfile profile,

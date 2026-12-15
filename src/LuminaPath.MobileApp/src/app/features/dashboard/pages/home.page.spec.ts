@@ -1,3 +1,4 @@
+import { LibraryQueryService } from 'src/app/features/library/services/library-query.service';
 import { SpyObj, createSpyObj, flushMicrotasks } from 'src/app/testing/vitest-helpers';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideIonicAngular } from '@ionic/angular/standalone';
@@ -64,6 +65,7 @@ describe('HomePage', () => {
       imports: [HomePage],
       providers: [
         provideIonicAngular(),
+        { provide: LibraryQueryService, useValue: { summary: () => of(null) } },
         provideRouter([]),
         { provide: GameService, useValue: gameService },
         { provide: AnimeService, useValue: animeService },

@@ -689,7 +689,7 @@ export class WeeklySchedulePage implements AfterViewInit {
       mode: this.overviewMode,
       anchor: this.overviewAnchor,
       sessions: this.store.overviewSessions(),
-      games: this.store.allGames(),
+      games: this.store.releases(),
       quests: this.store.quests(),
     });
     this.overviewTitle = calendar.title;

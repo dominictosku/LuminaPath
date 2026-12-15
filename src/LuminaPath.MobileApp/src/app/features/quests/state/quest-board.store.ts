@@ -1,10 +1,8 @@
-import { collectMediaPages } from 'src/app/shared/services/media-pages';
+import { LibraryQueryService } from 'src/app/features/library/services/library-query.service';
 import { computed, inject } from '@angular/core';
 import { signalStore, withComputed, withHooks, withMethods, withState, patchState } from '@ngrx/signals';
 import { firstValueFrom } from 'rxjs';
 
-import { MyGameService } from 'src/app/features/my-games/services/my-game.service';
-import type { MyGame } from 'src/app/features/games/models/games.model';
 import { addDays, startOfDay, toISODate } from 'src/app/shared/utils/date-helpers';
 
 import {
@@ -97,7 +95,7 @@ export const QuestBoardStore = signalStore(
     const service = inject(QuestBoardService);
     const feedback = inject(QuestBoardFeedbackService);
     const preferences = inject(QuestBoardPreferencesService);
-    const myGameService = inject(MyGameService);
+    const libraryQueries = inject(LibraryQueryService);
 
     /** Timers backing the undo grace period. Not reactive — the rendered
      *  list of pending quests lives in `pendingDeletes` state instead. */
@@ -153,15 +151,8 @@ export const QuestBoardStore = signalStore(
 
     const loadLibrary = async (): Promise<void> => {
       try {
-        const result = await firstValueFrom(collectMediaPages(myGameService));
-        patchState(store, {
-          library: (result.data ?? [])
-            .map((myGame: MyGame) => ({
-              myGameId: myGame.id,
-              gameName: myGame.game?.name ?? 'Unknown game',
-            }))
-            .sort((a, b) => a.gameName.localeCompare(b.gameName)),
-        });
+        const library = await firstValueFrom(libraryQueries.gameOptions());
+        patchState(store, { library: library.map(({ myGameId, gameName }) => ({ myGameId, gameName })) });
       } catch {
         patchState(store, { library: [] });
       }

@@ -5,8 +5,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace LuminaPath.Infrastructure.Services.ModelServices;
 
-public partial class QuestService
+public sealed class QuestSubtaskService(
+    IDbContextFactory<LuminaPathDbContext> factory, TimeProvider clock) : IQuestSubtaskService
 {
+    private DateTime UtcNow => clock.GetUtcNow().UtcDateTime;
+
     public async Task<Result<QuestMutationResultDto, FailedResult>> AddSubtaskAsync(string userId, int questId, QuestSubtaskCreateDto dto)
     {
         var title = (dto.Title ?? string.Empty).Trim();
@@ -15,7 +18,7 @@ public partial class QuestService
             return new FailedResult("Subtask title is required");
         }
 
-        await using var dbContext = await _dbContextFactory.CreateDbContextAsync();
+        await using var dbContext = await factory.CreateDbContextAsync();
         var quest = await dbContext.Quests
             .Include(q => q.Subtasks)
             .FirstOrDefaultAsync(q => q.Id == questId && q.LuminaUserId == userId);
@@ -37,7 +40,7 @@ public partial class QuestService
         quest.UpdatedAt = now;
         await dbContext.SaveChangesAsync();
 
-        return await BuildMutationResultAsync(dbContext, userId, quest.Id);
+        return await QuestBoardQueryService.BuildMutationResultAsync(dbContext, userId, quest.Id);
     }
 
     public async Task<Result<QuestMutationResultDto, FailedResult>> UpdateSubtaskAsync(
@@ -46,7 +49,7 @@ public partial class QuestService
         int subtaskId,
         QuestSubtaskUpdateDto dto)
     {
-        await using var dbContext = await _dbContextFactory.CreateDbContextAsync();
+        await using var dbContext = await factory.CreateDbContextAsync();
         var quest = await dbContext.Quests
             .Include(q => q.Subtasks)
             .FirstOrDefaultAsync(q => q.Id == questId && q.LuminaUserId == userId);
@@ -95,12 +98,12 @@ public partial class QuestService
         quest.UpdatedAt = UtcNow;
         await dbContext.SaveChangesAsync();
 
-        return await BuildMutationResultAsync(dbContext, userId, quest.Id);
+        return await QuestBoardQueryService.BuildMutationResultAsync(dbContext, userId, quest.Id);
     }
 
     public async Task<Result<int, FailedResult>> DeleteSubtaskAsync(string userId, int questId, int subtaskId)
     {
-        await using var dbContext = await _dbContextFactory.CreateDbContextAsync();
+        await using var dbContext = await factory.CreateDbContextAsync();
         var subtask = await dbContext.QuestSubtasks
             .Include(s => s.Quest)
             .FirstOrDefaultAsync(s => s.Id == subtaskId && s.QuestId == questId && s.Quest!.LuminaUserId == userId);

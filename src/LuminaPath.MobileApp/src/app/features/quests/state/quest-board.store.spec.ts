@@ -1,3 +1,4 @@
+import { LibraryQueryService } from 'src/app/features/library/services/library-query.service';
 import { SpyObj, createSpyObj } from 'src/app/testing/vitest-helpers';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
@@ -11,7 +12,6 @@ import {
   QuestSkill,
 } from '../services/quest-board.service';
 import { QuestBoardFeedbackService } from '../services/quest-board-feedback.service';
-import { MyGameService } from 'src/app/features/my-games/services/my-game.service';
 
 function isoDate(date: Date): string {
   return date.toISOString().slice(0, 10);
@@ -87,7 +87,7 @@ function makeMutation(quest: Quest, overrides: Partial<QuestMutationResult> = {}
 
 describe('QuestBoardStore', () => {
   let questBoardService: SpyObj<QuestBoardService>;
-  let myGameService: SpyObj<MyGameService>;
+  let libraryQueries: SpyObj<LibraryQueryService>;
 
   beforeEach(() => {
     localStorage.clear();
@@ -104,7 +104,7 @@ describe('QuestBoardStore', () => {
       'updateSubtask',
       'deleteSubtask',
     ]);
-    myGameService = createSpyObj<MyGameService>(['getAll']);
+    libraryQueries = createSpyObj<LibraryQueryService>(['gameOptions']);
 
     questBoardService.getBoard.mockResolvedValue(makeBoard());
     questBoardService.createQuest.mockImplementation(async (input) => makeMutation(makeQuest({ id: 20, title: input.title })));
@@ -134,14 +134,14 @@ describe('QuestBoardStore', () => {
       ),
     );
     questBoardService.deleteSubtask.mockResolvedValue();
-    myGameService.getAll.mockReturnValue(
-      of({ data: [{ id: 42, game: { name: 'Hades' } }], pageIndex: 1, totalPages: 1 } as any),
+    libraryQueries.gameOptions.mockReturnValue(
+      of([{ myGameId: 42, gameName: 'Hades', playtime: null }]),
     );
 
     TestBed.configureTestingModule({
       providers: [
         { provide: QuestBoardService, useValue: questBoardService },
-        { provide: MyGameService, useValue: myGameService },
+        { provide: LibraryQueryService, useValue: libraryQueries },
         QuestBoardFeedbackService,
         QuestBoardStore,
       ],

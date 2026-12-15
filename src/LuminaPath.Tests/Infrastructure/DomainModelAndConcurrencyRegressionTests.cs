@@ -257,15 +257,16 @@ public sealed class DomainModelAndConcurrencyRegressionTests
     {
         var options = Test.Utilities.DbContext.TestDbContextOptions();
         const string userId = "user-1";
-        var questService = new QuestService(new TestDbContextFactory(options));
+        var factory = new TestDbContextFactory(options);
+        var questService = new QuestService(factory);
 
         var created = await questService.CreateAsync(userId, new QuestCreateDto { Title = "Finish Raid" });
         var questId = created.Match(m => m.Quest!.Id, _ => throw new InvalidOperationException());
 
-        var folderCreated = await questService.CreateFolderAsync(userId, new QuestFolderCreateDto { Name = "Main" });
+        var folderCreated = await new QuestFolderService(factory).CreateFolderAsync(userId, new QuestFolderCreateDto { Name = "Main" });
         var folderId = folderCreated.Match(f => f.Id, _ => throw new InvalidOperationException());
 
-        var controller = CreateQuestsController(questService, userId);
+        var controller = CreateQuestsController(questService, factory, userId);
 
         // Validation failure on existing quest -> 400 BadRequest (not 404).
         var invalidUpdate = await controller.Update(questId, new QuestUpdateDto { Title = "   " });
@@ -292,7 +293,7 @@ public sealed class DomainModelAndConcurrencyRegressionTests
         Assert.IsType<NotFoundObjectResult>(missingSubtaskParent.Result);
     }
 
-    private static QuestsController CreateQuestsController(QuestService questService, string userId)
+    private static QuestsController CreateQuestsController(QuestService questService, TestDbContextFactory factory, string userId)
     {
         var userStore = new Mock<IUserStore<LuminaUser>>();
         var userManager = new UserManager<LuminaUser>(
@@ -306,7 +307,7 @@ public sealed class DomainModelAndConcurrencyRegressionTests
             null!,
             null!);
 
-        return new QuestsController(questService, userManager)
+        return new QuestsController(questService, new QuestFolderService(factory), new QuestSubtaskService(factory, TimeProvider.System), userManager)
         {
             ControllerContext = new ControllerContext
             {
