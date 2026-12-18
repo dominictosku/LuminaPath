@@ -255,7 +255,7 @@
                                 </MudItem>
 
                                 <MudItem xs="12" sm="6">
-                                    <GamePrioritySelect @bind-Value="_myGame.Priority" />
+                                    <MediaPrioritySelect @bind-Value="_myGame.Priority" />
                                 </MudItem>
 
                                 <MudItem xs="12">
@@ -317,8 +317,7 @@
 
     private MyGame _myGame = new()
     {
-        StartDate = DateTime.Today,
-        Priority = 3
+        StartDate = DateTime.Today
     };
 
     private string? newGenre;
@@ -341,7 +340,6 @@
         {
             _createMyGame = true;
             _myGame = Model.MyGames.First();
-            EnsurePriority();
         }
 
         if (Model.ParentGameId is int parentId && parentId > 0)
@@ -449,14 +447,6 @@
         _selectedParent = parent;
         Model.ParentGameId = parent?.Id;
         Model.ParentGame = null;
-    }
-
-    private void EnsurePriority()
-    {
-        if (_myGame.Priority is < 1 or > 4)
-        {
-            _myGame.Priority = 3;
-        }
     }
 
     private IEnumerable<string> Validate(string value)

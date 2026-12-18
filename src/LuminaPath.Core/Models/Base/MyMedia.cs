@@ -10,7 +10,7 @@ namespace LuminaPath.Core.Models.Base
         [Range(1, 10)]
         public short? Rating { get; set; }
 
-        [Range(1, 4)]
+        [Range(0, 4)]
         public int Priority { get; set; }
 
         public DateTime? StartDate { get; set; }

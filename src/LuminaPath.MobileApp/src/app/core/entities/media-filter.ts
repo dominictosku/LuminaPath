@@ -7,6 +7,7 @@ export class MediaFilter {
   MediaStatus: number | null = null;
   Platform: number | null = null;
   Ownership = 'all';
+  Priorities: number[] = [];
   SortBy = 'title';
   SmartFilter = 'none';
   Paging = new Paging();

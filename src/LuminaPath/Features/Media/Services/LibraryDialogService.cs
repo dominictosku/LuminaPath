@@ -59,7 +59,7 @@ internal sealed class LibraryDialogService(
             case "game":
             {
                 var games = await GameService.GetDropdownMedia();
-                var model = new MyGame { Priority = 3, Status = GameStatus.Planned, StartDate = DateTime.Today };
+                var model = new MyGame { Status = GameStatus.Planned, StartDate = DateTime.Today };
                 var parameters = new DialogParameters<MyGameFormDialog>
                 {
                     { x => x.Model, model },
@@ -82,7 +82,7 @@ internal sealed class LibraryDialogService(
             case "movie":
             {
                 var movies = await MovieService.GetDropdownMedia();
-                var model = new MyMovie { Priority = 2, Status = MediaStatus.Planned, StartDate = DateTime.Today };
+                var model = new MyMovie { Status = MediaStatus.Planned, StartDate = DateTime.Today };
                 var parameters = new DialogParameters<MyMovieFormDialog>
                 {
                     { x => x.Model, model },
@@ -105,7 +105,7 @@ internal sealed class LibraryDialogService(
             case "series":
             {
                 var seriesList = await SeriesService.GetDropdownMedia();
-                var model = new Core.Models.MySeries { Priority = 2, Status = MediaStatus.Planned, StartDate = DateTime.Today };
+                var model = new Core.Models.MySeries { Status = MediaStatus.Planned, StartDate = DateTime.Today };
                 var parameters = new DialogParameters<MySeriesFormDialog>
                 {
                     { x => x.Model, model },
@@ -126,7 +126,7 @@ internal sealed class LibraryDialogService(
             case "anime":
             {
                 var animes = await AnimeService.GetDropdownMedia();
-                var model = new MyAnime { Priority = 2, Status = MediaStatus.Planned, StartDate = DateTime.Today };
+                var model = new MyAnime { Status = MediaStatus.Planned, StartDate = DateTime.Today };
                 var parameters = new DialogParameters<MyAnimeFormDialog>
                 {
                     { x => x.Model, model },

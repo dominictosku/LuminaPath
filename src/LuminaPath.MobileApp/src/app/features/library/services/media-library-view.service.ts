@@ -175,10 +175,13 @@ export class MediaLibraryViewService {
 
   createLibraryForm(item: MediaItem | null, mode: MediaModeOption): MediaLibraryForm {
     const entry = item?.libraryEntry;
+    const minutes = entry?.currentWatchTimeMinutes;
 
     return {
       status: Number(entry?.status ?? GameStatus.Planned),
-      timeSpend: this.isGamesMode(mode) ? entry?.timeSpend ?? 0 : Math.round((Number(entry?.currentWatchTimeMinutes) || 0) / 60),
+      timeSpend: !this.isGamesMode(mode) && minutes != null ? minutes / 60 : entry?.timeSpend ?? 0,
+      priority: entry ? entry.priority : 0,
+      personalNotes: entry?.personalNotes,
       rating: entry?.rating ?? null,
       startDate: this.dateInputValue(entry?.startDate),
       endDate: this.dateInputValue(entry?.endDate),
@@ -190,6 +193,8 @@ export class MediaLibraryViewService {
     return {
       status: Number(form.status),
       timeSpend: this.numberOrNull(form.timeSpend),
+      priority: form.priority,
+      personalNotes: form.personalNotes,
       rating: this.numberOrNull(form.rating),
       startDate: form.startDate || null,
       endDate: form.endDate || null,

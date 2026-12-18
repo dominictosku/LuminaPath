@@ -14,6 +14,7 @@ export class Movie implements IBasicInfo {
 
 export class MyMovie implements IBasicInfo {
   id = 0;
+  priority?: number | null;
   rating: number | null = null;
   startDate: Date | string | null = null;
   endDate: Date | string | null = null;

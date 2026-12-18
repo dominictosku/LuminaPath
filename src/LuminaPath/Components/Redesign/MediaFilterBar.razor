@@ -35,6 +35,11 @@
             <option value="recent">Recently added</option>
             <option value="title">Title A–Z</option>
             <option value="rating">Highest rated</option>
+            @if (PrioritiesChanged.HasDelegate)
+            {
+                <option value="priority-asc">Priority: highest first</option>
+                <option value="priority-desc">Priority: lowest first</option>
+            }
             @if (ShowHoursSort)
             {
                 <option value="hours">Most logged hours</option>
@@ -122,6 +127,19 @@
                    value="@ToYear"
                    @onchange="HandleToYearChange" />
         </label>
+        @if (PrioritiesChanged.HasDelegate)
+        {
+            <fieldset class="priority-filter">
+                <legend>Priority</legend>
+                @foreach (var level in MediaPriority.Options)
+                {
+                    <label>
+                        <input type="checkbox" checked="@Priorities.Contains(level)" @onchange="() => TogglePriority(level)" />
+                        <MediaPriorityBadge Value="level" />
+                    </label>
+                }
+            </fieldset>
+        }
         @if (ShowOwnershipFilter)
         {
             <label class="field-label">
@@ -148,6 +166,9 @@
 
     [Parameter] public string SelectedStatus { get; set; } = "all";
     [Parameter] public EventCallback<string> SelectedStatusChanged { get; set; }
+
+    [Parameter] public int[] Priorities { get; set; } = [];
+    [Parameter] public EventCallback<int[]> PrioritiesChanged { get; set; }
 
     [Parameter] public string SelectedSort { get; set; } = "recent";
     [Parameter] public EventCallback<string> SelectedSortChanged { get; set; }
@@ -185,6 +206,7 @@
     private bool HasActiveAdvancedFilters =>
         !string.IsNullOrWhiteSpace(GenreFilter)
         || !string.IsNullOrWhiteSpace(SourceFilter)
+        || Priorities.Length > 0
         || FromYear.HasValue
         || ToYear.HasValue
         || (!string.IsNullOrWhiteSpace(OwnershipFilter) && OwnershipFilter != "all");
@@ -254,8 +276,16 @@
         await OnFiltersUpdated.InvokeAsync();
     }
 
+    private async Task TogglePriority(int level)
+    {
+        int[] next = Priorities.Contains(level) ? Priorities.Where(p => p != level).ToArray() : [.. Priorities, level];
+        await PrioritiesChanged.InvokeAsync(next);
+        await OnFiltersUpdated.InvokeAsync();
+    }
+
     private async Task ClearAdvancedFilters()
     {
+        await PrioritiesChanged.InvokeAsync([]);
         GenreFilter = string.Empty;
         SourceFilter = string.Empty;
         FromYear = null;

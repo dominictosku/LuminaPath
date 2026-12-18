@@ -51,6 +51,7 @@ export function emptyCreateForm(): CreateMediaForm {
     libraryEntry: {
       status: 1,
       timeSpend: 0,
+      priority: 0,
       rating: null,
       startDate: null,
       endDate: null,

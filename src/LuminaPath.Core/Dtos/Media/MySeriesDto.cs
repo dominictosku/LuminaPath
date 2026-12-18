@@ -1,13 +1,10 @@
 using LuminaPath.Core.Enums;
-using LuminaPath.Core.Interfaces;
 using System.ComponentModel.DataAnnotations;
 
 namespace LuminaPath.Core.Dtos
 {
-    public class MySeriesDto : IBasicInfo
+    public class MySeriesDto : UserMediaDto
     {
-        public int Id { get; set; }
-
         [Range(1, 10)]
         public byte? Rating { get; set; }
 

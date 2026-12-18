@@ -149,11 +149,13 @@ public sealed class BrowseLibraryService
         => new()
         {
             Id = entry.Id,
+            Priority = entry.Priority,
             Rating = entry.Rating,
             StartDate = entry.StartDate,
             EndDate = entry.EndDate,
             Status = (int)entry.Status,
             TimeSpend = entry.TimeSpend,
+            PersonalNotes = entry.PersonalNotes,
             MyGameInfo = entry.MyGameInfo is null
                 ? null
                 : new BrowseGameInfoDto
@@ -166,6 +168,7 @@ public sealed class BrowseLibraryService
         => new()
         {
             Id = entry.Id,
+            Priority = entry.Priority,
             Rating = entry.Rating,
             StartDate = entry.StartDate,
             EndDate = entry.EndDate,

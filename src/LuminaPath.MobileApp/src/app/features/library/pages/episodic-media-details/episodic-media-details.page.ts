@@ -535,6 +535,7 @@ export class EpisodicMediaDetailsPage implements OnInit, OnChanges {
     const entry = this.libraryEntry;
     this.mediaStore.setLibraryEntry(mediaId, entry ? {
       id: entry.id,
+      priority: entry.priority,
       rating: entry.rating,
       startDate: entry.startDate,
       endDate: entry.endDate,

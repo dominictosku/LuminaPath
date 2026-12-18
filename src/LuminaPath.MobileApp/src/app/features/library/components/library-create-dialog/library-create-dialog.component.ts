@@ -1,3 +1,4 @@
+import { mediaPriorities } from '../../models/media-priority';
 import { ChangeDetectionStrategy, Component, computed, inject, input, model, output, signal } from '@angular/core';
 import { MediaDialogHeroComponent } from 'src/app/shared/components/media-dialog-hero/media-dialog-hero.component';
 import { FormsModule } from '@angular/forms';
@@ -38,6 +39,7 @@ import { CreateMediaForm } from './library-create-dialog.model';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class LibraryCreateDialogComponent {
+  readonly priorities = mediaPriorities;
   private readonly fileUpload = inject(FileUploadService);
 
   readonly isOpen = model<boolean>(false);

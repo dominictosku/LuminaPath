@@ -161,6 +161,13 @@ public abstract partial class MediaModelService<TMedia, TUserMedia> : GenericMod
             filter = filter.And(media => media.Source == source);
         }
 
+        var priorities = mediaFilter.SelectedPriorities();
+        if (userId != null && priorities.Length > 0)
+        {
+            filter = filter.And(media => EF.Property<IEnumerable<TUserMedia>>(media, UserLibraryNavigationName)
+                .Any(entry => entry.LuminaUserId == userId && priorities.Contains(entry.Priority)));
+        }
+
         if (mediaFilter.MyMedia && userId != null)
         {
             filter = filter.And(IsInUserLibrary(userId));
@@ -188,7 +195,19 @@ public abstract partial class MediaModelService<TMedia, TUserMedia> : GenericMod
 
     protected virtual IOrderedQueryable<TMedia> ApplyOrdering(IQueryable<TMedia> query, MediaFilter mediaFilter, string? userId)
     {
-        return mediaFilter.SortBy?.ToLowerInvariant() switch
+        var sort = mediaFilter.SortBy?.ToLowerInvariant();
+        if (userId != null && sort is "priority-asc" or "priority-desc")
+        {
+            var direction = sort == "priority-asc" ? 1 : -1;
+            return query.OrderBy(media => EF.Property<IEnumerable<TUserMedia>>(media, UserLibraryNavigationName)
+                    .Where(entry => entry.LuminaUserId == userId && entry.Priority > 0)
+                    .Select(entry => (int?)(entry.Priority * direction))
+                    .FirstOrDefault() ?? 5)
+                .ThenBy(media => media.Name)
+                .ThenBy(media => media.Id);
+        }
+
+        return sort switch
         {
             "title" => query.OrderBy(media => media.Name),
             "release-desc" => query.OrderByDescending(media => media.ReleaseDate).ThenBy(media => media.Name),

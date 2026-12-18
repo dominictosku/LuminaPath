@@ -10,6 +10,13 @@
           @if (errorMessage()) { <div class="dialog-notice" role="alert">{{ errorMessage() }}</div> }
           @if (game.description) { <p class="dialog-description">{{ game.description }}</p> }
           @if (!isEditing()) { <p class="dialog-hint">Save this title to your backlog. You can add progress and a rating later.</p> }
+          <label class="dialog-field">
+            <span>Priority</span>
+            <select name="priority" [ngModel]="form().priority ?? 0" [disabled]="isSaving()"
+              (ngModelChange)="form.update(f => ({ ...f, priority: $event }))">
+              @for (option of priorities; track option.value) { <option [ngValue]="option.value">{{ option.label }}</option> }
+            </select>
+          </label>
           <details class="tracking-details" [open]="isEditing()">
           <summary>Edit tracking details</summary>
           <div class="editor-stats">

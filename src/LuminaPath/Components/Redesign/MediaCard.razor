@@ -4,7 +4,7 @@
 <article class="media-card tilt"
          tabindex="0"
          role="button"
-         aria-label="@($"{Item.Title}, {Item.KindLabel}, {Item.StatusDisplayLabel}")"
+         aria-label="@Item.AccessibleLabel"
          @onclick="HandleClick"
          @onkeydown="HandleKeyDown">
     @if (Item.GetDisplayCoverUrl(IsAuthenticated) is { } coverUrl)
@@ -27,6 +27,10 @@
         <div class="card-status">
             <i class="@Item.StatusDotClass"></i>
             <span>@Item.StatusDisplayLabel</span>
+            @if (Item.InLibrary)
+            {
+                <MediaPriorityBadge Value="Item.Priority" />
+            }
         </div>
         @if (Item.ProgressPercent > 0)
         {

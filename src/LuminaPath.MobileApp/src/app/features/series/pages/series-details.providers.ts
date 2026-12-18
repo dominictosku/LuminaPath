@@ -51,6 +51,7 @@ function toView(series: Series): EpisodicMediaView {
       ? {
           id: series.mySeries.id,
           status: series.mySeries.status,
+          priority: series.mySeries.priority,
           rating: series.mySeries.rating,
           startDate: series.mySeries.startDate,
           endDate: series.mySeries.endDate,

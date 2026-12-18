@@ -98,6 +98,7 @@ public partial class ObjectMapper
         {
             Id = source.Id,
             Rating = source.Rating,
+            Priority = source.Priority ?? 0,
             StartDate = source.StartDate,
             EndDate = source.EndDate,
             Status = source.Status,
@@ -133,6 +134,7 @@ public partial class ObjectMapper
         {
             Id = source.Id,
             Rating = ToDtoRating(source.Rating),
+            Priority = source.Priority,
             StartDate = source.StartDate,
             EndDate = source.EndDate,
             Status = source.Status,

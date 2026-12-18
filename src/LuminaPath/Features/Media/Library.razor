@@ -33,6 +33,7 @@
     <MediaFilterBar @bind-SelectedKind="_selectedKind"
                     @bind-SearchQuery="_searchQuery"
                     @bind-SelectedStatus="_selectedStatus"
+                    @bind-Priorities="_priorities"
                     @bind-SelectedSort="_selectedSort"
                     @bind-GenreFilter="_genreFilter"
                     @bind-SourceFilter="_sourceFilter"
@@ -145,6 +146,7 @@
     private string _selectedKind = "all";
     private string _searchQuery = string.Empty;
     private string _selectedStatus = "all";
+    private int[] _priorities = [];
     private string _selectedSort = "recent";
     private string _genreFilter = string.Empty;
     private string _sourceFilter = string.Empty;
@@ -173,6 +175,11 @@
         if (_selectedKind != "all")
         {
             query = query.Where(i => string.Equals(i.Kind, _selectedKind, StringComparison.OrdinalIgnoreCase));
+        }
+
+        if (_priorities.Length > 0)
+        {
+            query = query.Where(item => _priorities.Contains(item.Priority));
         }
 
         if (_selectedStatus != "all")
@@ -217,6 +224,8 @@
         query = _selectedSort switch
         {
             "title" => query.OrderBy(i => i.Title),
+            "priority-asc" => query.OrderBy(i => i.Priority == 0).ThenBy(i => i.Priority).ThenBy(i => i.Title),
+            "priority-desc" => query.OrderBy(i => i.Priority == 0).ThenByDescending(i => i.Priority).ThenBy(i => i.Title),
             "rating" => query.OrderByDescending(i => i.Rating ?? 0).ThenBy(i => i.Title),
             "hours" => query.OrderByDescending(i => i.TotalHours).ThenBy(i => i.Title),
             "release" => query.OrderByDescending(i => i.ReleaseDate).ThenBy(i => i.Title),

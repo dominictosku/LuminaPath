@@ -139,6 +139,7 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
   filteredGames = signal<MediaItem[]>([]);
   searchTerm = '';
   ownershipFilter: OwnershipFilter = this.isDiscover ? 'all' : 'mine';
+  priorities: number[] = [];
   statusFilter = 'all';
   platformFilter = 'all';
   releaseDateFilter: ReleaseDateFilter = 'all';
@@ -202,6 +203,8 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
     { label: 'Title A-Z', value: 'title' },
     { label: 'Newest release', value: 'release-desc' },
     { label: 'Oldest release', value: 'release-asc' },
+    { label: 'Priority: highest first', value: 'priority-asc' },
+    { label: 'Priority: lowest first', value: 'priority-desc' },
     { label: 'Highest rating', value: 'rating-desc' },
     { label: 'Most tracked hours', value: 'tracked-desc' },
     { label: 'Least remaining', value: 'remaining-asc' },
@@ -418,6 +421,7 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
   clearFilters(apply = true) {
     this.searchTerm = '';
     this.ownershipFilter = this.isDiscover ? 'all' : 'mine';
+    this.priorities = [];
     this.statusFilter = 'all';
     this.platformFilter = 'all';
     this.releaseDateFilter = 'all';
@@ -461,6 +465,8 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
   applyPreset(preset: LibraryFilterPreset): void {
     this.searchTerm = preset.searchTerm ?? '';
     this.ownershipFilter = this.isDiscover ? 'all' : 'mine';
+    this.priorities = !this.isDiscover && Array.isArray(preset.priorities)
+      ? preset.priorities.filter(p => Number.isInteger(p) && p >= 0 && p <= 4) : [];
     this.statusFilter = this.isDiscover ? 'all' : preset.statusFilter ?? 'all';
     this.platformFilter = preset.platformFilter ?? 'all';
     this.releaseDateFilter = preset.releaseDateFilter ?? 'all';
@@ -523,6 +529,9 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
     try {
       if (existingMyGame) {
         await this.mediaStore.updateLibraryEntry(existingMyGame.id, game.id, details);
+        if (this.priorities.length || this.sortMode.startsWith('priority-')) {
+          this.loadGames();
+        }
         this.successMessage = `${game.name} was saved.`;
       } else {
         await this.mediaStore.addToLibrary(game.id, details);
@@ -580,7 +589,7 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
   }
 
   get hasActiveFilters(): boolean {
-    return !!this.searchTerm.trim() || this.statusFilter !== 'all' || this.platformFilter !== 'all'
+    return this.priorities.length > 0 || !!this.searchTerm.trim() || this.statusFilter !== 'all' || this.platformFilter !== 'all'
       || this.releaseDateFilter !== 'all' || this.smartFilter !== 'none';
   }
 
@@ -725,6 +734,7 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
     return {
       searchTerm: this.searchTerm,
       ownershipFilter: this.ownershipFilter,
+      priorities: this.priorities,
       statusFilter: this.statusFilter,
       platformFilter: this.platformFilter,
       releaseDateFilter: this.releaseDateFilter,

@@ -50,6 +50,7 @@ function toView(anime: Anime): EpisodicMediaView {
       ? {
           id: anime.myAnimes.id,
           status: anime.myAnimes.status,
+          priority: anime.myAnimes.priority,
           rating: anime.myAnimes.rating,
           startDate: anime.myAnimes.startDate,
           endDate: anime.myAnimes.endDate,

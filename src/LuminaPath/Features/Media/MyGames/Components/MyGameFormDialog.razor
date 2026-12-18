@@ -24,7 +24,7 @@
 							<MudText Typo="Typo.body2" Class="mud-text-secondary">@SelectedGameDetail</MudText>
 							<div class="selected-game-meta">
 								<span>@EnumLabel(Model.Status)</span>
-								<span>Priority @PriorityText</span>
+								<span>Priority @MediaPriority.Label(Model.Priority)</span>
 								<span>@RatingText</span>
 							</div>
 						</div>
@@ -53,7 +53,7 @@
 					</MudSelect>
 				</MudItem>
 				<MudItem xs="12" sm="6">
-					<GamePrioritySelect @bind-Value="Model.Priority" />
+					<MediaPrioritySelect @bind-Value="Model.Priority" />
 				</MudItem>
 				<MudItem xs="12">
 					<GameRatingScale @bind-Value="Model.Rating" />
@@ -123,7 +123,6 @@
 	private double ManualHours => Model.TimeSpend ?? 0;
 	private double ThirdPartyHours => Model.MyGameInfo?.TrackedHours ?? 0;
 	private double TotalPlayedHours => ManualHours + ThirdPartyHours;
-	private string PriorityText => Model.Priority is >= 1 and <= 4 ? Model.Priority.ToString() : "3";
 	private string RatingText => Model.Rating is null ? "Not rated" : $"{Model.Rating}/10";
 	private bool HasThirdPartyPlayData => Model.MyGameInfo is not null
 		&& (Model.MyGameInfo.TrackedHours > 0
@@ -131,14 +130,6 @@
 			|| Model.MyGameInfo.LastPlayed != default);
 
 	private MudForm? _form;
-
-	protected override void OnInitialized()
-	{
-		if (Model.Priority is < 1 or > 4)
-		{
-			Model.Priority = 3;
-		}
-	}
 
 	public override async Task Submit()
 	{

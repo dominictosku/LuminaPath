@@ -64,6 +64,7 @@ export function buildPageFilter(
   filter.SearchString = state.searchTerm.trim();
   filter.Ownership = state.ownershipFilter;
   filter.SortBy = state.sortMode;
+  filter.Priorities = state.priorities ?? [];
   filter.SmartFilter = state.smartFilter;
   const range = releaseDateRange(state, now);
   filter.From = range.from;

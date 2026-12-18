@@ -87,6 +87,7 @@ export class LibraryCatalogCreator {
         await this.mediaStore.addToLibrary(created.id, {
           status: this.form.libraryEntry.status,
           timeSpend: this.form.libraryEntry.timeSpend ?? 0,
+          priority: this.form.libraryEntry.priority,
           rating: this.form.libraryEntry.rating,
           startDate: normalizeIsoDate(this.form.libraryEntry.startDate),
           endDate: normalizeIsoDate(this.form.libraryEntry.endDate),

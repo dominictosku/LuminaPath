@@ -1842,6 +1842,7 @@ export interface paths {
                     MinPlaytime?: number | string;
                     MaxPlaytime?: number | string;
                     Priority?: number | string;
+                    Priorities?: (number | string)[];
                     MinRating?: number | string;
                     MinPlayedHours?: number | string;
                     OnlyWithRemainingHours?: boolean;
@@ -2166,6 +2167,7 @@ export interface paths {
                     MinPlaytime?: number | string;
                     MaxPlaytime?: number | string;
                     Priority?: number | string;
+                    Priorities?: (number | string)[];
                     MinRating?: number | string;
                     MinPlayedHours?: number | string;
                     OnlyWithRemainingHours?: boolean;
@@ -2489,6 +2491,7 @@ export interface paths {
                     MinPlaytime?: number | string;
                     MaxPlaytime?: number | string;
                     Priority?: number | string;
+                    Priorities?: (number | string)[];
                     MinRating?: number | string;
                     MinPlayedHours?: number | string;
                     OnlyWithRemainingHours?: boolean;
@@ -2910,6 +2913,7 @@ export interface paths {
                     MinPlaytime?: number | string;
                     MaxPlaytime?: number | string;
                     Priority?: number | string;
+                    Priorities?: (number | string)[];
                     MinRating?: number | string;
                     MinPlayedHours?: number | string;
                     OnlyWithRemainingHours?: boolean;
@@ -3325,6 +3329,7 @@ export interface paths {
                     MinPlaytime?: number | string;
                     MaxPlaytime?: number | string;
                     Priority?: number | string;
+                    Priorities?: (number | string)[];
                     MinRating?: number | string;
                     MinPlayedHours?: number | string;
                     OnlyWithRemainingHours?: boolean;
@@ -3608,6 +3613,7 @@ export interface paths {
                     MinPlaytime?: number | string;
                     MaxPlaytime?: number | string;
                     Priority?: number | string;
+                    Priorities?: (number | string)[];
                     MinRating?: number | string;
                     MinPlayedHours?: number | string;
                     OnlyWithRemainingHours?: boolean;
@@ -3852,6 +3858,7 @@ export interface paths {
                     MinPlaytime?: number | string;
                     MaxPlaytime?: number | string;
                     Priority?: number | string;
+                    Priorities?: (number | string)[];
                     MinRating?: number | string;
                     MinPlayedHours?: number | string;
                     OnlyWithRemainingHours?: boolean;
@@ -4096,6 +4103,7 @@ export interface paths {
                     MinPlaytime?: number | string;
                     MaxPlaytime?: number | string;
                     Priority?: number | string;
+                    Priorities?: (number | string)[];
                     MinRating?: number | string;
                     MinPlayedHours?: number | string;
                     OnlyWithRemainingHours?: boolean;
@@ -5448,6 +5456,9 @@ export interface components {
         BrowseUserEntryDto: {
             /** Format: int32 */
             id?: number | string;
+            /** Format: int32 */
+            priority?: number | string;
+            personalNotes?: null | string;
             /** Format: int16 */
             rating?: null | number | string;
             /** Format: date-time */
@@ -5981,8 +5992,6 @@ export interface components {
             image?: null | components["schemas"]["Document"];
         };
         MyAnimeDto: {
-            /** Format: int32 */
-            id?: number | string;
             /** Format: uint8 */
             rating?: null | number | string;
             /** Format: date-time */
@@ -5999,6 +6008,10 @@ export interface components {
             currentWatchTimeMinutes?: null | number | string;
             /** Format: int32 */
             currentEpisode?: null | number | string;
+            /** Format: int32 */
+            id?: number | string;
+            /** Format: int32 */
+            priority?: null | number | string;
         };
         MyGame: {
             /** Format: int32 */
@@ -6026,8 +6039,6 @@ export interface components {
             luminaUserId: string;
         };
         MyGameDto: {
-            /** Format: int32 */
-            id?: number | string;
             /** Format: uint8 */
             rating?: null | number | string;
             /** Format: date-time */
@@ -6042,6 +6053,10 @@ export interface components {
             personalNotes?: null | string;
             game?: null | components["schemas"]["GamesNoIncludeDto"];
             myGameInfo?: null | components["schemas"]["MyGameInfo"];
+            /** Format: int32 */
+            id?: number | string;
+            /** Format: int32 */
+            priority?: null | number | string;
         };
         MyGameInfo: {
             /** Format: int32 */
@@ -6057,8 +6072,6 @@ export interface components {
             lastPlayed?: string;
         };
         MyMovieDto: {
-            /** Format: int32 */
-            id?: number | string;
             /** Format: uint8 */
             rating?: null | number | string;
             /** Format: date-time */
@@ -6073,10 +6086,12 @@ export interface components {
             movie?: null | components["schemas"]["MoviesNoIncludeDto"];
             /** Format: int32 */
             currentWatchTimeMinutes?: null | number | string;
-        };
-        MySeriesDto: {
             /** Format: int32 */
             id?: number | string;
+            /** Format: int32 */
+            priority?: null | number | string;
+        };
+        MySeriesDto: {
             /** Format: uint8 */
             rating?: null | number | string;
             /** Format: date-time */
@@ -6093,6 +6108,10 @@ export interface components {
             currentWatchTimeMinutes?: null | number | string;
             /** Format: int32 */
             currentEpisode?: null | number | string;
+            /** Format: int32 */
+            id?: number | string;
+            /** Format: int32 */
+            priority?: null | number | string;
         };
         PaginatedResultOfAnimesDto: {
             data?: components["schemas"]["AnimesDto"][];

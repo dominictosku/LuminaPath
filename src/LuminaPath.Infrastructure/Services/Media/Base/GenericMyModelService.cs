@@ -70,6 +70,18 @@ namespace LuminaPath.Infrastructure.Services.ModelServices.Base
             await using var dbContext = await GetDbContextAsync();
             IQueryable<TEntity> entities = GetEntities(dbContext).AsNoTracking();
             // Release dates can be equal or absent across page boundaries.
+            var priorities = mediaFilter.SelectedPriorities();
+            if (priorities.Length > 0)
+            {
+                entities = entities.Where(entry => priorities.Contains(entry.Priority));
+            }
+
+            if (mediaFilter.SortBy is "priority-asc" or "priority-desc")
+            {
+                var direction = mediaFilter.SortBy == "priority-asc" ? 1 : -1;
+                orderBy = query => query.OrderBy(entry => entry.Priority == 0 ? 5 : direction * entry.Priority);
+            }
+
             var sort = orderBy ?? DefaultOrderBy;
             entities = PrepareEntity(entities, filter, query => sort(query).ThenBy(item => item.Id), includes);
 
@@ -124,7 +136,10 @@ namespace LuminaPath.Infrastructure.Services.ModelServices.Base
             return viewModel;
         }
 
-        public async Task<Result<TEntity, FailedResult>> PutAsync(TEntity viewModel, ILuminaUser? user)
+        public Task<Result<TEntity, FailedResult>> PutAsync(TEntity viewModel, ILuminaUser? user)
+            => PutAsync(viewModel, user, preservePriority: false);
+
+        public async Task<Result<TEntity, FailedResult>> PutAsync(TEntity viewModel, ILuminaUser? user, bool preservePriority)
         {
             if (user == null)
                 return new FailedResult("User not found, please login");
@@ -147,6 +162,10 @@ namespace LuminaPath.Infrastructure.Services.ModelServices.Base
             // values onto the tracked entity so detached navigations cannot be
             // overposted or clobbered.
             viewModel.LuminaUserId = existing.LuminaUserId;
+            if (preservePriority)
+            {
+                viewModel.Priority = existing.Priority;
+            }
             await PrepareForSaveAsync(dbContext, viewModel, user);
             dbContext.Entry(existing).CurrentValues.SetValues(viewModel);
 

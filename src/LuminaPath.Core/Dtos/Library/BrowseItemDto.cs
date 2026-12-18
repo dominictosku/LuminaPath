@@ -37,6 +37,10 @@ namespace LuminaPath.Core.Dtos
     {
         public int Id { get; set; }
 
+        public int Priority { get; set; }
+
+        public string? PersonalNotes { get; set; }
+
         public short? Rating { get; set; }
 
         public DateTime? StartDate { get; set; }

@@ -25,7 +25,7 @@
                         }
                     </MudSelect>
                 </MudItem>
-                <MudItem xs="12" sm="6">
+                <MudItem xs="12" sm="4">
                     <MudSelect @bind-Value="Model.Status" Label="Status" Variant="Variant.Outlined">
                         @foreach (var status in Enum.GetValues(typeof(MediaStatus)).Cast<MediaStatus>())
                         {
@@ -33,10 +33,10 @@
                         }
                     </MudSelect>
                 </MudItem>
-                <MudItem xs="12" sm="3">
-                    <MudNumericField T="int" @bind-Value="Model.Priority" Label="Priority" Min="1" Max="4" Variant="Variant.Outlined" />
+                <MudItem xs="12" sm="4">
+                    <MediaPrioritySelect @bind-Value="Model.Priority" />
                 </MudItem>
-                <MudItem xs="12" sm="3">
+                <MudItem xs="12" sm="4">
                     <MudNumericField T="short?" @bind-Value="Model.Rating" Label="Rating" Min="@((short?)1)" Max="@((short?)10)" Variant="Variant.Outlined" />
                 </MudItem>
                 <MudItem xs="12" sm="6">

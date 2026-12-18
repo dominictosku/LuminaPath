@@ -262,6 +262,13 @@
               }
 
               <label class="dialog-field create-dialog__field">
+                <span>Priority</span>
+                <select name="libPriority" [ngModel]="form().libraryEntry.priority ?? 0"
+                  (ngModelChange)="form.update(f => ({ ...f, libraryEntry: { ...f.libraryEntry, priority: $event } }))">
+                  @for (option of priorities; track option.value) { <option [ngValue]="option.value">{{ option.label }}</option> }
+                </select>
+              </label>
+              <label class="dialog-field create-dialog__field">
                 <span>Rating</span>
                 <input
                   type="number"

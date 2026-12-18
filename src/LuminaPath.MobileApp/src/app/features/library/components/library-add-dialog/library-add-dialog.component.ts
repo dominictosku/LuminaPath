@@ -1,3 +1,4 @@
+import { mediaPriorities } from '../../models/media-priority';
 import { ChangeDetectionStrategy, Component, inject, input, model, output, viewChild } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { MediaDialogHeroComponent } from 'src/app/shared/components/media-dialog-hero/media-dialog-hero.component';
@@ -28,6 +29,7 @@ import { MediaLibraryViewService } from '../../services/media-library-view.servi
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class LibraryAddDialogComponent {
+  readonly priorities = mediaPriorities;
   readonly view = inject(MediaLibraryViewService);
 
   readonly isOpen = model<boolean>(false);

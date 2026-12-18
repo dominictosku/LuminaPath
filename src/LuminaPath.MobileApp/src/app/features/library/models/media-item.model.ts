@@ -4,6 +4,7 @@ export type MediaKind = 'games' | 'animes' | 'movies' | 'series';
 
 export interface UserMediaEntry {
   id: number;
+  priority?: number | null;
   rating: number | null;
   startDate: Date | string | null;
   endDate: Date | string | null;

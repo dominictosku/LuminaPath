@@ -344,6 +344,27 @@ describe('LibraryPage', () => {
     expect(mediaLibrary.getAll).toHaveBeenCalledTimes(2);
   });
 
+  it('combines priority filters with ordering, saves them in a preset and resets them', async () => {
+    await configure(of(pageOf([])));
+    fixture.detectChanges();
+    component.priorities = [0, 1];
+    component.applyFilters();
+    expect(component.priorities).toEqual([0, 1]);
+    expect(component.hasActiveFilters).toBe(true);
+    expect(mediaLibrary.getAll.mock.lastCall![0]?.Priorities).toEqual([0, 1]);
+    component.sortMode = 'priority-desc';
+    component.presetName = 'Priority selection';
+    component.saveCurrentPreset();
+    component.clearFilters(false);
+    expect(component.priorities).toEqual([]);
+    component.applyPreset(component.savedPresets[0]);
+    expect(mediaLibrary.getAll.mock.lastCall![0]).toMatchObject({
+      Priorities: [0, 1], SortBy: 'priority-desc', Paging: { PageIndex: 1 },
+    });
+    component.applyPreset({ ...component.savedPresets[0], priorities: undefined });
+    expect(component.priorities).toEqual([]);
+  });
+
   it('submitAddGame calls addToLibrary for a catalog game and updates state on success', async () => {
     const game = makeGame({ id: 7, name: 'Hades' });
     await configure(of(pageOf([game])));

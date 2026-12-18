@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, OnDestroy, effect, input, model, output } from '@angular/core';
+import { mediaPriorities, priorityLabel } from '../../models/media-priority';
 import { FormsModule } from '@angular/forms';
 import { IonButton, IonIcon } from '@ionic/angular/standalone';
 import { MediaFilterTabsComponent, MediaFilterTab } from 'src/app/shared/components/media-filter-tabs/media-filter-tabs.component';
@@ -39,6 +40,9 @@ export class LibraryToolbarComponent implements OnDestroy {
   readonly searchTerm = model<string>('');
   readonly viewMode = model<ViewMode>('grid');
   readonly ownershipFilter = model<OwnershipFilter>('all');
+  readonly priorityOptions = mediaPriorities;
+  readonly priorityLabel = priorityLabel;
+  readonly priorities = model<number[]>([]);
   readonly statusFilter = model<string>('all');
   readonly platformFilter = model<string>('all');
   readonly releaseDateFilter = model<ReleaseDateFilter>('all');
@@ -111,6 +115,12 @@ export class LibraryToolbarComponent implements OnDestroy {
 
   onCustomReleaseDateChange(): void {
     if (this.releaseDateFilter() !== 'custom') return;
+    this.apply.emit();
+  }
+
+  togglePriority(value: number): void {
+    this.priorities.update(current => current.includes(value)
+      ? current.filter(p => p !== value) : [...current, value].sort());
     this.apply.emit();
   }
 

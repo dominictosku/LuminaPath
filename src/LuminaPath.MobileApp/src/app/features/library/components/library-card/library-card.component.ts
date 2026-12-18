@@ -6,12 +6,14 @@ import { mediaImageUrl } from 'src/app/shared/utils/media-url';
 import { MediaItem } from '../../models/media-item.model';
 import { MediaLibraryViewService } from '../../services/media-library-view.service';
 
+import { MediaPriorityBadgeComponent } from '../media-priority-badge/media-priority-badge.component';
+
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-library-card',
   templateUrl: './library-card.component.html',
   styleUrls: ['./library-card.component.scss'],
-  imports: [MediaPosterComponent],
+  imports: [MediaPriorityBadgeComponent, MediaPosterComponent],
 })
 export class LibraryCardComponent {
   readonly view = inject(MediaLibraryViewService);

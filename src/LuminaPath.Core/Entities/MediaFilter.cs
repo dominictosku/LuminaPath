@@ -16,6 +16,8 @@ namespace LuminaPath.Core.Entities
         public int? MinPlaytime { get; set; }
         public int? MaxPlaytime { get; set; }
         public int? Priority { get; set; }
+        public int[] Priorities { get; set; } = [];
+
         public short? MinRating { get; set; }
         public double? MinPlayedHours { get; set; }
         public bool OnlyWithRemainingHours { get; set; }
@@ -25,5 +27,8 @@ namespace LuminaPath.Core.Entities
         public bool MyMedia { get; set; }
         public bool IncludeChildren { get; set; }
         public Paging Paging { get; set; } = new Paging();
+
+        public int[] SelectedPriorities() =>
+            Priorities is { Length: > 0 } ? Priorities : Priority is int value ? [value] : [];
     }
 }

@@ -40,7 +40,11 @@
               [status]="browseStatus(item)" [progress]="browseProgress(item)" [disabled]="isAdding(item)"
               [actionIcon]="hasLibraryEntry(item) ? 'create-outline' : 'add-outline'"
               [actionLabel]="(hasLibraryEntry(item) ? 'Edit ' : 'Add ') + item.name"
-              (open)="openLibraryDialog(item)" (action)="openLibraryDialog(item)" />
+              (open)="openLibraryDialog(item)" (action)="openLibraryDialog(item)">
+              @if (item.libraryEntry) {
+                <app-media-priority-badge [value]="item.libraryEntry.priority" />
+              }
+            </app-media-poster>
           }
         </div>
         @if (!visibleItems.length) {

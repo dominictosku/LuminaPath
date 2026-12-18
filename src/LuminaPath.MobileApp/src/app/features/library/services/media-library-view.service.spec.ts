@@ -29,6 +29,21 @@ describe('MediaLibraryViewService', () => {
     service = TestBed.inject(MediaLibraryViewService);
   });
 
+  it('edits and clears priorities without rounding watch progress or dropping notes', () => {
+    for (const kind of ['games', 'movies', 'animes', 'series'] as const) {
+      const item = mediaItem({ kind, libraryEntry: {
+        id: 1, status: 1, priority: 4, rating: 7, timeSpend: 1.25,
+        startDate: null, endDate: null, currentWatchTimeMinutes: 75, personalNotes: 'Keep',
+      } });
+      const draft = service.createLibraryForm(item, mode(kind));
+      expect(draft.priority).toBe(4);
+      draft.priority = 0;
+      expect(service.toLibraryEntryDetails(draft, mode(kind))).toMatchObject({
+        priority: 0, timeSpend: 1.25, personalNotes: 'Keep',
+      });
+    }
+  });
+
   it('uses episode labels and watch-time estimates for series', () => {
     const item = mediaItem({
       expectedWatchTimeMinutes: 250,

@@ -6,6 +6,19 @@ import { MediaItem } from '../../models/media-item.model';
 const item: MediaItem = { id: 1, name: 'A story', kind: 'games', image: null, genre: '', description: '', releaseDate: null, libraryEntry: null };
 
 describe('LibraryCardComponent interactions', () => {
+  it('shows priority on owned titles and keeps Unset distinct from Critical', () => {
+    const fixture = TestBed.createComponent(LibraryCardComponent);
+    fixture.componentRef.setInput('mediaMode', MEDIA_MODE_OPTIONS[0]);
+    for (const [priority, label] of [[1, '1 · Critical'], [4, '4 · Low'], [0, 'Unset']] as const) {
+      fixture.componentRef.setInput('item', { ...item, libraryEntry: { id: 1, priority, status: 1 } });
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('app-media-priority-badge').textContent).toContain(label);
+    }
+    fixture.componentRef.setInput('item', item);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('app-media-priority-badge')).toBeNull();
+  });
+
   it('opens details from the poster and tracking from the separate action', () => {
     const fixture = TestBed.createComponent(LibraryCardComponent);
     fixture.componentRef.setInput('item', item);

@@ -6,12 +6,14 @@ import { mediaImageUrl } from 'src/app/shared/utils/media-url';
 import { MediaItem } from '../../models/media-item.model';
 import { MediaLibraryViewService } from '../../services/media-library-view.service';
 
+import { MediaPriorityBadgeComponent } from '../media-priority-badge/media-priority-badge.component';
+
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-library-list-row',
   templateUrl: './library-list-row.component.html',
   styleUrls: ['./library-list-row.component.scss'],
-  imports: [IonBadge, IonButton, IonIcon],
+  imports: [MediaPriorityBadgeComponent, IonBadge, IonButton, IonIcon],
 })
 export class LibraryListRowComponent {
   readonly view = inject(MediaLibraryViewService);

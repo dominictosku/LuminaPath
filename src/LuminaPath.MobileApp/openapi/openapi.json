@@ -1691,6 +1691,21 @@
             }
           },
           {
+            "name": "Priorities",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "pattern": "^-?(?:0|[1-9]\\d*)$",
+                "type": [
+                  "integer",
+                  "string"
+                ],
+                "format": "int32"
+              }
+            }
+          },
+          {
             "name": "MinRating",
             "in": "query",
             "schema": {
@@ -2317,6 +2332,21 @@
             }
           },
           {
+            "name": "Priorities",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "pattern": "^-?(?:0|[1-9]\\d*)$",
+                "type": [
+                  "integer",
+                  "string"
+                ],
+                "format": "int32"
+              }
+            }
+          },
+          {
             "name": "MinRating",
             "in": "query",
             "schema": {
@@ -2919,6 +2949,21 @@
                 "string"
               ],
               "format": "int32"
+            }
+          },
+          {
+            "name": "Priorities",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "pattern": "^-?(?:0|[1-9]\\d*)$",
+                "type": [
+                  "integer",
+                  "string"
+                ],
+                "format": "int32"
+              }
             }
           },
           {
@@ -3704,6 +3749,21 @@
             }
           },
           {
+            "name": "Priorities",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "pattern": "^-?(?:0|[1-9]\\d*)$",
+                "type": [
+                  "integer",
+                  "string"
+                ],
+                "format": "int32"
+              }
+            }
+          },
+          {
             "name": "MinRating",
             "in": "query",
             "schema": {
@@ -4461,6 +4521,21 @@
             }
           },
           {
+            "name": "Priorities",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "pattern": "^-?(?:0|[1-9]\\d*)$",
+                "type": [
+                  "integer",
+                  "string"
+                ],
+                "format": "int32"
+              }
+            }
+          },
+          {
             "name": "MinRating",
             "in": "query",
             "schema": {
@@ -5029,6 +5104,21 @@
             }
           },
           {
+            "name": "Priorities",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "pattern": "^-?(?:0|[1-9]\\d*)$",
+                "type": [
+                  "integer",
+                  "string"
+                ],
+                "format": "int32"
+              }
+            }
+          },
+          {
             "name": "MinRating",
             "in": "query",
             "schema": {
@@ -5547,6 +5637,21 @@
             }
           },
           {
+            "name": "Priorities",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "pattern": "^-?(?:0|[1-9]\\d*)$",
+                "type": [
+                  "integer",
+                  "string"
+                ],
+                "format": "int32"
+              }
+            }
+          },
+          {
             "name": "MinRating",
             "in": "query",
             "schema": {
@@ -6062,6 +6167,21 @@
                 "string"
               ],
               "format": "int32"
+            }
+          },
+          {
+            "name": "Priorities",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "pattern": "^-?(?:0|[1-9]\\d*)$",
+                "type": [
+                  "integer",
+                  "string"
+                ],
+                "format": "int32"
+              }
             }
           },
           {
@@ -8065,6 +8185,20 @@
               "string"
             ],
             "format": "int32"
+          },
+          "priority": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "personalNotes": {
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "rating": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
@@ -10273,14 +10407,6 @@
       "MyAnimeDto": {
         "type": "object",
         "properties": {
-          "id": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "format": "int32"
-          },
           "rating": {
             "maximum": 10,
             "minimum": 1,
@@ -10346,6 +10472,25 @@
             "format": "int32"
           },
           "currentEpisode": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "priority": {
+            "maximum": 4,
+            "minimum": 0,
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
               "null",
@@ -10447,7 +10592,7 @@
           },
           "priority": {
             "maximum": 4,
-            "minimum": 1,
+            "minimum": 0,
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
               "integer",
@@ -10486,14 +10631,6 @@
       "MyGameDto": {
         "type": "object",
         "properties": {
-          "id": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "format": "int32"
-          },
           "rating": {
             "maximum": 10,
             "minimum": 1,
@@ -10564,6 +10701,25 @@
                 "$ref": "#/components/schemas/MyGameInfo"
               }
             ]
+          },
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "priority": {
+            "maximum": 4,
+            "minimum": 0,
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -10617,14 +10773,6 @@
       "MyMovieDto": {
         "type": "object",
         "properties": {
-          "id": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "format": "int32"
-          },
           "rating": {
             "maximum": 10,
             "minimum": 1,
@@ -10688,12 +10836,7 @@
               "string"
             ],
             "format": "int32"
-          }
-        }
-      },
-      "MySeriesDto": {
-        "type": "object",
-        "properties": {
+          },
           "id": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
@@ -10702,6 +10845,22 @@
             ],
             "format": "int32"
           },
+          "priority": {
+            "maximum": 4,
+            "minimum": 0,
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "MySeriesDto": {
+        "type": "object",
+        "properties": {
           "rating": {
             "maximum": 10,
             "minimum": 1,
@@ -10767,6 +10926,25 @@
             "format": "int32"
           },
           "currentEpisode": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "priority": {
+            "maximum": 4,
+            "minimum": 0,
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
               "null",

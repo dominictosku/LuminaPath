@@ -52,6 +52,7 @@ public class BrowseLibraryServiceTests
                     GameId = 1,
                     LuminaUserId = "viewer",
                     Status = GameStatus.Playing,
+                    Priority = 2,
                     Rating = 8,
                     TimeSpend = 12,
                     MyGameInfo = new MyGameInfo
@@ -88,6 +89,7 @@ public class BrowseLibraryServiceTests
                 Assert.Equal(40, older.Playtime);
                 Assert.NotNull(older.LibraryEntry);
                 Assert.Equal((int)GameStatus.Playing, older.LibraryEntry!.Status);
+                Assert.Equal(2, older.LibraryEntry.Priority);
                 Assert.Equal(5.5, older.LibraryEntry.MyGameInfo?.TrackedHours);
             });
     }

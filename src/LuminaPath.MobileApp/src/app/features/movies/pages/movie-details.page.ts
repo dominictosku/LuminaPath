@@ -256,6 +256,7 @@ export class MovieDetailsPage implements OnInit, OnChanges {
     const entry = this.movie?.myMovies ?? null;
     this.mediaStore.setLibraryEntry(movieId, entry ? {
       id: entry.id,
+      priority: entry.priority,
       rating: entry.rating,
       startDate: entry.startDate,
       endDate: entry.endDate,

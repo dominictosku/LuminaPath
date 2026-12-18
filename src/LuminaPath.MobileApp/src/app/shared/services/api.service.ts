@@ -78,6 +78,10 @@ export class ApiService<T> {
       params = params.set('platform', String(mediaFilter.Platform));
     }
 
+    for (const priority of mediaFilter.Priorities ?? []) {
+      params = params.append('priorities', priority);
+    }
+
     if (mediaFilter.Ownership) {
       params = params.set('ownership', mediaFilter.Ownership);
     }

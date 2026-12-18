@@ -178,6 +178,7 @@ export class MediaLibraryFacade {
 
     return {
       id: entry.id,
+      priority: entry.priority,
       rating: entry.rating,
       startDate: entry.startDate,
       endDate: entry.endDate,

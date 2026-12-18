@@ -174,7 +174,7 @@
                                 </MudItem>
 
                                 <MudItem xs="12" sm="4">
-                                    <MudNumericField T="int" Label="Priority" @bind-Value="_myAnime.Priority" Min="1" Max="4" Variant="Variant.Outlined" />
+                                    <MediaPrioritySelect @bind-Value="_myAnime.Priority" />
                                 </MudItem>
 
                                 <MudItem xs="12" sm="4">
@@ -226,7 +226,7 @@
     private readonly string _placeholderCover = "/Images/Placeholder.png";
     private List<string> animes = new();
     private bool _createMyAnime;
-    private MyAnime _myAnime = new() { StartDate = DateTime.Today, Status = MediaStatus.Planned, Priority = 1 };
+    private MyAnime _myAnime = new() { StartDate = DateTime.Today, Status = MediaStatus.Planned };
     private string? newGenre;
 
     private string PreviewTitle => string.IsNullOrWhiteSpace(Model.Name) ? "Untitled anime" : Model.Name;

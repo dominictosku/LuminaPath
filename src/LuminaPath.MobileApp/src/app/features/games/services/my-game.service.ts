@@ -10,6 +10,7 @@ export type AddMyGameRequest = {
   gameId: number;
   status: number;
   timeSpend: number | null;
+  priority?: number | null;
   rating?: number | null;
   startDate?: Date | string | null;
   endDate?: Date | string | null;

@@ -11,7 +11,7 @@
       <span class="media-kind"><ion-icon [name]="icon()" aria-hidden="true" />{{ kind() }}</span>
       @if (status()) {
         <span class="poster-bottom">
-          <span class="poster-status"><i></i>{{ status() }}</span>
+          <span class="poster-status"><i></i>{{ status() }}<ng-content /></span>
           @if (progress() !== null) {
             <span class="progress" role="progressbar" [attr.aria-label]="title() + ' progress'"
               [attr.aria-valuenow]="progress()" aria-valuemin="0" aria-valuemax="100">

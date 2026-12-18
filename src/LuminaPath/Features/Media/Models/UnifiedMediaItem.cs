@@ -26,7 +26,7 @@ public sealed class UnifiedMediaItem
     public GameStatus? GameStatus { get; set; }
     public MediaStatus? MediaStatus { get; set; }
     public short? Rating { get; set; }
-    public int Priority { get; set; } = 1;
+    public int Priority { get; set; }
     public string? PersonalNotes { get; set; }
 
     // Playtime / Watch time separation (Manual vs Tracked)
@@ -112,6 +112,10 @@ public sealed class UnifiedMediaItem
     public bool IsActiveJourney => InLibrary && (NormalizedStatus == "playing" || NormalizedStatus == "watching");
 
     public bool IsCompleted => InLibrary && NormalizedStatus == "completed";
+
+    public string AccessibleLabel => InLibrary
+        ? $"{Title}, {KindLabel}, {StatusDisplayLabel}, priority {MediaPriority.Label(Priority)}"
+        : $"{Title}, {KindLabel}, {StatusDisplayLabel}";
 
     public string StatusDisplayLabel
     {
@@ -263,7 +267,7 @@ public sealed class UnifiedMediaItem
             CoverUrl = ResolveCoverUrl(game.Image?.Url ?? game.Image?.Path ?? myGame?.Game?.Image?.Url ?? myGame?.Game?.Image?.Path),
             GameStatus = myGame?.Status,
             Rating = myGame?.Rating,
-            Priority = myGame?.Priority is > 0 ? myGame.Priority : 1,
+            Priority = myGame?.Priority ?? 0,
             PersonalNotes = myGame?.PersonalNotes,
             ManualHours = manual,
             TrackedHours = tracked,
@@ -299,7 +303,7 @@ public sealed class UnifiedMediaItem
             CoverUrl = ResolveCoverUrl(movie.Image?.Url ?? movie.Image?.Path ?? myMovie?.Movie?.Image?.Url ?? myMovie?.Movie?.Image?.Path),
             MediaStatus = myMovie?.Status,
             Rating = myMovie?.Rating,
-            Priority = myMovie?.Priority is > 0 ? myMovie.Priority : 1,
+            Priority = myMovie?.Priority ?? 0,
             ManualHours = Math.Round(Math.Max(0, manualHours), 1),
             TrackedHours = 0,
             EstimatedHours = Math.Round(Math.Max(0, estHours), 1),
@@ -337,7 +341,7 @@ public sealed class UnifiedMediaItem
             CoverUrl = ResolveCoverUrl(series.Image?.Url ?? series.Image?.Path ?? mySeries?.Series?.Image?.Url ?? mySeries?.Series?.Image?.Path),
             MediaStatus = mySeries?.Status,
             Rating = mySeries?.Rating,
-            Priority = mySeries?.Priority is > 0 ? mySeries.Priority : 1,
+            Priority = mySeries?.Priority ?? 0,
             ManualHours = Math.Round(Math.Max(0, manualHours), 1),
             TrackedHours = 0,
             EstimatedHours = Math.Round(Math.Max(0, estHours), 1),
@@ -378,7 +382,7 @@ public sealed class UnifiedMediaItem
             CoverUrl = ResolveCoverUrl(anime.Image?.Url ?? anime.Image?.Path ?? myAnime?.Anime?.Image?.Url ?? myAnime?.Anime?.Image?.Path),
             MediaStatus = myAnime?.Status,
             Rating = myAnime?.Rating,
-            Priority = myAnime?.Priority is > 0 ? myAnime.Priority : 1,
+            Priority = myAnime?.Priority ?? 0,
             ManualHours = Math.Round(Math.Max(0, manualHours), 1),
             TrackedHours = 0,
             EstimatedHours = Math.Round(Math.Max(0, estHours), 1),

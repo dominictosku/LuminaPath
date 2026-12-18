@@ -51,6 +51,7 @@ export interface GameSummary {
 
 export class MyGame implements IBasicInfo {
   id: number;
+  priority?: number | null;
   rating: number | null;
   startDate: Date | null;
   endDate: Date | null;

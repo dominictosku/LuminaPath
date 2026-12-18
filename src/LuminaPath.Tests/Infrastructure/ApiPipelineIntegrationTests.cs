@@ -1,4 +1,6 @@
 using System.Net;
+using LuminaPath.Core.Models;
+using LuminaPath.Core.Models.Base;
 using System.Net.Http.Json;
 using LuminaPath.Infrastructure.Services;
 using LuminaPath.Infrastructure.Services.ThirdParty;
@@ -100,6 +102,111 @@ public sealed class ApiPipelineIntegrationTests(LuminaPathWebApplicationFactory 
         var json = await response.Content.ReadAsStringAsync();
         using var document = JsonDocument.Parse(json);
         Assert.Equal("Healthy", document.RootElement.GetProperty("status").GetString());
+    }
+
+    [Fact]
+    public async Task BlazorLibrary_RendersPriorityBadgesAndSortingInBothViews()
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        var users = services.GetRequiredService<UserManager<LuminaUser>>();
+        var email = $"priority-ui-{Guid.NewGuid():N}@example.com";
+        var user = new LuminaUser { UserName = email, Email = email };
+        Assert.True((await users.CreateAsync(user)).Succeeded);
+        var db = services.GetRequiredService<LuminaPathDbContext>();
+        db.MyGames.Add(new MyGame { Game = new Game { Name = "Alpha" }, LuminaUserId = user.Id, Priority = 1 });
+        db.MyMovies.Add(new MyMovie { Movie = new Movie { Name = "Bravo" }, LuminaUserId = user.Id, Priority = 4 });
+        db.MyAnimes.Add(new MyAnime { Anime = new Anime { Name = "Charlie" }, LuminaUserId = user.Id });
+        await db.SaveChangesAsync();
+
+        using var client = await AuthenticatedClientAsync(factory, services, user);
+        foreach (var view in new[] { "grid", "table" })
+        {
+            var html = WebUtility.HtmlDecode(await client.GetStringAsync($"/library?view={view}"));
+            Assert.Contains("Priority: highest first", html);
+            Assert.Contains("Priority: lowest first", html);
+            Assert.Contains("1 · Critical", html);
+            Assert.Contains("4 · Low", html);
+            Assert.Contains("Unset", html);
+            Assert.Contains(view == "table" ? "media-table-row" : "media-card tilt", html);
+        }
+    }
+
+    [Theory]
+    [InlineData("Games", "gameId")]
+    [InlineData("Movies", "movieId")]
+    [InlineData("Animes", "animeId")]
+    [InlineData("Series", "seriesId")]
+    public async Task LibraryPriority_SortsAndFiltersBeforePagingAndPreservesOmittedValues(string kind, string foreignKey)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        var users = services.GetRequiredService<UserManager<LuminaUser>>();
+        var email = $"priority-{Guid.NewGuid():N}@example.com";
+        var user = new LuminaUser { UserName = email, Email = email };
+        Assert.True((await users.CreateAsync(user)).Succeeded);
+        var db = services.GetRequiredService<LuminaPathDbContext>();
+        using var client = await AuthenticatedClientAsync(factory, services, user);
+        var personal = $"/api/My{kind}";
+        var catalog = $"/api/{kind}?ownership=mine";
+        var entryId = 0;
+        var payload = new Dictionary<string, int>();
+        foreach (var level in new[] { 0, 4, 2, 1 })
+        {
+            Media title = kind switch
+            {
+                "Games" => new Game(),
+                "Movies" => new Movie(),
+                "Animes" => new Anime(),
+                _ => new Series()
+            };
+            title.Name = $"{kind} priority {level}";
+            db.Add(title);
+            await db.SaveChangesAsync();
+            payload = new() { [foreignKey] = title.Id, ["priority"] = level };
+            using var created = await client.PostAsJsonAsync(personal, payload);
+            created.EnsureSuccessStatusCode();
+            var item = await created.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.Equal(level, item.GetProperty("priority").GetInt32());
+            entryId = item.GetProperty("id").GetInt32();
+        }
+
+        // The same title can have different priorities for different owners.
+        if (kind == "Games")
+        {
+            var other = new LuminaUser { UserName = $"other-{Guid.NewGuid():N}@example.com" };
+            db.Users.Add(other);
+            db.MyGames.Add(new MyGame { GameId = payload[foreignKey], LuminaUserId = other.Id, Priority = 3 });
+            await db.SaveChangesAsync();
+        }
+
+        async Task<int[]> Priorities(string query)
+        {
+            var page = await client.GetFromJsonAsync<JsonElement>(catalog + query);
+            return page.GetProperty("data").EnumerateArray()
+                .Select(row => row.GetProperty($"my{kind}").GetProperty("priority").GetInt32()).ToArray();
+        }
+
+        Assert.Empty(await Priorities("&priorities=3"));
+        Assert.Equal<int[]>([1, 2, 4, 0], await Priorities("&sortBy=priority-asc"));
+        Assert.Equal<int[]>([4, 2, 1, 0], await Priorities("&sortBy=priority-desc"));
+        Assert.Equal<int[]>([1, 0], await Priorities("&sortBy=priority-asc&priorities=0&priorities=1"));
+        Assert.Equal<int[]>([0], await Priorities("&sortBy=priority-asc&priorities=0&priorities=1&paging.count=1&paging.pageIndex=2"));
+
+        payload["id"] = entryId;
+        payload.Remove("priority");
+        payload["rating"] = 8;
+        var url = $"{personal}/{entryId}";
+        using var changed = await client.PutAsJsonAsync(url, payload);
+        changed.EnsureSuccessStatusCode();
+        Assert.Equal(1, (await changed.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("priority").GetInt32());
+        payload["priority"] = 5;
+        using var invalid = await client.PutAsJsonAsync(url, payload);
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        payload["priority"] = 0;
+        using var cleared = await client.PutAsJsonAsync(url, payload);
+        cleared.EnsureSuccessStatusCode();
+        Assert.Equal<int[]>([0, 0], await Priorities("&priorities=0"));
     }
 
     [Fact]

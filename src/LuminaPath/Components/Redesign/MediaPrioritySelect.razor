@@ -1,0 +1,14 @@
+<MudSelect T="int" Label="Priority" Value="@Value" ValueChanged="@ValueChanged"
+           ToStringFunc="MediaPriority.Label" Variant="Variant.Outlined">
+    @foreach (var level in MediaPriority.Options)
+    {
+        <MudSelectItem T="int" Value="@level">
+            <MediaPriorityBadge Value="@level" />
+        </MudSelectItem>
+    }
+</MudSelect>
+
+@code {
+    [Parameter] public int Value { get; set; }
+    [Parameter] public EventCallback<int> ValueChanged { get; set; }
+}

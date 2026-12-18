@@ -282,6 +282,10 @@ export const MediaStore = signalStore(
        *  this after a successful add/update/remove via their own services. */
       setLibraryEntry(mediaId: number, entry: UserMediaEntry | null, kind?: MediaKind): void {
         if (!kind || store.loadedKind() === kind) {
+          // A detail or release edit can move a title across filtered pages.
+          if (store.entityMap()[mediaId]?.libraryEntry?.priority !== entry?.priority) {
+            activeQuery = null;
+          }
           patchEntry(mediaId, { libraryEntry: entry });
         }
         invalidateDerivedCaches();

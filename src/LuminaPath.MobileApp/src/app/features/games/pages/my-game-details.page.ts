@@ -538,6 +538,7 @@ export class MyGameDetailsPage implements OnInit, OnChanges, OnDestroy {
     const entry = this.libraryEntry;
     this.mediaStore.setLibraryEntry(gameId, entry ? {
       id: entry.id ?? 0,
+      priority: entry.priority,
       rating: entry.rating ?? null,
       startDate: entry.startDate ?? null,
       endDate: entry.endDate ?? null,

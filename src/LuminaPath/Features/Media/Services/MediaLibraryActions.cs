@@ -48,7 +48,6 @@ internal sealed class MediaLibraryActions(
                         GameId = item.MediaId,
                         LuminaUserId = UserId,
                         Status = GameStatus.Planned,
-                        Priority = 3,
                         StartDate = DateTime.UtcNow
                     };
                     var res = await MyGameService.PostAsync(myGame, User);
@@ -75,7 +74,6 @@ internal sealed class MediaLibraryActions(
                         MovieId = item.MediaId,
                         LuminaUserId = UserId,
                         Status = MediaStatus.Planned,
-                        Priority = 2,
                         StartDate = DateTime.UtcNow
                     };
                     var res = await MyMovieService.PostAsync(myMovie, User);
@@ -102,7 +100,6 @@ internal sealed class MediaLibraryActions(
                         SeriesId = item.MediaId,
                         LuminaUserId = UserId,
                         Status = MediaStatus.Planned,
-                        Priority = 2,
                         CurrentEpisode = 0,
                         StartDate = DateTime.UtcNow
                     };
@@ -130,7 +127,6 @@ internal sealed class MediaLibraryActions(
                         AnimeId = item.MediaId,
                         LuminaUserId = UserId,
                         Status = MediaStatus.Planned,
-                        Priority = 2,
                         CurrentEpisode = 0,
                         StartDate = DateTime.UtcNow
                     };

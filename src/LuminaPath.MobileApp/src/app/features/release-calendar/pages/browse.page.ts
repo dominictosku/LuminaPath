@@ -5,6 +5,8 @@ import { Router, RouterLink } from '@angular/router';
 import { MediaPosterComponent } from 'src/app/shared/components/media-poster/media-poster.component';
 import { MediaFilterTabsComponent } from 'src/app/shared/components/media-filter-tabs/media-filter-tabs.component';
 import { CollectionSectionComponent } from 'src/app/shared/components/collection-section/collection-section.component';
+import { MediaStore } from '../../library/state/media.store';
+import { MediaPriorityBadgeComponent } from '../../library/components/media-priority-badge/media-priority-badge.component';
 import { LibraryAddDialogComponent } from '../../library/components/library-add-dialog/library-add-dialog.component';
 import { FormsModule } from '@angular/forms';
 import {
@@ -48,6 +50,7 @@ const SEASONS = [
     IonIcon,
     IonSkeletonText,
     MediaPosterComponent,
+    MediaPriorityBadgeComponent,
     MediaFilterTabsComponent,
     CollectionSectionComponent,
     LibraryAddDialogComponent,
@@ -58,6 +61,7 @@ export class BrowsePage implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly browseService = inject(BrowseService);
   private readonly mediaModeService = inject(MediaModeService);
+  private readonly mediaStore = inject(MediaStore);
   private readonly mediaLibrary = inject(MediaLibraryFacade);
   private readonly cdr = inject(ChangeDetectorRef);
   readonly mediaView = inject(MediaLibraryViewService);
@@ -272,6 +276,7 @@ export class BrowsePage implements OnInit {
 
     request.subscribe({
       next: (libraryEntry) => {
+        this.mediaStore.setLibraryEntry(item.id, libraryEntry, item.kind);
         item.libraryEntry = libraryEntry;
         media.libraryEntry = libraryEntry;
         if (!existingEntry) {

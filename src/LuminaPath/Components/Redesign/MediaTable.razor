@@ -12,6 +12,7 @@
                 @if (IsLibrary)
                 {
                     <th class="col-status" scope="col">Status</th>
+                    <th scope="col">Priority</th>
                     <th class="col-progress" scope="col">Progress / Time</th>
                     <th class="col-rating" scope="col">Rating</th>
                 }
@@ -31,7 +32,7 @@
                 <tr class="media-table-row"
                     tabindex="0"
                     role="button"
-                    aria-label="@($"{item.Title}, {item.KindLabel}, {item.StatusDisplayLabel}")"
+                    aria-label="@item.AccessibleLabel"
                     @onclick="() => HandleSelect(item)"
                     @onkeydown="(e) => HandleKeyDown(e, item)">
                     <td class="col-cover">
@@ -59,6 +60,7 @@
                                 <span>@item.StatusDisplayLabel</span>
                             </span>
                         </td>
+                        <td><MediaPriorityBadge Value="item.Priority" /></td>
                         <td class="col-progress">
                             <div class="table-progress-cell">
                                 <div class="table-progress-meta">

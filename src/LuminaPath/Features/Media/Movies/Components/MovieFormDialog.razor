@@ -131,7 +131,7 @@
                                     <MudDatePicker Label="Finished On" @bind-Date="_myMovie.EndDate" DateFormat="dd.MM.yyyy" Variant="Variant.Outlined" Clearable="true" />
                                 </MudItem>
 
-                                <MudItem xs="12" sm="3">
+                                <MudItem xs="12" sm="6">
                                     <MudSelect T="MediaStatus" Label="Status" @bind-Value="_myMovie.Status" Variant="Variant.Outlined">
                                         @foreach (var status in Enum.GetValues<MediaStatus>())
                                         {
@@ -140,15 +140,15 @@
                                     </MudSelect>
                                 </MudItem>
 
-                                <MudItem xs="12" sm="3">
-                                    <MudNumericField T="int" Label="Priority" @bind-Value="_myMovie.Priority" Min="1" Max="4" Variant="Variant.Outlined" />
+                                <MudItem xs="12" sm="6">
+                                    <MediaPrioritySelect @bind-Value="_myMovie.Priority" />
                                 </MudItem>
 
-                                <MudItem xs="12" sm="3">
+                                <MudItem xs="12" sm="6">
                                     <MudNumericField T="short?" Label="Rating" @bind-Value="_myMovie.Rating" Min="@((short?)1)" Max="@((short?)10)" Variant="Variant.Outlined" />
                                 </MudItem>
 
-                                <MudItem xs="12" sm="3">
+                                <MudItem xs="12" sm="6">
                                     <MudNumericField T="double?" Label="Manual watch time" @bind-Value="_myMovie.TimeSpend" Min="@((double?)0)" Variant="Variant.Outlined" Adornment="Adornment.End" AdornmentText="h" />
                                 </MudItem>
 
@@ -193,7 +193,7 @@
     private readonly string _placeholderCover = "/Images/Placeholder.png";
     private List<string> movies = new();
     private bool _createMyMovie;
-    private MyMovie _myMovie = new() { StartDate = DateTime.Today, Status = MediaStatus.Planned, Priority = 1 };
+    private MyMovie _myMovie = new() { StartDate = DateTime.Today, Status = MediaStatus.Planned };
     private string? newGenre;
 
     private string PreviewTitle => string.IsNullOrWhiteSpace(Model.Name) ? "Untitled movie" : Model.Name;

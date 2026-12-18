@@ -128,6 +128,12 @@ ion-badge {
   font-size: 0.84rem;
 }
 
+.list-row p, .badge-row span, .list-row__stats span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 .list-row h3 {
   overflow: hidden;
   margin: 0;
@@ -144,6 +150,9 @@ ion-badge {
   justify-items: end;
   gap: 3px;
   min-width: 66px;
+  max-width: 130px;
+
+  > * { max-width: 100%; }
 }
 
 .list-row__stats strong {

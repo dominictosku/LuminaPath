@@ -32,6 +32,7 @@ export abstract class MyMediaBaseService<TEntity extends object> extends ApiServ
       [this.foreignKeyField]: mediaId,
       status: details.status,
       timeSpend: details.timeSpend,
+      priority: details.priority,
       rating: details.rating,
       startDate: details.startDate,
       endDate: details.endDate,

@@ -317,6 +317,16 @@ describe('MediaStore', () => {
   });
 
   describe('setLibraryEntry', () => {
+    it('refreshes a retained list after a priority change on another page', async () => {
+      const filter = new MediaFilter();
+      filter.Priorities = [1];
+      facade.getAll.mockReturnValue(of(pageOf([makeItem({ libraryEntry: makeEntry({ priority: 1 }) })])));
+      await store.loadCatalog(filter);
+      expect(store.matchesCatalog(filter)).toBe(true);
+      store.setLibraryEntry(1, makeEntry({ priority: 4 }), 'games');
+      expect(store.matchesCatalog(filter)).toBe(false);
+    });
+
     it('patches only the libraryEntry on a cached item', () => {
       store.upsertItem(makeItem({ id: 5, name: 'Five' }));
       const entry = makeEntry({ id: 50 });

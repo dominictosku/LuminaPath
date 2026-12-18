@@ -48,6 +48,9 @@
   </div>
 
   <div class="list-row__stats">
+    @if (item.libraryEntry) {
+      <app-media-priority-badge [value]="item.libraryEntry.priority" />
+    }
     <strong>{{ view.durationLabel(item, mediaMode) }}</strong>
     <span>{{ view.hasLibraryEntry(item) ? view.remainingLabel(item, mediaMode) : 'Catalog' }}</span>
   </div>

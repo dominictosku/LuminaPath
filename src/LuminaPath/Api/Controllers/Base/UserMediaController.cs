@@ -1,3 +1,4 @@
+using LuminaPath.Core.Dtos;
 using LuminaPath.Core.Interfaces;
 using LuminaPath.Core.Mapping;
 using LuminaPath.Core.Models.Base;
@@ -14,7 +15,7 @@ namespace LuminaPath.Api.Controllers.Base
         IObjectMapper mapper)
         : GenericMyController<TUserMedia, TUserMediaDto>(service, userManager, mapper)
         where TUserMedia : MyMedia, IMyMedia
-        where TUserMediaDto : class, IBasicInfo
+        where TUserMediaDto : UserMediaDto
     {
         [HttpPut("{id}")]
         public override Task<IActionResult> PutAsync(int id, TUserMediaDto viewModel)

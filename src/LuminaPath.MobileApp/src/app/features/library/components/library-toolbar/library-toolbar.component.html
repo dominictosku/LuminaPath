@@ -9,6 +9,11 @@
   <div class="active-filters" aria-label="Active filters">
     @if (searchTerm()) { <button type="button" (click)="clearFilter('search')" [attr.aria-label]="'Remove search: ' + searchTerm()">Search: {{ searchTerm() }} <span aria-hidden="true">×</span></button> }
     @if (statusFilter() !== 'all') { <button type="button" (click)="clearFilter('status')" [attr.aria-label]="'Remove status filter: ' + statusLabel">{{ statusLabel }} <span aria-hidden="true">×</span></button> }
+    @for (level of priorities(); track level) {
+      <button type="button" (click)="togglePriority(level)" [attr.aria-label]="'Remove priority filter ' + priorityLabel(level)">
+        Priority {{ priorityLabel(level) }} <span aria-hidden="true">×</span>
+      </button>
+    }
     @if (platformFilter() !== 'all') { <button type="button" (click)="clearFilter('platform')" [attr.aria-label]="'Remove platform filter: ' + platformLabel">{{ platformLabel }} <span aria-hidden="true">×</span></button> }
     @if (releaseDateFilter() !== 'all') { <button type="button" (click)="clearFilter('release')" aria-label="Remove release date filter">Release: {{ releaseDateFilter() === 'custom' ? (releaseDateFrom() || 'Any date') + ' – ' + (releaseDateTo() || 'Any date') : releaseDateFilter() }} <span aria-hidden="true">×</span></button> }
     @if (smartFilter() !== 'none') { <button type="button" (click)="clearFilter('smart')" aria-label="Remove smart filter">{{ smartFilter() === 'short' ? 'Under 10 hours' : smartFilter() === 'best' ? 'Best finish' : 'Started, stalled' }} <span aria-hidden="true">×</span></button> }
@@ -37,6 +42,15 @@
       <label>View<select [(ngModel)]="viewMode"><option value="grid">Poster grid</option><option value="list">Compact list</option></select></label>
     </div>
     @if (!isDiscover()) {
+    <div class="smart-chips" role="group" aria-label="Filter by priority">
+      <strong>Priority</strong>
+      @for (option of priorityOptions; track option.value) {
+        <button type="button" [class.smart-chip--active]="priorities().includes(option.value)"
+          [attr.aria-pressed]="priorities().includes(option.value)" (click)="togglePriority(option.value)">
+          {{ option.label }}
+        </button>
+      }
+    </div>
     <div class="smart-chips" aria-label="Smart library filters">
       <button
         type="button"

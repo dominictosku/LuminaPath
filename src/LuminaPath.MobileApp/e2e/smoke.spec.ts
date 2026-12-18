@@ -125,13 +125,28 @@ test.describe('LuminaPath smoke E2E', () => {
     });
     await page.goto('/discover');
     await page.getByRole('button', { name: 'Add to backlog: Star Trail' }).click();
+    await page.locator('select[name=priority]').selectOption({ label: '1 · Critical' });
     await page.getByRole('button', { name: 'Add to backlog', exact: true }).click();
-    await expect.poll(() => entry).toMatchObject({ gameId: 1, status: 1 });
+    await expect.poll(() => entry).toMatchObject({ gameId: 1, status: 1, priority: 1 });
     await page.goto('/library');
+    await expect(page.locator('app-library-card app-media-priority-badge')).toHaveText('1 · Critical');
     await page.getByRole('button', { name: 'Edit tracking for Star Trail' }).click();
+    await page.locator('select[name=priority]').selectOption({ label: '4 · Low' });
     await page.locator('input[name=timeSpend]').fill('4');
     await page.getByRole('button', { name: 'Save changes' }).click();
-    await expect.poll(() => entry).toMatchObject({ id: 8, timeSpend: 4 });
+    await expect.poll(() => entry).toMatchObject({ id: 8, timeSpend: 4, priority: 4 });
+    await page.getByText('Filters & sort', { exact: true }).click();
+    await page.getByLabel('Sort media').selectOption('priority-asc');
+    const priority = page.getByRole('group', { name: 'Filter by priority' });
+    await priority.getByText('4 · Low').click();
+    const filtered = page.waitForRequest(request => {
+      const url = new URL(request.url());
+      return url.searchParams.get('sortBy') === 'priority-asc' && url.searchParams.getAll('priorities').join() === '0,4';
+    });
+    await priority.getByText('Unset').click();
+    await filtered;
+    await page.getByRole('combobox', { name: 'View', exact: true }).selectOption('list');
+    await expect(page.locator('app-library-list-row app-media-priority-badge')).toHaveText('4 · Low');
   });
 
   test('completes a recurring quest and receives the next occurrence', async ({ page }) => {

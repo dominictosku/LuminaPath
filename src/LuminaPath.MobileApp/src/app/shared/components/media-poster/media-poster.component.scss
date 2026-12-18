@@ -9,7 +9,7 @@
 .media-kind ion-icon { font-size: 12px; }
 .card-action { position: absolute; top: 11px; right: 11px; display: grid; place-items: center; width: 34px; height: 34px; border: 1px solid #ffffff1f; border-radius: 50%; background: #0b1425c9; color: #edf2fa; cursor: pointer; }
 .poster-bottom { position: absolute; inset: auto 0 0; padding: 50px 14px 14px; background: linear-gradient(transparent, #060e1aee); text-align: left; }
-.poster-status { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; font-size: 11px; color: #e2eaf5; }
+.poster-status { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 10px; font-size: 11px; color: #e2eaf5; }
 .poster-status i { width: 5px; height: 5px; border-radius: 50%; background: var(--app-theme-accent); }
 .progress { display: block; height: 3px; border-radius: 20px; background: #ffffff20; overflow: hidden; }
 .progress > span { display: block; height: 100%; background: var(--app-theme-accent); border-radius: inherit; transition: width .6s; }

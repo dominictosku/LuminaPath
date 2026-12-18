@@ -174,7 +174,7 @@
                                 </MudItem>
 
                                 <MudItem xs="12" sm="4">
-                                    <MudNumericField T="int" Label="Priority" @bind-Value="_mySeries.Priority" Min="1" Max="4" Variant="Variant.Outlined" />
+                                    <MediaPrioritySelect @bind-Value="_mySeries.Priority" />
                                 </MudItem>
 
                                 <MudItem xs="12" sm="4">
@@ -226,7 +226,7 @@
     private readonly string _placeholderCover = "/Images/Placeholder.png";
     private List<string> series = new();
     private bool _createMySeries;
-    private MySeries _mySeries = new() { StartDate = DateTime.Today, Status = MediaStatus.Planned, Priority = 1 };
+    private MySeries _mySeries = new() { StartDate = DateTime.Today, Status = MediaStatus.Planned };
     private string? newGenre;
 
     private string PreviewTitle => string.IsNullOrWhiteSpace(Model.Name) ? "Untitled series" : Model.Name;

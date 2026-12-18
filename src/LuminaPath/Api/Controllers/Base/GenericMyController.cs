@@ -1,6 +1,7 @@
 using LuminaPath.Api.RateLimiting;
 using LuminaPath.Core.Entities;
 using LuminaPath.Core.Entities.Results;
+using LuminaPath.Core.Dtos;
 using LuminaPath.Core.Interfaces;
 using LuminaPath.Core.Mapping;
 using LuminaPath.Infrastructure.Identity;
@@ -17,7 +18,7 @@ namespace LuminaPath.Api.Controllers.Base
             UserManager<LuminaUser> userManager,
             IObjectMapper mapper) : AuthorizedControllerBase(userManager)
         where TEntity : class, IMyMedia
-        where TEntityDto : class, IBasicInfo
+        where TEntityDto : UserMediaDto
     {
         protected readonly GenericMyModelService<TEntity> _service = service;
         protected IEnumerable<string> Includes { get; set; } = new List<string>();
@@ -107,7 +108,7 @@ namespace LuminaPath.Api.Controllers.Base
             }
 
             var entity = Mapper.Map<TEntity>(viewModel);
-            var result = await _service.PutAsync(entity, user);
+            var result = await _service.PutAsync(entity, user, preservePriority: viewModel.Priority is null);
             return result.Match<IActionResult>(
                 m => Ok(Mapper.Map<TEntityDto>(m)),
                 FailureToActionResult);
