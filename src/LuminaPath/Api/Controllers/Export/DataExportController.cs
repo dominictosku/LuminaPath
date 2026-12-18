@@ -1,5 +1,6 @@
 using LuminaPath.Api.Controllers.Base;
 using LuminaPath.Infrastructure.Identity;
+using LuminaPath.Infrastructure.Services;
 using LuminaPath.Infrastructure.Services.Imports;
 using LuminaPath.Infrastructure.Services.ModelServices;
 using Microsoft.AspNetCore.Authorization;
@@ -55,7 +56,16 @@ public sealed class DataExportController : AuthorizedControllerBase
             return LoginRequired();
         }
 
-        var workbook = await _excelService.ExportLibraryWorkbookAsync(user);
+        byte[] workbook;
+        try
+        {
+            workbook = await _excelService.ExportLibraryWorkbookAsync(user);
+        }
+        catch (WorkbookValidationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+
         Response.Headers.TryAdd(ExportFileNameHeader, LibraryWorkbookFileName);
 
         return File(workbook, LibraryWorkbookContentType, LibraryWorkbookFileName);

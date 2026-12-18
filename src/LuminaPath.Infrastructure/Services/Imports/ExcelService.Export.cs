@@ -3,9 +3,9 @@ using LuminaPath.Core.Enums;
 using LuminaPath.Core.Extensions;
 using LuminaPath.Core.Models;
 using LuminaPath.Core.Models.Base;
-using LuminaPath.Core.Models.ThirdParty;
 using LuminaPath.Infrastructure.Identity;
 using Microsoft.EntityFrameworkCore;
+using System.Globalization;
 
 namespace LuminaPath.Infrastructure.Services;
 
@@ -32,7 +32,7 @@ public partial class ExcelService
         "Rating",
         "Start Date",
         "End Date",
-        "Time Spend",
+        "Time Spent",
         "First Played",
         "Last Played",
         "Tracked Hours",
@@ -59,7 +59,7 @@ public partial class ExcelService
         "Rating",
         "Start Date",
         "End Date",
-        "Time Spend",
+        "Time Spent",
         "Current Episode",
         "Current Watch Time Minutes"
     ];
@@ -80,7 +80,7 @@ public partial class ExcelService
         "Rating",
         "Start Date",
         "End Date",
-        "Time Spend",
+        "Time Spent",
         "Current Watch Time Minutes"
     ];
 
@@ -103,15 +103,15 @@ public partial class ExcelService
         "Rating",
         "Start Date",
         "End Date",
-        "Time Spend",
+        "Time Spent",
         "Current Episode",
         "Current Watch Time Minutes"
     ];
 
     public async Task<byte[]> ExportLibraryWorkbookAsync(LuminaUser user)
     {
-        using var context = await _dbContextFactory.CreateDbContextAsync();
-        var myGames = await context.MyGames
+        await using var context = await _dbContextFactory.CreateDbContextAsync();
+        var myGames = await context.MyGames.AsNoTracking()
             .Where(g => g.LuminaUserId == user.Id)
             .Include(g => g.MyGameInfo)
             .Include(g => g.Game)
@@ -121,7 +121,7 @@ public partial class ExcelService
             .OrderBy(g => g.Game!.Name)
             .ToListAsync();
 
-        var myAnimes = await context.MyAnimes
+        var myAnimes = await context.MyAnimes.AsNoTracking()
             .Where(anime => anime.LuminaUserId == user.Id)
             .Include(anime => anime.Anime)
                 .ThenInclude(anime => anime!.ExternalIds)
@@ -130,7 +130,7 @@ public partial class ExcelService
             .OrderBy(anime => anime.Anime!.Name)
             .ToListAsync();
 
-        var myMovies = await context.MyMovies
+        var myMovies = await context.MyMovies.AsNoTracking()
             .Where(movie => movie.LuminaUserId == user.Id)
             .Include(movie => movie.Movie)
                 .ThenInclude(movie => movie!.ExternalIds)
@@ -139,7 +139,7 @@ public partial class ExcelService
             .OrderBy(movie => movie.Movie!.Name)
             .ToListAsync();
 
-        var mySeries = await context.MySeries
+        var mySeries = await context.MySeries.AsNoTracking()
             .Where(series => series.LuminaUserId == user.Id)
             .Include(series => series.Series)
                 .ThenInclude(series => series!.ExternalIds)
@@ -172,47 +172,16 @@ public partial class ExcelService
                 continue;
             }
 
-            var column = 1;
-            worksheet.Cell(row, column++).Value = game.Id;
-            worksheet.Cell(row, column++).Value = game.Name;
-            worksheet.Cell(row, column++).Value = FormatStatus(myGame.Status);
-            if (myGame.Priority != 0)
-            {
-                worksheet.Cell(row, column).Value = myGame.Priority;
-            }
-            column++;
-            SetDate(worksheet.Cell(row, column++), game.ReleaseDate);
-            worksheet.Cell(row, column++).Value = FormatPlatforms(game.Platforms);
-            worksheet.Cell(row, column++).Value = string.Join(", ", game.Genres);
-            worksheet.Cell(row, column++).Value = game.Source;
-            worksheet.Cell(row, column++).Value = game.Description;
-            if (game.Playtime.HasValue)
-            {
-                worksheet.Cell(row, column).Value = game.Playtime.Value;
-            }
-            column++;
-            worksheet.Cell(row, column++).Value = game.ExternalIds.GetExternalId(ExternalMediaProvider.Psn);
-            worksheet.Cell(row, column++).Value = game.ExternalIds.GetExternalId(ExternalMediaProvider.Steam);
-            worksheet.Cell(row, column++).Value = game.ExternalIds.GetExternalId(ExternalMediaProvider.Igdb);
-            worksheet.Cell(row, column++).Value = game.ExternalIds.GetExternalId(ExternalMediaProvider.Rawg);
-            if (game.ParentGameId.HasValue)
-            {
-                worksheet.Cell(row, column).Value = game.ParentGameId.Value;
-            }
-            column++;
+            var column = WriteCommonLibraryColumns(worksheet, row, game, FormatStatus(myGame.Status), myGame.Priority);
+            SetInt(worksheet.Cell(row, column++), game.Playtime);
+            SetText(worksheet.Cell(row, column++), game.ExternalIds.GetExternalId(ExternalMediaProvider.Psn));
+            SetText(worksheet.Cell(row, column++), game.ExternalIds.GetExternalId(ExternalMediaProvider.Steam));
+            SetText(worksheet.Cell(row, column++), game.ExternalIds.GetExternalId(ExternalMediaProvider.Igdb));
+            SetText(worksheet.Cell(row, column++), game.ExternalIds.GetExternalId(ExternalMediaProvider.Rawg));
+            SetInt(worksheet.Cell(row, column++), game.ParentGameId);
             worksheet.Cell(row, column++).Value = game.Image?.Url;
-            if (myGame.Rating.HasValue)
-            {
-                worksheet.Cell(row, column).Value = myGame.Rating.Value;
-            }
-            column++;
-            SetDate(worksheet.Cell(row, column++), myGame.StartDate);
-            SetDate(worksheet.Cell(row, column++), myGame.EndDate);
-            if (myGame.TimeSpend.HasValue)
-            {
-                worksheet.Cell(row, column).Value = myGame.TimeSpend.Value;
-            }
-            column++;
+            WriteCommonUserMediaColumns(worksheet, row, column, myGame.Rating, myGame.StartDate, myGame.EndDate, myGame.TimeSpend);
+            column += 4;
             SetDate(worksheet.Cell(row, column++), myGame.MyGameInfo?.FirstPlayed);
             SetDate(worksheet.Cell(row, column++), myGame.MyGameInfo?.LastPlayed);
             if (myGame.MyGameInfo is not null)
@@ -220,7 +189,7 @@ public partial class ExcelService
                 worksheet.Cell(row, column).Value = myGame.MyGameInfo.TrackedHours;
             }
             column++;
-            worksheet.Cell(row, column).Value = myGame.PersonalNotes;
+            SetText(worksheet.Cell(row, column), myGame.PersonalNotes);
 
             row++;
         }
@@ -242,8 +211,8 @@ public partial class ExcelService
             }
 
             var column = WriteCommonLibraryColumns(worksheet, row, anime, FormatStatus(myAnime.Status), myAnime.Priority);
-            worksheet.Cell(row, column++).Value = anime.ExternalIds.GetExternalId(ExternalMediaProvider.Anilist);
-            worksheet.Cell(row, column++).Value = anime.ExternalIds.GetExternalId(ExternalMediaProvider.Mal);
+            SetText(worksheet.Cell(row, column++), anime.ExternalIds.GetExternalId(ExternalMediaProvider.Anilist));
+            SetText(worksheet.Cell(row, column++), anime.ExternalIds.GetExternalId(ExternalMediaProvider.Mal));
             SetInt(worksheet.Cell(row, column++), anime.EpisodeCount);
             SetInt(worksheet.Cell(row, column++), anime.ExpectedWatchTimePerEpisodeMinutes);
             SetInt(worksheet.Cell(row, column++), anime.ExpectedWatchTimeMinutes);
@@ -273,7 +242,7 @@ public partial class ExcelService
             }
 
             var column = WriteCommonLibraryColumns(worksheet, row, movie, FormatStatus(myMovie.Status), myMovie.Priority);
-            worksheet.Cell(row, column++).Value = movie.ExternalIds.GetExternalId(ExternalMediaProvider.Tmdb);
+            SetText(worksheet.Cell(row, column++), movie.ExternalIds.GetExternalId(ExternalMediaProvider.Tmdb));
             SetInt(worksheet.Cell(row, column++), movie.ExpectedWatchTimeMinutes);
             worksheet.Cell(row, column++).Value = movie.Image?.Url;
             WriteCommonUserMediaColumns(worksheet, row, column, myMovie.Rating, myMovie.StartDate, myMovie.EndDate, myMovie.TimeSpend);
@@ -299,7 +268,7 @@ public partial class ExcelService
             }
 
             var column = WriteCommonLibraryColumns(worksheet, row, series, FormatStatus(mySeriesEntry.Status), mySeriesEntry.Priority);
-            worksheet.Cell(row, column++).Value = series.ExternalIds.GetExternalId(ExternalMediaProvider.Tmdb);
+            SetText(worksheet.Cell(row, column++), series.ExternalIds.GetExternalId(ExternalMediaProvider.Tmdb));
             SetInt(worksheet.Cell(row, column++), series.EpisodeCount);
             SetInt(worksheet.Cell(row, column++), series.ExpectedWatchTimePerEpisodeMinutes);
             SetInt(worksheet.Cell(row, column++), series.ExpectedWatchTimeMinutes);
@@ -339,7 +308,7 @@ public partial class ExcelService
     {
         var column = 1;
         worksheet.Cell(row, column++).Value = media.Id;
-        worksheet.Cell(row, column++).Value = media.Name;
+        SetText(worksheet.Cell(row, column++), media.Name);
         worksheet.Cell(row, column++).Value = status;
         if (priority != 0)
         {
@@ -347,9 +316,13 @@ public partial class ExcelService
         }
         column++;
         SetDate(worksheet.Cell(row, column++), media.ReleaseDate);
-        worksheet.Cell(row, column++).Value = string.Join(", ", media.Genres);
-        worksheet.Cell(row, column++).Value = media.Source;
-        worksheet.Cell(row, column++).Value = media.Description;
+        if (media is Game game)
+        {
+            worksheet.Cell(row, column++).Value = FormatPlatforms(game.Platforms);
+        }
+        SetText(worksheet.Cell(row, column++), FormatGenres(media.Genres));
+        SetText(worksheet.Cell(row, column++), media.Source);
+        SetText(worksheet.Cell(row, column++), media.Description);
         return column;
     }
 
@@ -377,19 +350,49 @@ public partial class ExcelService
 
     private static void FinalizeWorksheet(IXLWorksheet worksheet)
     {
-        worksheet.Columns().AdjustToContents();
+        // Limit widths even for long descriptions and keep identifiers editable as text.
+        foreach (var cell in worksheet.Row(1).CellsUsed())
+        {
+            var column = worksheet.Column(cell.Address.ColumnNumber);
+            var header = cell.GetString();
+            column.Width = header switch
+            {
+                "Description" or "Personal Notes" => 52,
+                "Name" or "Image Url" or "Genre" or "Platform" => 32,
+                "First Played" or "Last Played" or "Start Date" or "End Date" or "Release Date" => 23,
+                _ => Math.Max(16, header.Length + 5)
+            };
+            if (header is "PSNId" or "SteamId" or "IGDBId" or "RAWGId" or "AniListId" or "MALId" or "TMDBId")
+                column.Style.NumberFormat.Format = "@";
+        }
+        worksheet.RangeUsed()!.SetAutoFilter();
         worksheet.SheetView.FreezeRows(1);
     }
 
     private static void SetDate(IXLCell cell, DateTime? date)
     {
-        if (!date.HasValue)
+        if (!date.HasValue || date.Value == DateTime.MinValue)
         {
             return;
         }
 
+        if (date.Value.Year < 1900)
+        {
+            cell.Value = date.Value.ToString("O", CultureInfo.InvariantCulture);
+            return;
+        }
+
         cell.Value = date.Value;
-        cell.Style.DateFormat.Format = "dd.MM.yyyy";
+        cell.Style.DateFormat.Format = date.Value.TimeOfDay == TimeSpan.Zero ? "yyyy-mm-dd" : "yyyy-mm-dd hh:mm:ss";
+    }
+
+    private static void SetText(IXLCell cell, string? value)
+    {
+        if (value?.Length > 32_767)
+            throw new WorkbookValidationException($"{cell.Worksheet.Name} row {cell.Address.RowNumber}: {cell.Worksheet.Cell(1, cell.Address.ColumnNumber).GetString()} exceeds Excel's 32,767 character limit.");
+
+        // ClosedXML treats a leading apostrophe as Excel's quote prefix.
+        cell.Value = value?.StartsWith('\'') == true ? "'" + value : value;
     }
 
     private static void SetInt(IXLCell cell, int? value)

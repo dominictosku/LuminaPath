@@ -346,7 +346,7 @@
 						<div>
 							<MudText Typo="Typo.overline">Step 1</MudText>
 							<MudText Typo="Typo.h5">Load workbook</MudText>
-							<MudText Typo="Typo.body2">Upload an .xlsx library export to preview which media and library entries will be created, updated, or skipped as duplicates.</MudText>
+							<MudText Typo="Typo.body2">Preview a library .xlsx file up to 10 MiB with up to 5,000 rows per sheet. Only valid rows will be saved.</MudText>
 						</div>
 						<div class="excel-emblem">
 							<MudIcon Icon="@Icons.Material.Filled.TableView" />
@@ -354,7 +354,7 @@
 					</div>
 
 					<div class="excel-action-stack">
-						<MudButton OnClick="DownloadExcel"
+						<MudButton OnClick="DownloadExcel" Disabled="@_excelExporting"
 								   Variant="MudBlazor.Variant.Filled"
 								   Color="Color.Primary"
 								   StartIcon="@Icons.Material.Filled.Download">
@@ -429,6 +429,7 @@
 						<MudAlert Severity="@(_excelResult.Errors.Any() ? Severity.Warning : Severity.Success)" Variant="MudBlazor.Variant.Filled" Class="steam-alert">
 							Imported @_excelResult.RowsImported rows. Media: @_excelResult.CreatedMedia created, @_excelResult.UpdatedMedia updated.
 							Library entries: @_excelResult.CreatedLibraryItems created, @_excelResult.UpdatedLibraryItems updated.
+							Duplicates skipped: @_excelResult.DuplicateRows.
 						</MudAlert>
 					}
 
@@ -462,6 +463,7 @@
 									<PropertyColumn Property="x => x.Status" Title="Status" HeaderStyle="width: 140px;" />
 									<PropertyColumn Property="x => x.Source" Title="Source" HeaderStyle="width: 170px;" />
 									<PropertyColumn Property="x => x.ExternalId" Title="External ID" HeaderStyle="width: 220px;" />
+									<PropertyColumn Property="x => x.Error" Title="Error" />
 								</Columns>
 								<PagerContent>
 									<MudDataGridPager T="ExcelService.LibraryExcelPreviewRow" PageSizeOptions="new int[] { 8, 16, 32 }" />

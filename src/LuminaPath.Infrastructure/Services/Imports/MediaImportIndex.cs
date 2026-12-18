@@ -3,7 +3,7 @@ using LuminaPath.Core.Models.Base;
 
 namespace LuminaPath.Infrastructure.Services.Imports;
 
-// Match in the caller's provider order, then fall back to the title.
+// Reject conflicting identifiers before updating a shared catalog entry.
 // Registration keeps later rows aware of titles and IDs added during import.
 internal sealed class MediaImportIndex<T> where T : Media
 {
@@ -28,7 +28,7 @@ internal sealed class MediaImportIndex<T> where T : Media
         RegisterExternalIds(media);
     }
 
-    public void RegisterExternalIds(T media)
+    private void RegisterExternalIds(T media)
     {
         if (media.ExternalIds is null)
         {
@@ -46,17 +46,30 @@ internal sealed class MediaImportIndex<T> where T : Media
 
     public T? Find(string name, IEnumerable<KeyValuePair<ExternalMediaProvider, string>> externalIds)
     {
-        foreach (var candidateExternalId in externalIds)
+        _byName.TryGetValue(name, out var byName);
+        T? match = null;
+        foreach (var id in externalIds)
         {
-            if (_byExternalId.TryGetValue((candidateExternalId.Key, candidateExternalId.Value), out var byExternalId))
-            {
-                return byExternalId;
-            }
+            if (!_byExternalId.TryGetValue((id.Key, id.Value), out var candidate)) continue;
+            if (match is not null && match != candidate)
+                throw new FormatException("External IDs refer to different titles.");
+            match = candidate;
         }
 
-        return !string.IsNullOrWhiteSpace(name) && _byName.TryGetValue(name, out var byName)
-            ? byName
-            : null;
+        if (match is not null && byName is not null && match != byName)
+            throw new FormatException("Name and external ID refer to different titles.");
+
+        var media = match ?? byName;
+        if (media is not null)
+        {
+            foreach (var id in externalIds)
+            {
+                if (media.ExternalIds.Any(e => e.Provider == id.Key)
+                    && !media.ExternalIds.Any(e => e.Provider == id.Key && string.Equals(e.ExternalId, id.Value, StringComparison.OrdinalIgnoreCase)))
+                    throw new FormatException($"The title already has a different {id.Key} ID.");
+            }
+        }
+        return media;
     }
 
     private sealed class ExternalIdKeyComparer : IEqualityComparer<(ExternalMediaProvider Provider, string ExternalId)>

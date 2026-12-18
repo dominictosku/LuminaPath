@@ -100,6 +100,48 @@ public sealed class ApiPipelineIntegrationTests(LuminaPathWebApplicationFactory 
     }
 
     [Fact]
+    public async Task ExcelLibrary_AuthenticatedDownloadPreviewsAndImportsAsMultipart()
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        var users = services.GetRequiredService<UserManager<LuminaUser>>();
+        var email = $"excel-{Guid.NewGuid():N}@example.com";
+        var user = new LuminaUser { UserName = email, Email = email };
+        Assert.True((await users.CreateAsync(user)).Succeeded);
+        var db = services.GetRequiredService<LuminaPathDbContext>();
+        db.MyGames.Add(new LuminaPath.Core.Models.MyGame
+        {
+            LuminaUserId = user.Id,
+            Game = new LuminaPath.Core.Models.Game { Name = "HTTP round trip" }
+        });
+        await db.SaveChangesAsync();
+
+        var principal = await services.GetRequiredService<IUserClaimsPrincipalFactory<LuminaUser>>().CreateAsync(user);
+        var scheme = IdentityConstants.ApplicationScheme;
+        var cookie = services.GetRequiredService<IOptionsMonitor<Microsoft.AspNetCore.Authentication.Cookies.CookieAuthenticationOptions>>().Get(scheme);
+        var ticket = new Microsoft.AspNetCore.Authentication.AuthenticationTicket(principal, scheme);
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        client.DefaultRequestHeaders.Add("Cookie", $"{cookie.Cookie.Name}={cookie.TicketDataFormat.Protect(ticket)}");
+        client.DefaultRequestHeaders.Add(ApiClientHeaderMiddleware.HeaderName, ApiClientHeaderMiddleware.HeaderValue);
+
+        using var download = await client.GetAsync("/api/export/library.xlsx");
+        Assert.Equal(HttpStatusCode.OK, download.StatusCode);
+        Assert.Equal("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", download.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("LuminaLibrary.xlsx", download.Content.Headers.ContentDisposition?.FileNameStar);
+        var bytes = await download.Content.ReadAsByteArrayAsync();
+        foreach (var action in new[] { "preview", "import" })
+        {
+            using var body = new MultipartFormDataContent { { new ByteArrayContent(bytes), "file", "Library.xlsx" } };
+            using var response = await client.PostAsync($"/api/imports/excel/{action}", body);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            Assert.Equal(1, json.RootElement.GetProperty(action == "preview" ? "rowsDetected" : "rowsImported").GetInt32());
+            Assert.Equal(1, json.RootElement.GetProperty("updatedLibraryItems").GetInt32());
+            Assert.Equal(0, json.RootElement.GetProperty("errors").GetArrayLength());
+        }
+    }
+
+    [Fact]
     public async Task ErrorPage_IsAccessibleAnonymously_InProduction()
     {
         using var client = factory.CreateClient(new WebApplicationFactoryClientOptions

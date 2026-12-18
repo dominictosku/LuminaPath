@@ -48,6 +48,15 @@ describe('DataExportService', () => {
     expect(fileName).toBe('PersonalData.json');
   });
 
+  it('rejects empty and HTML workbook responses instead of saving unusable files', () => {
+    for (const blob of [new Blob(), new Blob(['<html>'], { type: 'text/html' })]) {
+      let failed = false;
+      service.downloadLibraryWorkbook().subscribe({ error: () => { failed = true; } });
+      http.expectOne('/api/export/library.xlsx').flush(blob);
+      expect(failed).toBe(true);
+    }
+  });
+
   it('downloads the library workbook and normalizes the filename extension', () => {
     let fileName = '';
 

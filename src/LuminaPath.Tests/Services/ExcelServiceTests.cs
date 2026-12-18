@@ -9,6 +9,7 @@ using LuminaPath.Infrastructure.Services;
 using LuminaPath.Infrastructure.Services.Imports;
 using Microsoft.EntityFrameworkCore;
 using System.IO.Compression;
+using Test.Utilities;
 
 namespace Test.Services
 {
@@ -387,6 +388,247 @@ namespace Test.Services
             Assert.Equal("Bring snacks", child.MyGames!.Single().PersonalNotes);
         }
 
+        [Fact]
+        public async Task ExportPreviewAndImport_RoundTripsAllSheetsWithoutDuplicatingLibraryEntries()
+        {
+            var sourceOptions = CreateOptions();
+            var sourceUser = await SeedUser(sourceOptions);
+            var source = CreateService(sourceOptions);
+            using var original = CreateLibraryWorkbookStream();
+            Assert.Empty((await source.ImportLibraryWorkbookAsync(original, sourceUser)).Errors);
+            var played = new DateTime(2025, 3, 30, 8, 15, 42, DateTimeKind.Utc);
+            await using (var db = new LuminaPathDbContext(sourceOptions))
+            {
+                var game = await db.MyGames.Include(g => g.MyGameInfo).Include(g => g.Game).ThenInclude(g => g!.ExternalIds).SingleAsync();
+                game.Game!.ExternalIds.SetExternalId(ExternalMediaProvider.Steam, "00123456789012345678");
+                game.Game.Description = new string('a', 6000);
+                game.Game.Genres = ["Action", "Adventure, puzzle", "Rock \"n\" roll", "Arts | Music"];
+                game.MyGameInfo!.FirstPlayed = DateTime.MinValue;
+                game.MyGameInfo.LastPlayed = played;
+                game.PersonalNotes = "'A literal note  ";
+                var anime = await db.Animes.SingleAsync();
+                anime.ParentAnime = new Anime { Name = "Parent anime" };
+                db.MyAnimes.Add(new MyAnime { Anime = anime.ParentAnime, LuminaUserId = sourceUser.Id, Status = MediaStatus.OnHold });
+                var series = await db.Series.SingleAsync();
+                series.ParentSeries = new Series { Name = "Another series" };
+                db.MySeries.Add(new MySeries { Series = series.ParentSeries, LuminaUserId = sourceUser.Id, Status = MediaStatus.Dropped });
+                await db.SaveChangesAsync();
+            }
+
+            using var exported = new MemoryStream(await source.ExportLibraryWorkbookAsync(sourceUser));
+            using (var workbook = new XLWorkbook(exported))
+            {
+                var games = workbook.Worksheet("Games");
+                var headers = HeaderMap(games);
+                Assert.Equal(XLDataType.Text, games.Cell(2, headers["SteamId"]).DataType);
+                Assert.Equal(XLDataType.Number, games.Cell(2, headers["Time Spent"]).DataType);
+                Assert.Equal(XLDataType.DateTime, games.Cell(2, headers["Last Played"]).DataType);
+                Assert.True(games.Cell(2, headers["First Played"]).IsEmpty());
+                Assert.True(games.Column(headers["Description"]).Width < 80);
+                Assert.True(games.AutoFilter.IsEnabled);
+            }
+
+            var options = CreateOptions();
+            var user = await SeedUser(options);
+            var service = CreateService(options);
+            var preview = await service.PreviewLibraryWorkbookAsync(exported, user);
+            Assert.Empty(preview.Errors);
+            Assert.Equal(6, preview.CreatedLibraryItems);
+            await using var check = new LuminaPathDbContext(options);
+            Assert.Empty(await check.MyGames.ToListAsync());
+            Assert.Empty(await check.MyMovies.ToListAsync());
+            var imported = await service.ImportLibraryWorkbookAsync(exported, user);
+            Assert.Empty(imported.Errors);
+            Assert.Equal(preview.RowsDetected, imported.RowsImported);
+            Assert.Equal(preview.CreatedMedia, imported.CreatedMedia);
+            var repeated = await service.ImportLibraryWorkbookAsync(exported, user);
+            Assert.Empty(repeated.Errors);
+            Assert.Equal(0, repeated.CreatedMedia);
+            Assert.Equal(6, repeated.UpdatedLibraryItems);
+            var saved = await check.MyGames.Include(g => g.MyGameInfo).Include(g => g.Game).ThenInclude(g => g!.ExternalIds).SingleAsync();
+            Assert.Equal("00123456789012345678", saved.Game!.ExternalIds.GetExternalId(ExternalMediaProvider.Steam));
+            Assert.Equal(Platforms.PC | Platforms.Switch, saved.Game.Platforms);
+            Assert.Equal(6000, saved.Game.Description!.Length);
+            Assert.Equal(["Action", "Adventure, puzzle", "Rock \"n\" roll", "Arts | Music"], saved.Game.Genres);
+            Assert.Equal("'A literal note  ", saved.PersonalNotes);
+            Assert.Equal(played, saved.MyGameInfo!.LastPlayed);
+            Assert.Equal(12.75, saved.TimeSpend);
+            Assert.Equal("Parent anime", (await check.Animes.Include(a => a.ParentAnime).SingleAsync(a => a.Name == "Frieren")).ParentAnime?.Name);
+            Assert.Equal("Another series", (await check.Series.Include(s => s.ParentSeries).SingleAsync(s => s.Name == "Severance")).ParentSeries?.Name);
+            Assert.Equal(45, (await check.MyMovies.SingleAsync()).CurrentWatchTimeMinutes);
+        }
+
+        [Fact]
+        public async Task PartialSheets_PreserveMissingFieldsAndParseDecimalCommasAndDates()
+        {
+            var options = CreateOptions();
+            var user = await SeedUser(options);
+            var service = CreateService(options);
+            using var initial = CreateLibraryWorkbookStream();
+            await service.ImportLibraryWorkbookAsync(initial, user);
+            using var workbook = new XLWorkbook();
+            AddWorksheet(workbook, "games", ["Time Spent", "Name", "Status", "Priority", "Start Date"],
+                ["2,75", "Roundtrip Game", null, null, "23.04.2025"]);
+            AddWorksheet(workbook, "Animes", ["Name", "Rating"], ["Frieren", 8]);
+            using var stream = new MemoryStream();
+            workbook.SaveAs(stream);
+            var result = await service.ImportLibraryWorkbookAsync(stream, user);
+            Assert.Empty(result.Errors);
+            Assert.Equal(2, result.UpdatedLibraryItems);
+            await using var db = new LuminaPathDbContext(options);
+            var game = await db.MyGames.SingleAsync();
+            Assert.Equal(2.75, game.TimeSpend);
+            Assert.Equal(GameStatus.Playing, game.Status);
+            Assert.Equal(2, game.Priority);
+            Assert.Equal(new DateTime(2025, 4, 23, 0, 0, 0, DateTimeKind.Utc), game.StartDate);
+            var anime = await db.MyAnimes.Include(a => a.Anime).SingleAsync();
+            Assert.Equal((short)8, anime.Rating);
+            Assert.Equal(3, anime.Priority);
+            Assert.Equal(MediaStatus.Watching, anime.Status);
+            Assert.Equal("AniList", anime.Anime!.Source);
+        }
+
+        [Fact]
+        public async Task InvalidRows_AreReportedAndSkippedConsistently()
+        {
+            var options = CreateOptions();
+            var user = await SeedUser(options);
+            var service = CreateService(options);
+            using var workbook = new XLWorkbook();
+            AddWorksheet(workbook, "Movies", ["Name", "Status", "Rating", "Release Date", "Time Spent"],
+                ["Bad status", "Unknown", null, null, null]);
+            var movies = workbook.Worksheet("Movies");
+            movies.Cell("A3").Value = "Bad rating";
+            movies.Cell("C3").Value = 8.5;
+            movies.Cell("A4").Value = "Bad date";
+            movies.Cell("D4").Value = "2025-02-31";
+            movies.Cell("A5").Value = "Bad hours";
+            movies.Cell("E5").Value = "NaN";
+            movies.Cell("B6").Value = "Watching";
+            movies.Cell("A7").Value = "Valid movie";
+            movies.Cell("A8").Value = "Formula";
+            movies.Cell("C8").FormulaA1 = "1+1";
+            AddWorksheet(workbook, "Games", ["Name", "Platform"], ["Bad platform", "PC, unknown"]);
+            using var stream = new MemoryStream();
+            workbook.SaveAs(stream);
+            var preview = await service.PreviewLibraryWorkbookAsync(stream, user);
+            Assert.Equal(8, preview.RowsDetected);
+            Assert.Equal(7, preview.Rows.Count(row => row.ChangeType == "Error"));
+            Assert.Equal(7, preview.Errors.Count);
+            Assert.Contains(preview.Errors, error => error.Contains("Movies row 3: Rating"));
+            var result = await service.ImportLibraryWorkbookAsync(stream, user);
+            Assert.Equal(preview.Errors, result.Errors);
+            Assert.Equal(1, result.RowsImported);
+            await using var db = new LuminaPathDbContext(options);
+            Assert.Equal("Valid movie", (await db.Movies.SingleAsync()).Name);
+            Assert.Empty(await db.Games.ToListAsync());
+        }
+
+        [Theory]
+        [InlineData("Sheet1", "Name")]
+        [InlineData("Movies", "Title")]
+        [InlineData("Series", "Name")]
+        [InlineData("Animes", "Name")]
+        public async Task InvalidWorkbookStructure_NeverCommitsEarlierSheets(string sheet, string header)
+        {
+            var options = CreateOptions();
+            var user = await SeedUser(options);
+            var service = CreateService(options);
+            using var workbook = new XLWorkbook();
+            if (sheet != "Sheet1") AddWorksheet(workbook, "Games", ["Name"], ["Valid game"]);
+            AddWorksheet(workbook, sheet, [header], ["Some title"]);
+            if (sheet == "Series") workbook.Worksheet(sheet).Cell("B1").Value = " NAME ";
+            if (sheet == "Animes")
+            {
+                var anime = workbook.Worksheet(sheet);
+                anime.Cell("B1").Value = "Id";
+                anime.Cell("C1").Value = "Parent Anime Id";
+                anime.Cell("B2").Value = 1;
+                anime.Cell("C2").Value = 1;
+            }
+            using var stream = new MemoryStream();
+            workbook.SaveAs(stream);
+            await Assert.ThrowsAsync<WorkbookValidationException>(() => service.PreviewLibraryWorkbookAsync(stream, user));
+            await Assert.ThrowsAsync<WorkbookValidationException>(() => service.ImportLibraryWorkbookAsync(stream, user));
+            await using var db = new LuminaPathDbContext(options);
+            Assert.Empty(await db.Games.ToListAsync());
+        }
+
+        [Fact]
+        public async Task DuplicateSecondaryIdsAndConflictingIds_CannotOverwriteAnotherTitle()
+        {
+            var options = CreateOptions();
+            var user = await SeedUser(options);
+            var service = CreateService(options);
+            using var workbook = new XLWorkbook();
+            AddWorksheet(workbook, "Games", ["Name", "PSNId", "SteamId", "Rating"], ["First", "AAA", "10", 9]);
+            var games = workbook.Worksheet("Games");
+            games.Cell("A3").Value = "Duplicate";
+            games.Cell("C3").Value = "10";
+            games.Cell("D3").Value = 2;
+            games.Cell("A4").Value = "Second";
+            games.Cell("C4").Value = "20";
+            games.Cell("A5").Value = "Conflict";
+            games.Cell("B5").Value = "AAA";
+            games.Cell("C5").Value = "20";
+            using var stream = new MemoryStream();
+            workbook.SaveAs(stream);
+            var preview = await service.PreviewLibraryWorkbookAsync(stream, user);
+            var result = await service.ImportLibraryWorkbookAsync(stream, user);
+            Assert.Single(preview.Errors);
+            Assert.Equal(1, preview.DuplicateRows);
+            Assert.Equal(preview.DuplicateRows, result.DuplicateRows);
+            Assert.Equal(1, Assert.Single(result.Sheets).DuplicateRows);
+            Assert.Equal(2, result.RowsImported);
+            await using var db = new LuminaPathDbContext(options);
+            Assert.Equal((short)9, (await db.MyGames.SingleAsync(g => g.Game!.Name == "First")).Rating);
+        }
+
+        [Fact]
+        public async Task PreviewAndImport_DetectCrossSheetConflictsAndPreserveFormattedIdentifiers()
+        {
+            var options = CreateOptions();
+            var user = await SeedUser(options);
+            var service = CreateService(options);
+            using var workbook = new XLWorkbook();
+            AddWorksheet(workbook, "Movies", ["Name", "TMDBId"], ["Movie title", 42]);
+            workbook.Worksheet("Movies").Cell("B2").Style.NumberFormat.Format = "0000";
+            AddWorksheet(workbook, "Series", ["Name", "TMDBId"], ["Series title", "0042"]);
+            using var stream = new MemoryStream();
+            workbook.SaveAs(stream);
+            var preview = await service.PreviewLibraryWorkbookAsync(stream, user);
+            Assert.Contains("TMDBId 0042", Assert.Single(preview.Errors));
+            var result = await service.ImportLibraryWorkbookAsync(stream, user);
+            Assert.Equal(preview.Errors, result.Errors);
+            Assert.Equal(1, result.RowsImported);
+            var repeated = await service.PreviewLibraryWorkbookAsync(stream, user);
+            Assert.Equal(preview.Errors, repeated.Errors);
+            await using var db = new LuminaPathDbContext(options);
+            Assert.Equal("0042", (await db.MediaExternalIds.SingleAsync()).ExternalId);
+            Assert.Empty(await db.Series.ToListAsync());
+        }
+
+        [Fact]
+        public async Task EmptyExport_IsAValidTemplateAndInvalidArchivesAreRejected()
+        {
+            var options = CreateOptions();
+            var user = await SeedUser(options);
+            var service = CreateService(options);
+            using var stream = new MemoryStream(await service.ExportLibraryWorkbookAsync(user));
+            var preview = await service.PreviewLibraryWorkbookAsync(stream, user);
+            Assert.Empty(preview.Errors);
+            Assert.Equal(4, preview.Sheets.Count);
+            Assert.Empty(preview.Rows);
+            using var invalid = new MemoryStream("Not an xlsx workbook"u8.ToArray());
+            await Assert.ThrowsAsync<WorkbookValidationException>(() => service.PreviewLibraryWorkbookAsync(invalid, user));
+            using var archive = new MemoryStream();
+            using (var zip = new ZipArchive(archive, ZipArchiveMode.Create, leaveOpen: true))
+            {
+                zip.CreateEntry("other.txt");
+            }
+            await Assert.ThrowsAsync<WorkbookValidationException>(() => service.ImportLibraryWorkbookAsync(archive, user));
+        }
+
         private static DbContextOptions<LuminaPathDbContext> CreateOptions()
         {
             return new DbContextOptionsBuilder<LuminaPathDbContext>()
@@ -684,26 +926,6 @@ namespace Test.Services
             return worksheet.Row(1)
                 .CellsUsed()
                 .ToDictionary(cell => cell.GetString(), cell => cell.Address.ColumnNumber);
-        }
-
-        private sealed class TestDbContextFactory : IDbContextFactory<LuminaPathDbContext>
-        {
-            private readonly DbContextOptions<LuminaPathDbContext> _options;
-
-            public TestDbContextFactory(DbContextOptions<LuminaPathDbContext> options)
-            {
-                _options = options;
-            }
-
-            public LuminaPathDbContext CreateDbContext()
-            {
-                return new LuminaPathDbContext(_options);
-            }
-
-            public ValueTask<LuminaPathDbContext> CreateDbContextAsync(CancellationToken cancellationToken = default)
-            {
-                return new ValueTask<LuminaPathDbContext>(CreateDbContext());
-            }
         }
     }
 }

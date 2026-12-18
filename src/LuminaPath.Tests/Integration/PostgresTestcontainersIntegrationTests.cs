@@ -105,6 +105,56 @@ public sealed class PostgresTestcontainersIntegrationTests : IAsyncLifetime
     }
 
     [PostgresFact]
+    public async Task ExcelLibrary_RoundTripsAcrossUsersWithSharedTitlesAndParentLinks()
+    {
+        var owner = new LuminaPath.Infrastructure.Identity.LuminaUser { Id = "owner", UserName = "owner" };
+        var recipient = new LuminaPath.Infrastructure.Identity.LuminaUser { Id = "recipient", UserName = "recipient" };
+        await using var db = new LuminaPathDbContext(_options!);
+        db.Users.AddRange(owner, recipient);
+        var parent = new Game { Name = "Parent" };
+        db.MyGames.AddRange(
+            new MyGame { Game = parent, LuminaUserId = owner.Id, PersonalNotes = "Notes" },
+            new MyGame { Game = new Game { Name = "Expansion", ParentGame = parent }, LuminaUserId = owner.Id });
+        db.MyMovies.Add(new MyMovie
+        {
+            Movie = new Movie
+            {
+                Name = "Parent",
+                ExternalIds = [new MediaExternalId { Provider = ExternalMediaProvider.Tmdb, ExternalId = "3100" }]
+            },
+            LuminaUserId = owner.Id,
+            Rating = 8
+        });
+        await db.SaveChangesAsync();
+
+        var factory = new TestDbContextFactory(_options!);
+        var service = new LuminaPath.Infrastructure.Services.ExcelService(factory,
+            new LuminaPath.Infrastructure.Services.Imports.GameImportPipeline(factory));
+        using var stream = new MemoryStream(await service.ExportLibraryWorkbookAsync(owner));
+        // A missing owner forces a foreign key violation during the single save.
+        var failed = await service.ImportLibraryWorkbookAsync(stream, new LuminaPath.Infrastructure.Identity.LuminaUser { Id = "missing" });
+        Assert.Single(failed.Errors);
+        Assert.Equal(0, failed.RowsImported);
+        Assert.Equal(0, failed.CreatedLibraryItems);
+        Assert.Equal(0, failed.UpdatedMedia);
+        Assert.Equal(2, await db.MyGames.CountAsync());
+        Assert.Equal(1, await db.MyMovies.CountAsync());
+
+        var preview = await service.PreviewLibraryWorkbookAsync(stream, recipient);
+        Assert.Equal(3, preview.CreatedLibraryItems);
+        var result = await service.ImportLibraryWorkbookAsync(stream, recipient);
+        Assert.Empty(result.Errors);
+        Assert.Equal(3, result.CreatedLibraryItems);
+        Assert.Equal(0, result.CreatedMedia);
+        var repeated = await service.ImportLibraryWorkbookAsync(stream, recipient);
+        Assert.Empty(repeated.Errors);
+        Assert.Equal(3, repeated.UpdatedLibraryItems);
+        Assert.Equal(4, await db.MyGames.CountAsync());
+        Assert.Equal(2, await db.MyMovies.CountAsync());
+        Assert.Equal(parent.Id, (await db.Games.AsNoTracking().SingleAsync(g => g.Name == "Expansion")).ParentGameId);
+    }
+
+    [PostgresFact]
     public async Task LibraryQueries_ReturnScopedTotalsAndOptionsBeyondOnePage()
     {
         var today = DateTime.UtcNow.Date;

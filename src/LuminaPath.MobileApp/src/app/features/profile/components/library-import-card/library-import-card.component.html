@@ -77,9 +77,27 @@
         <span>Excel workbook (.xlsx)</span>
         <input
           type="file"
+          [disabled]="busy()"
           accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
           (change)="onExcelFileSelected($event)" />
       </label>
+      <p class="import-hint">Preview a library .xlsx file up to 10 MiB with up to 5,000 rows per sheet. Only valid rows will be saved.</p>
+      @if (excelPreview(); as preview) {
+        <p class="import-hint">
+          {{ preview.createdLibraryItems ?? 0 }} new entries, {{ preview.updatedLibraryItems ?? 0 }} updates,
+          {{ preview.duplicateRows ?? 0 }} duplicates and {{ preview.errors?.length ?? 0 }} errors.
+        </p>
+        @if (preview.errors?.length) {
+          <details>
+            <summary>Review skipped rows</summary>
+            <ul>
+              @for (error of preview.errors; track $index) {
+                <li>{{ error }}</li>
+              }
+            </ul>
+          </details>
+        }
+      }
       <div class="settings-card__actions">
         <ion-button
           shape="round"
@@ -91,7 +109,7 @@
         <ion-button
           shape="round"
           fill="solid"
-          [disabled]="busy() || !selectedExcelFile()"
+          [disabled]="!canImportExcel()"
           (click)="importExcel()">
           Import workbook
         </ion-button>
@@ -99,8 +117,8 @@
           shape="round"
           fill="clear"
           [disabled]="busy()"
-          (click)="downloadExcelTemplate()">
-          Download .xlsx
+          (click)="downloadExcelWorkbook()">
+          Export library (.xlsx)
         </ion-button>
       </div>
     </div>

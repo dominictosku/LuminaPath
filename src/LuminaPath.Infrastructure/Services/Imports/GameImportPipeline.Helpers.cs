@@ -8,14 +8,6 @@ namespace LuminaPath.Infrastructure.Services.Imports;
 
 public sealed partial class GameImportPipeline
 {
-    private static readonly ExternalMediaProvider[] ExternalIdImportOrder =
-    [
-        ExternalMediaProvider.Psn,
-        ExternalMediaProvider.Steam,
-        ExternalMediaProvider.Igdb,
-        ExternalMediaProvider.Rawg
-    ];
-
     private static IQueryable<Game> LoadGames(LuminaPathDbContext context, string userId)
     {
         return context.Games
@@ -23,24 +15,6 @@ public sealed partial class GameImportPipeline
             .Include(game => game.MyGames!.Where(myGame => myGame.LuminaUserId == userId))
                 .ThenInclude(myGame => myGame.MyGameInfo)
             .AsSplitQuery();
-    }
-
-    private static Game CreateGame(GameImportItem item, HashSet<string> names)
-    {
-        var primaryExternalId = GetExternalIds(item).FirstOrDefault();
-        var game = new Game
-        {
-            Name = ResolveUniqueName(
-                item.Name.Trim(),
-                names,
-                primaryExternalId.Key == default ? null : primaryExternalId.Key,
-                primaryExternalId.Value),
-            Source = item.Source,
-        };
-
-        names.Add(game.Name);
-        ApplyGameValues(game, item);
-        return game;
     }
 
     private static void ApplyGameValues(Game game, GameImportItem item)
@@ -52,9 +26,7 @@ public sealed partial class GameImportPipeline
 
         if (item.Platforms != 0)
         {
-            game.Platforms = game.Platforms == 0
-                ? item.Platforms
-                : game.Platforms | item.Platforms;
+            game.Platforms |= item.Platforms;
         }
 
         if (item.Genres.Count > 0)
@@ -65,8 +37,8 @@ public sealed partial class GameImportPipeline
 
     private static void ApplyMyGameValues(MyGame myGame, GameImportItem item)
     {
-        myGame.Status = item.Status;
-        myGame.Priority = item.Priority;
+        myGame.Status = item.Status ?? myGame.Status;
+        myGame.Priority = item.Priority ?? myGame.Priority;
         myGame.Rating = item.Rating ?? myGame.Rating;
         myGame.StartDate = item.StartDate ?? myGame.StartDate;
         myGame.EndDate = item.EndDate ?? myGame.EndDate;
@@ -109,76 +81,17 @@ public sealed partial class GameImportPipeline
         }
     }
 
-    private static string? NormalizeExternalId(string? externalId)
-        => string.IsNullOrWhiteSpace(externalId) ? null : externalId.Trim();
-
     private static IEnumerable<KeyValuePair<ExternalMediaProvider, string>> GetExternalIds(GameImportItem item)
     {
-        var returnedProviders = new HashSet<ExternalMediaProvider>();
-
-        foreach (var provider in ExternalIdImportOrder)
+        foreach (var (provider, id) in item.ExternalIds)
         {
-            if (item.ExternalIds.TryGetValue(provider, out var externalId))
-            {
-                var normalizedExternalId = NormalizeExternalId(externalId);
-                if (!string.IsNullOrWhiteSpace(normalizedExternalId))
-                {
-                    returnedProviders.Add(provider);
-                    yield return new KeyValuePair<ExternalMediaProvider, string>(provider, normalizedExternalId);
-                }
-            }
+            if (!string.IsNullOrWhiteSpace(id))
+                yield return new(provider, id.Trim());
         }
 
-        foreach (var externalId in item.ExternalIds)
-        {
-            if (returnedProviders.Contains(externalId.Key))
-            {
-                continue;
-            }
-
-            var normalizedExternalId = NormalizeExternalId(externalId.Value);
-            if (!string.IsNullOrWhiteSpace(normalizedExternalId))
-            {
-                returnedProviders.Add(externalId.Key);
-                yield return new KeyValuePair<ExternalMediaProvider, string>(externalId.Key, normalizedExternalId);
-            }
-        }
-
-        var fallbackExternalId = NormalizeExternalId(item.ExternalId);
-        if (item.ExternalProvider is not null
-            && !returnedProviders.Contains(item.ExternalProvider.Value)
-            && !string.IsNullOrWhiteSpace(fallbackExternalId))
-        {
-            yield return new KeyValuePair<ExternalMediaProvider, string>(item.ExternalProvider.Value, fallbackExternalId);
-        }
-    }
-
-    private static string GetImportKey(GameImportItem item)
-    {
-        var externalId = GetExternalIds(item).FirstOrDefault();
-        if (externalId.Key != default && !string.IsNullOrWhiteSpace(externalId.Value))
-        {
-            return $"{externalId.Key}:{externalId.Value}";
-        }
-
-        return $"name:{item.Name.Trim()}";
-    }
-
-    private static string ResolveUniqueName(
-        string desired,
-        HashSet<string> names,
-        ExternalMediaProvider? provider,
-        string? externalId)
-    {
-        if (!names.Contains(desired))
-        {
-            return desired;
-        }
-
-        var suffix = provider is null || string.IsNullOrWhiteSpace(externalId)
-            ? "Import"
-            : $"{provider} {externalId}";
-
-        return $"{desired} ({suffix})";
+        // Steam and PSN supply one provider ID. A workbook supplies a dictionary.
+        if (item.ExternalProvider is { } source && !item.ExternalIds.ContainsKey(source)
+            && !string.IsNullOrWhiteSpace(item.ExternalId))
+            yield return new(source, item.ExternalId.Trim());
     }
 }

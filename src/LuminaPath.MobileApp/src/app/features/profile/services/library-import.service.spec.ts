@@ -44,13 +44,13 @@ describe('LibraryImportService', () => {
       type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     });
 
-    service.previewExcel(file).subscribe((res) => expect(res.sheets.length).toBe(1));
+    service.previewExcel(file).subscribe((res) => expect(res.sheets?.length).toBe(1));
     const previewReq = httpMock.expectOne('https://api.example.test/api/imports/excel/preview');
     expect(previewReq.request.method).toBe('POST');
     expect(previewReq.request.body instanceof FormData).toBe(true);
     previewReq.flush({ sheets: [{ sheetName: 'Games' }], rows: [], errors: [] });
 
-    service.importExcel(file).subscribe((res) => expect(res.errors.length).toBe(0));
+    service.importExcel(file).subscribe((res) => expect(res.errors?.length).toBe(0));
     const importReq = httpMock.expectOne('https://api.example.test/api/imports/excel/import');
     expect(importReq.request.method).toBe('POST');
     importReq.flush({ sheets: [{ sheetName: 'Games' }], errors: [] });

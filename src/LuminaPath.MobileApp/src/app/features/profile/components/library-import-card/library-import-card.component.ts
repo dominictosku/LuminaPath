@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { IonButton, IonIcon } from '@ionic/angular/standalone';
 import { firstValueFrom } from 'rxjs';
@@ -40,6 +40,12 @@ export class LibraryImportCardComponent implements OnInit {
   readonly selectedExcelFile = signal<File | null>(null);
   readonly excelPreview = signal<LibraryExcelPreviewResult | null>(null);
 
+  readonly canImportExcel = computed(() => {
+    const preview = this.excelPreview();
+    return !this.busy() && !!this.selectedExcelFile()
+      && Number(preview?.createdLibraryItems ?? 0) + Number(preview?.updatedLibraryItems ?? 0) > 0;
+  });
+
   // PSN state
   readonly psnStatus = signal<PsnStatusResponse>({
     configured: false,
@@ -54,6 +60,10 @@ export class LibraryImportCardComponent implements OnInit {
   }
 
   setTab(tab: ImportSourceTab): void {
+    if (this.activeTab() === 'excel' && tab !== 'excel') {
+      this.selectedExcelFile.set(null);
+      this.excelPreview.set(null);
+    }
     this.activeTab.set(tab);
     this.message.set('');
     this.messageTone.set('neutral');
@@ -116,32 +126,32 @@ export class LibraryImportCardComponent implements OnInit {
     if (!file || this.busy()) return;
 
     await this.runTask(async () => {
+      this.excelPreview.set(null);
       const preview = await firstValueFrom(this.importService.previewExcel(file));
+      if (file !== this.selectedExcelFile()) return;
       this.excelPreview.set(preview);
-      if (preview.errors?.length) {
-        this.setFeedback(preview.errors[0], 'error');
-      } else {
-        this.setFeedback(`Preview ready: ${preview.rows?.length ?? 0} row(s) across ${preview.sheets?.length ?? 0} sheet(s).`, 'success');
+      if (!Number(preview.rowsDetected)) {
+        this.setFeedback('This workbook has no library rows to import.', 'neutral');
       }
     }, 'Could not preview Excel workbook.');
   }
 
   async importExcel(): Promise<void> {
     const file = this.selectedExcelFile();
-    if (!file || this.busy()) return;
+    if (!file || !this.canImportExcel()) return;
 
     await this.runTask(async () => {
       const result = await firstValueFrom(this.importService.importExcel(file));
       this.excelPreview.set(null);
-      if (result.errors?.length) {
-        this.setFeedback(result.errors[0], 'error');
-      } else {
-        this.setFeedback(`Imported workbook (${result.sheets?.length ?? 0} sheet(s) processed).`, 'success');
-      }
+      const saved = Number(result.rowsImported ?? 0);
+      const duplicates = Number(result.duplicateRows ?? 0);
+      const summary = `Imported ${saved} ${saved === 1 ? 'row' : 'rows'}. Skipped ${duplicates} ${duplicates === 1 ? 'duplicate' : 'duplicates'}.`;
+      const warning = (result.errors?.length ?? 0) > duplicates ? result.errors?.[0] : undefined;
+      this.setFeedback(warning ? `${summary} ${warning}` : summary, warning ? 'error' : 'success');
     }, 'Could not import Excel workbook.');
   }
 
-  async downloadExcelTemplate(): Promise<void> {
+  async downloadExcelWorkbook(): Promise<void> {
     if (this.busy()) return;
 
     await this.runTask(async () => {

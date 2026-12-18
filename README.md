@@ -150,6 +150,15 @@ LuminaPath pairs a high-performance ASP.NET Core & PostgreSQL backend with two p
 - **Flexible Storage Backends**: Use local disk storage out of the box, or seamlessly connect AWS S3, Cloudflare R2, MinIO, Azure Blob, or personal Google Drive with zero-downtime migration tooling.
 - **Self-Hosted & Container-Ready**: Single-command startup with Docker Compose, including health checks, automated database migrations, and optional local LLM execution.
 
+### Excel library import and export
+
+Use **Export library** to download `LuminaLibrary.xlsx`. An empty library gives you a blank template. Import accepts up to 10 MiB and 5,000 data rows per sheet.
+
+- Keep the sheet names `Games`, `Animes`, `Movies` and `Series`. You can omit sheets and reorder columns. Each imported sheet needs a `Name` header in row 1.
+- Use plain values, Excel dates or `YYYY-MM-DD`, and text for external IDs. Ratings run from 1 to 10. Priority runs from 1 to 4, with 0 for unassigned. `Time Spent` and `Tracked Hours` are in hours.
+- Preview matches titles by external IDs and name. Blank optional fields preserve existing values. Include the parent row on the same sheet to restore a parent link. Image URLs are references to existing files. The workbook does not contain cover images.
+- Review skipped rows before importing. Valid rows are saved together. Invalid rows and duplicates are skipped, and a structural error such as duplicate headers stops the entire import.
+
 ---
 
 ## Quick Start <a id="quick-docker-setup"></a>

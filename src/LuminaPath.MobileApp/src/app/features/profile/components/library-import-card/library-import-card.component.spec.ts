@@ -69,4 +69,33 @@ describe('LibraryImportCardComponent', () => {
     expect(importService.importPsn).toHaveBeenCalled();
     expect(component.message()).toContain('15 PlayStation title(s)');
   });
+
+  it('only imports a previewed file with valid rows and reports saved counts', async () => {
+    const file = new File(['library'], 'Library.xlsx');
+    component.selectedExcelFile.set(file);
+    await component.importExcel();
+    expect(importService.importExcel).not.toHaveBeenCalled();
+
+    importService.previewExcel.mockReturnValue(of({ rowsDetected: 1, errors: ['Missing name'] }));
+    await component.previewExcel();
+    expect(component.canImportExcel()).toBe(false);
+
+    importService.previewExcel.mockReturnValue(of({ rowsDetected: 3, createdLibraryItems: 1, updatedLibraryItems: 1, duplicateRows: 1 }));
+    await component.previewExcel();
+    expect(component.canImportExcel()).toBe(true);
+    importService.importExcel.mockReturnValue(of({ rowsImported: 2, duplicateRows: 1 }));
+    await component.importExcel();
+    expect(importService.importExcel).toHaveBeenCalledWith(file);
+    expect(component.message()).toContain('Imported 2 rows. Skipped 1 duplicate.');
+    expect(component.canImportExcel()).toBe(false);
+  });
+
+  it('discards the preview when the selected workbook changes', async () => {
+    component.selectedExcelFile.set(new File(['first'], 'First.xlsx'));
+    importService.previewExcel.mockReturnValue(of({ rowsDetected: 1, createdLibraryItems: 1 }));
+    await component.previewExcel();
+    component.onExcelFileSelected({ target: { files: [new File(['second'], 'Second.xlsx')] } } as unknown as Event);
+    expect(component.canImportExcel()).toBe(false);
+    expect(component.excelPreview()).toBeNull();
+  });
 });

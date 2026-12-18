@@ -1,22 +1,11 @@
 using LuminaPath.Core.Enums;
-using LuminaPath.Infrastructure.Helper;
+using Microsoft.VisualBasic.FileIO;
 using System.Text.RegularExpressions;
 
 namespace LuminaPath.Infrastructure.Services;
 
 public partial class ExcelService
 {
-    private static readonly ExternalMediaProvider[] ExternalIdDisplayOrder =
-    [
-        ExternalMediaProvider.Psn,
-        ExternalMediaProvider.Steam,
-        ExternalMediaProvider.Igdb,
-        ExternalMediaProvider.Rawg,
-        ExternalMediaProvider.Anilist,
-        ExternalMediaProvider.Mal,
-        ExternalMediaProvider.Tmdb
-    ];
-
     private static void ValidateWorkbookSize(long bytes)
     {
         if (bytes > MaxWorkbookBytes)
@@ -29,18 +18,8 @@ public partial class ExcelService
     {
         if (dataRows > MaxImportRows)
         {
-            throw new WorkbookValidationException($"Workbook contains too many rows. Maximum allowed rows: {MaxImportRows}.");
+            throw new WorkbookValidationException($"A worksheet contains too many rows. Maximum allowed data rows per sheet: {MaxImportRows}.");
         }
-    }
-
-    private static DateTime? ToUtcDate(DateTime? date)
-    {
-        if (!date.HasValue)
-        {
-            return null;
-        }
-
-        return UtcDateTime.Normalize(date);
     }
 
     private static IEnumerable<string> SplitList(string value)
@@ -48,44 +27,37 @@ public partial class ExcelService
         return value.Split([',', ';', '|'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
     }
 
-    private static void AddExternalId(
-        IDictionary<ExternalMediaProvider, string> externalIds,
-        ExternalMediaProvider provider,
-        string? externalId)
+    private static string FormatGenres(IEnumerable<string> genres)
     {
-        var normalizedExternalId = NormalizeExternalId(externalId);
-        if (!string.IsNullOrWhiteSpace(normalizedExternalId))
-        {
-            externalIds[provider] = normalizedExternalId;
-        }
+        return string.Join(", ", genres.Select(genre => genre.IndexOfAny([',', ';', '|', '"', '\r', '\n']) < 0
+            ? genre
+            : "\"" + genre.Replace("\"", "\"\"") + "\""));
     }
 
-    private static KeyValuePair<ExternalMediaProvider, string>? GetPrimaryExternalId(
-        IReadOnlyDictionary<ExternalMediaProvider, string> externalIds)
+    private static List<string> ParseGenres(string? value)
     {
-        foreach (var provider in ExternalIdDisplayOrder)
+        if (string.IsNullOrWhiteSpace(value)) return [];
+        if (!value.Contains('"')) return SplitList(value).ToList();
+
+        using var parser = new TextFieldParser(new StringReader(value));
+        parser.SetDelimiters(",", ";", "|");
+        try
         {
-            if (externalIds.TryGetValue(provider, out var externalId)
-                && !string.IsNullOrWhiteSpace(externalId))
-            {
-                return new KeyValuePair<ExternalMediaProvider, string>(provider, externalId);
-            }
+            var fields = parser.ReadFields();
+            if (!parser.EndOfData) throw new FormatException("Use commas between genres.");
+            return fields?.Where(field => !string.IsNullOrWhiteSpace(field)).ToList() ?? [];
         }
-
-        return null;
-    }
-
-    private static string? NormalizeExternalId(string? externalId)
-    {
-        return string.IsNullOrWhiteSpace(externalId) ? null : externalId.Trim();
+        catch (MalformedLineException ex)
+        {
+            throw new FormatException("Check the quotation marks in Genre.", ex);
+        }
     }
 
     private static string FormatExternalId(IReadOnlyDictionary<ExternalMediaProvider, string> externalIds)
     {
-        var primaryExternalId = GetPrimaryExternalId(externalIds);
-        return primaryExternalId.HasValue
-            ? $"{primaryExternalId.Value.Key}:{primaryExternalId.Value.Value}"
-            : string.Empty;
+        if (externalIds.Count == 0) return string.Empty;
+        var (provider, id) = externalIds.First();
+        return $"{provider}:{id}";
     }
 
     private static string FormatStatus(GameStatus status)
@@ -93,7 +65,6 @@ public partial class ExcelService
         return status switch
         {
             GameStatus.OnHold => "On-Hold",
-            GameStatus.Playing => "In-Progress",
             GameStatus.StoryComplete => "Story Complete",
             GameStatus.MainGame => "Main Game",
             _ => status.ToString()
@@ -120,7 +91,7 @@ public partial class ExcelService
             "storycomplete" => GameStatus.StoryComplete,
             "completed" or "complete" => GameStatus.Completed,
             "maingame" => GameStatus.MainGame,
-            _ => Enum.TryParse<GameStatus>(value, true, out var status) ? status : GameStatus.Planned
+            _ => throw new FormatException($"Unknown game status '{value}'.")
         };
     }
 
@@ -134,7 +105,7 @@ public partial class ExcelService
             "watching" or "playing" or "inprogress" => MediaStatus.Watching,
             "completed" or "complete" => MediaStatus.Completed,
             "dropped" => MediaStatus.Dropped,
-            _ => Enum.TryParse<MediaStatus>(value, true, out var status) ? status : MediaStatus.Planned
+            _ => throw new FormatException($"Unknown media status '{value}'.")
         };
     }
 
@@ -159,16 +130,11 @@ public partial class ExcelService
                 "switch" or "nintendoswitch" => Platforms.Switch,
                 "pc" => Platforms.PC,
                 "xbox" => Platforms.XBOX,
-                _ => Enum.TryParse<Platforms>(platform, true, out var parsed) ? parsed : 0
+                _ => throw new FormatException($"Unknown platform '{platform}'.")
             };
         }
 
         return result;
-    }
-
-    private static string NormalizeHeader(string value)
-    {
-        return NormalizeToken(value);
     }
 
     private static string NormalizeToken(string value)

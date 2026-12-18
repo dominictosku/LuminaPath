@@ -1,6 +1,6 @@
 using ClosedXML.Excel;
 using LuminaPath.Core.Enums;
-using LuminaPath.Core.Models.ThirdParty;
+using LuminaPath.Infrastructure.Helper;
 using LuminaPath.Infrastructure.Services.Imports;
 using System.Globalization;
 
@@ -11,145 +11,162 @@ public partial class ExcelService
     private static Dictionary<string, int> BuildHeaderMap(IXLWorksheet worksheet)
     {
         var map = new Dictionary<string, int>();
-        var lastColumn = worksheet.Row(1).LastCellUsed()?.Address.ColumnNumber ?? 0;
-
-        for (var column = 1; column <= lastColumn; column++)
+        foreach (var cell in worksheet.Row(1).CellsUsed())
         {
-            var header = NormalizeHeader(worksheet.Cell(1, column).GetString());
-            if (!string.IsNullOrWhiteSpace(header) && !map.ContainsKey(header))
-            {
-                map.Add(header, column);
-            }
+            if (cell.HasFormula || cell.DataType == XLDataType.Error)
+                throw new WorkbookValidationException($"{worksheet.Name}: Use plain text column headings.");
+
+            var header = NormalizeToken(cell.GetString());
+            if (header == "timespend") header = "timespent";
+            if (header.Length > 0 && !map.TryAdd(header, cell.Address.ColumnNumber))
+                throw new WorkbookValidationException($"{worksheet.Name}: Duplicate column '{cell.GetString()}'.");
         }
+
+        if (!map.ContainsKey("name"))
+            throw new WorkbookValidationException($"{worksheet.Name}: The worksheet needs a 'Name' column.");
 
         return map;
     }
 
-    private static GameImportItem BuildImportItem(IXLWorksheet worksheet, int row, Dictionary<string, int> headerMap, string name)
+    private sealed class WorkbookRow(IXLRow row, Dictionary<string, int> headers)
     {
-        var externalIds = GetGameExternalIds(worksheet, row, headerMap);
-        var primaryExternalId = GetPrimaryExternalId(externalIds);
-        var platform = GetText(worksheet, row, headerMap, "Platform", "platform");
-        var genres = GetText(worksheet, row, headerMap, "genre", "genres");
-        var status = GetText(worksheet, row, headerMap, "status");
+        public int Number => row.RowNumber();
 
-        return new GameImportItem
+        private IXLCell? Cell(string header)
         {
-            RowNumber = row,
-            ExportedId = GetInt(worksheet, row, headerMap, "id"),
-            Name = name,
-            Description = GetText(worksheet, row, headerMap, "description"),
-            Source = GetText(worksheet, row, headerMap, "source") ?? "Excel",
-            ReleaseDate = ToUtcDate(GetDate(worksheet, row, headerMap, "releasedate")),
-            Platforms = string.IsNullOrWhiteSpace(platform) ? 0 : ParsePlatforms(platform),
-            Genres = string.IsNullOrWhiteSpace(genres) ? new List<string>() : SplitList(genres).ToList(),
-            Playtime = GetInt(worksheet, row, headerMap, "playtime", "estimatedplaytime"),
-            ParentGameId = GetInt(worksheet, row, headerMap, "parentgameid"),
-            ExternalProvider = primaryExternalId?.Key,
-            ExternalId = primaryExternalId?.Value,
-            ExternalIds = externalIds,
-            Status = string.IsNullOrWhiteSpace(status) ? GameStatus.Planned : ParseStatus(status),
-            Priority = GetInt(worksheet, row, headerMap, "priority", "Priority") ?? 0,
-            Rating = GetShort(worksheet, row, headerMap, "rating"),
-            StartDate = ToUtcDate(GetDate(worksheet, row, headerMap, "startdate", "startedon")),
-            EndDate = ToUtcDate(GetDate(worksheet, row, headerMap, "enddate", "finishedon")),
-            TimeSpend = GetDouble(worksheet, row, headerMap, "timespend", "timespent"),
-            FirstPlayed = ToUtcDate(GetDate(worksheet, row, headerMap, "firstplayed")),
-            LastPlayed = ToUtcDate(GetDate(worksheet, row, headerMap, "lastplayed")),
-            TrackedHours = GetDouble(worksheet, row, headerMap, "trackedhours", "playtimeinhours"),
-            PersonalNotes = GetText(worksheet, row, headerMap, "personalnotes", "notes"),
-        };
-    }
-
-    private static Dictionary<ExternalMediaProvider, string> GetGameExternalIds(
-        IXLWorksheet worksheet,
-        int row,
-        Dictionary<string, int> headerMap)
-    {
-        var externalIds = new Dictionary<ExternalMediaProvider, string>();
-        AddExternalId(externalIds, ExternalMediaProvider.Psn, GetText(worksheet, row, headerMap, "psnid", "psn id", "psn"));
-        AddExternalId(externalIds, ExternalMediaProvider.Steam, GetText(worksheet, row, headerMap, "steamid", "steam id", "steam"));
-        AddExternalId(externalIds, ExternalMediaProvider.Igdb, GetText(worksheet, row, headerMap, "igdbid", "igdb id", "igdb"));
-        AddExternalId(externalIds, ExternalMediaProvider.Rawg, GetText(worksheet, row, headerMap, "rawgid", "rawg id", "rawg"));
-        return externalIds;
-    }
-
-    private static string? GetText(IXLWorksheet worksheet, int row, Dictionary<string, int> headerMap, params string[] headers)
-    {
-        var cell = GetCell(worksheet, row, headerMap, headers);
-        var value = cell?.GetFormattedString().Trim();
-        return string.IsNullOrWhiteSpace(value) ? null : value;
-    }
-
-    private static int? GetInt(IXLWorksheet worksheet, int row, Dictionary<string, int> headerMap, params string[] headers)
-    {
-        var value = GetDouble(worksheet, row, headerMap, headers);
-        return value.HasValue ? Convert.ToInt32(value.Value) : null;
-    }
-
-    private static short? GetShort(IXLWorksheet worksheet, int row, Dictionary<string, int> headerMap, params string[] headers)
-    {
-        var value = GetInt(worksheet, row, headerMap, headers);
-        return value.HasValue ? Convert.ToInt16(value.Value) : null;
-    }
-
-    private static double? GetDouble(IXLWorksheet worksheet, int row, Dictionary<string, int> headerMap, params string[] headers)
-    {
-        var cell = GetCell(worksheet, row, headerMap, headers);
-        if (cell is null || cell.IsEmpty())
-        {
-            return null;
+            if (!headers.TryGetValue(NormalizeToken(header), out var column)) return null;
+            var cell = row.Cell(column);
+            if (cell.HasFormula || cell.DataType == XLDataType.Error)
+                throw new FormatException($"{header} must contain a value. Replace formulas or Excel errors before importing.");
+            return cell.IsEmpty() ? null : cell;
         }
 
-        if (cell.TryGetValue<double>(out var number))
+        public string? Text(string header, bool trim = true)
         {
+            var cell = Cell(header);
+            if (cell is null) return null;
+            var value = cell.DataType == XLDataType.Text ? cell.GetString() : cell.GetFormattedString(CultureInfo.InvariantCulture);
+            return string.IsNullOrWhiteSpace(value) ? null : trim ? value.Trim() : value;
+        }
+
+        public string Name()
+        {
+            var name = Text("Name") ?? throw new FormatException("Name is required.");
+            if (name.Length > 100) throw new FormatException("Name exceeds 100 characters.");
+            return name;
+        }
+
+        public double? Hours(string header)
+        {
+            var number = NumericValue(header);
+            if (number < 0) throw new FormatException($"{header} cannot be negative.");
             return number;
         }
 
-        var text = cell.GetFormattedString();
-        return double.TryParse(text, NumberStyles.Any, CultureInfo.InvariantCulture, out number)
-            || double.TryParse(text, NumberStyles.Any, CultureInfo.CurrentCulture, out number)
-            ? number
-            : null;
-    }
-
-    private static DateTime? GetDate(IXLWorksheet worksheet, int row, Dictionary<string, int> headerMap, params string[] headers)
-    {
-        var cell = GetCell(worksheet, row, headerMap, headers);
-        if (cell is null || cell.IsEmpty())
+        public int? Integer(string header, int minimum = 0, int maximum = int.MaxValue)
         {
-            return null;
+            if (NumericValue(header) is not double number) return null;
+            if (number != Math.Truncate(number) || number < minimum || number > maximum)
+                throw new FormatException($"{header} must be a whole number between {minimum} and {maximum}.");
+            return (int)number;
         }
 
-        if (cell.TryGetValue<DateTime>(out var date))
+        private double? NumericValue(string header)
         {
-            return date;
-        }
-
-        if (cell.TryGetValue<double>(out var serial))
-        {
-            return DateTime.FromOADate(serial);
-        }
-
-        var text = cell.GetFormattedString();
-        var formats = new[] { "dd.MM.yyyy", "dd.MM.yyyy HH:mm", "yyyy-MM-dd", "M/d/yyyy" };
-        return DateTime.TryParseExact(text, formats, CultureInfo.InvariantCulture, DateTimeStyles.None, out date)
-            || DateTime.TryParse(text, CultureInfo.CurrentCulture, DateTimeStyles.None, out date)
-            || DateTime.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.None, out date)
-            ? date
-            : null;
-    }
-
-    private static IXLCell? GetCell(IXLWorksheet worksheet, int row, Dictionary<string, int> headerMap, params string[] headers)
-    {
-        foreach (var header in headers.Select(NormalizeHeader))
-        {
-            if (headerMap.TryGetValue(header, out var column))
+            var cell = Cell(header);
+            if (cell is null) return null;
+            if (cell.DataType == XLDataType.Number) return cell.GetDouble();
+            if (cell.DataType == XLDataType.Text)
             {
-                return worksheet.Cell(row, column);
+                var text = cell.GetString().Trim();
+                if (text.Length == 0) return null;
+                // Accept a decimal comma, but never interpret it as a thousands separator.
+                if (double.TryParse(text.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var number)
+                    && double.IsFinite(number)) return number;
             }
+            throw new FormatException($"{header} must be a number.");
         }
 
-        return null;
+        public DateTime? Date(string header)
+        {
+            var cell = Cell(header);
+            if (cell is null) return null;
+            if (cell.DataType == XLDataType.DateTime) return UtcDateTime.Normalize(cell.GetDateTime());
+            if (cell.DataType == XLDataType.Number && cell.GetDouble() is >= 1 and < 2958466)
+            {
+                var serial = cell.GetDouble();
+                if (row.Worksheet.Workbook.Use1904DateSystem) serial += 1462;
+                if (serial < 2958466) return UtcDateTime.Normalize(DateTime.FromOADate(serial < 60 ? serial + 1 : serial));
+            }
+            if (cell.DataType == XLDataType.Text)
+            {
+                var text = cell.GetString().Trim();
+                if (text.Length == 0) return null;
+                string[] formats = ["yyyy-MM-dd", "d.M.yyyy", "M/d/yyyy", "d.M.yyyy HH:mm", "d.M.yyyy HH:mm:ss",
+                    "yyyy-MM-dd HH:mm", "yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd'T'HH:mm:ss.FFFFFFFK"];
+                if (DateTime.TryParseExact(text, formats, CultureInfo.InvariantCulture,
+                        DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var date)) return date;
+            }
+            throw new FormatException($"{header} must be an Excel date or a date such as 2025-01-31.");
+        }
+
+        public void AddId(Dictionary<ExternalMediaProvider, string> ids, ExternalMediaProvider provider, string header)
+        {
+            var cell = Cell(header);
+            if (cell is null) return;
+            string? id;
+            if (cell.DataType == XLDataType.Number)
+            {
+                var number = cell.GetDouble();
+                if (number < 0 || number >= 1e15 || number != Math.Truncate(number))
+                    throw new FormatException($"{header} must be text or a whole number with at most 15 digits.");
+
+                var format = cell.Style.NumberFormat.Format;
+                id = number.ToString(format.Length > 0 && format.All(c => c == '0') ? format : "0", CultureInfo.InvariantCulture);
+            }
+            else if (cell.DataType == XLDataType.Text)
+            {
+                id = Text(header);
+            }
+            else
+            {
+                throw new FormatException($"{header} must be text or a whole number.");
+            }
+            if (id?.Length > 128) throw new FormatException($"{header} exceeds 128 characters.");
+            if (id is not null) ids.Add(provider, id);
+        }
+    }
+
+    private static GameImportItem BuildGameItem(WorkbookRow row, string name)
+    {
+        var ids = new Dictionary<ExternalMediaProvider, string>();
+        row.AddId(ids, ExternalMediaProvider.Psn, "PSNId");
+        row.AddId(ids, ExternalMediaProvider.Steam, "SteamId");
+        row.AddId(ids, ExternalMediaProvider.Igdb, "IGDBId");
+        row.AddId(ids, ExternalMediaProvider.Rawg, "RAWGId");
+        return new GameImportItem
+        {
+            RowNumber = row.Number,
+            ExportedId = row.Integer("Id", 1),
+            Name = name,
+            Description = row.Text("Description", trim: false),
+            Source = row.Text("Source") ?? string.Empty,
+            ReleaseDate = row.Date("Release Date"),
+            Platforms = ParsePlatforms(row.Text("Platform") ?? string.Empty),
+            Genres = ParseGenres(row.Text("Genre")),
+            Playtime = row.Integer("Playtime"),
+            ParentGameId = row.Integer("Parent Game Id", 1),
+            ExternalIds = ids,
+            Status = row.Text("Status") is { } status ? ParseStatus(status) : null,
+            Priority = row.Integer("Priority", 0, 4),
+            Rating = (short?)row.Integer("Rating", 1, 10),
+            StartDate = row.Date("Start Date"),
+            EndDate = row.Date("End Date"),
+            TimeSpend = row.Hours("Time Spent"),
+            FirstPlayed = row.Date("First Played"),
+            LastPlayed = row.Date("Last Played"),
+            TrackedHours = row.Hours("Tracked Hours"),
+            PersonalNotes = row.Text("Personal Notes", trim: false)
+        };
     }
 }

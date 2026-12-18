@@ -47,10 +47,16 @@ export class DataExportService {
       observe: 'response',
       responseType: 'blob',
     }).pipe(
-      map((response) => ({
-        blob: response.body ?? new Blob([], { type: options.emptyContentType }),
-        fileName: exportFileNameFrom(response, options),
-      })),
+      map((response) => {
+        const body = response.body;
+        if (options.extension === 'xlsx' && (!body?.size || /^(text\/html|application\/(problem\+)?json)/i.test(body.type))) {
+          throw new Error('The server returned an invalid workbook.');
+        }
+        return {
+          blob: body ?? new Blob([], { type: options.emptyContentType }),
+          fileName: exportFileNameFrom(response, options),
+        };
+      }),
     );
   }
 }

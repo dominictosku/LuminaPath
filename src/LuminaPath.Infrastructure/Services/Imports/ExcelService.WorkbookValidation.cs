@@ -61,7 +61,9 @@ public partial class ExcelService
             return new XLWorkbook(stream);
         }
         catch (Exception ex) when (ex is InvalidDataException or XmlException or FormatException or ArgumentException
-            or DocumentFormat.OpenXml.Packaging.OpenXmlPackageException)
+            or DocumentFormat.OpenXml.Packaging.OpenXmlPackageException or FileFormatException
+            or KeyNotFoundException or OverflowException or IndexOutOfRangeException
+            || ex is InvalidOperationException and not WorkbookValidationException)
         {
             throw new WorkbookValidationException("The file could not be read as an Excel workbook.", ex);
         }
@@ -93,10 +95,10 @@ public partial class ExcelService
         {
             var limits = new WorkbookXmlLimits();
             var manifest = archive.GetEntry(ContentTypesPart);
-            if (manifest is not null)
-            {
-                ValidatePart(manifest, buffer, limits, isManifest: true);
-            }
+            if (manifest is null)
+                throw new WorkbookValidationException("The file is missing the Excel workbook manifest.");
+
+            ValidatePart(manifest, buffer, limits, isManifest: true);
 
             foreach (var entry in entries)
             {

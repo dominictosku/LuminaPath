@@ -28,6 +28,7 @@ public partial class Import
     string? _excelFileName;
     bool _excelImporting;
     bool _excelSaving;
+    bool _excelExporting;
     bool steamPreviewing;
     bool steamImporting;
     bool steamAchievementSyncing;
@@ -60,9 +61,9 @@ public partial class Import
     bool CanSaveExcelImport => !_excelImporting
         && !_excelSaving
         && _excelImportBytes is not null
-        && _excelPreview?.Rows.Any() == true;
+        && _excelPreview is { CreatedLibraryItems: > 0 } or { UpdatedLibraryItems: > 0 };
     IEnumerable<string> ExcelErrors => (_excelPreview?.Errors ?? Enumerable.Empty<string>())
-        .Concat(_excelResult?.Errors ?? Enumerable.Empty<string>());
+        .Concat(_excelResult?.Errors ?? Enumerable.Empty<string>()).Distinct();
 
     private string _psnBearerToken = string.Empty;
 
@@ -383,10 +384,22 @@ public partial class Import
             return;
         }
 
-        await using var fileStream = new MemoryStream(await excelService.ExportLibraryWorkbookAsync(User));
-        using var streamRef = new DotNetStreamReference(stream: fileStream);
-
-        await JS.InvokeVoidAsync("downloadFileFromStream", "LuminaLibrary.xlsx", streamRef);
+        if (_excelExporting) return;
+        _excelExporting = true;
+        try
+        {
+            await using var fileStream = new MemoryStream(await excelService.ExportLibraryWorkbookAsync(User));
+            using var streamRef = new DotNetStreamReference(stream: fileStream);
+            await JS.InvokeVoidAsync("downloadFileFromStream", "LuminaLibrary.xlsx", streamRef);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Excel export failed: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _excelExporting = false;
+        }
     }
 
     async Task PreviewExcel(IBrowserFile file)
@@ -431,24 +444,20 @@ public partial class Import
             return;
         }
 
-        if (_excelImportBytes is null)
+        if (!CanSaveExcelImport || _excelImportBytes is null)
         {
             Snackbar.Add("Preview an Excel file before importing it", Severity.Info);
             return;
         }
 
-        if (!await ConfirmExcelImport())
-        {
-            return;
-        }
-
         _excelSaving = true;
-        _excelResult = null;
-
         try
         {
+            if (!await ConfirmExcelImport()) return;
+            _excelResult = null;
             using var importStream = new MemoryStream(_excelImportBytes);
             _excelResult = await excelService.ImportLibraryWorkbookAsync(importStream, User);
+            _excelImportBytes = null;
             ShowExcelImportResult(_excelResult);
         }
         catch (Exception ex)

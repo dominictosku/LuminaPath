@@ -36,23 +36,8 @@ export interface GameImportPreviewResult {
   updateCount?: number;
 }
 
-export interface LibraryExcelSheetResult {
-  sheetName: string;
-  rowCount?: number;
-  importedCount?: number;
-  updatedCount?: number;
-}
-
-export interface LibraryExcelPreviewResult {
-  sheets: LibraryExcelSheetResult[];
-  rows: { sheetName?: string; name?: string; action?: string }[];
-  errors: string[];
-}
-
-export interface LibraryExcelImportResult {
-  sheets: LibraryExcelSheetResult[];
-  errors: string[];
-}
+export type LibraryExcelPreviewResult = ApiSchemas['LibraryExcelPreviewResult'];
+export type LibraryExcelImportResult = ApiSchemas['LibraryExcelImportResult'];
 
 @Injectable({ providedIn: 'root' })
 export class LibraryImportService {

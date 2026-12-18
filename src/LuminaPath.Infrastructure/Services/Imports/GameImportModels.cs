@@ -30,9 +30,9 @@ public sealed class GameImportItem
 
     public Dictionary<ExternalMediaProvider, string> ExternalIds { get; set; } = new();
 
-    public GameStatus Status { get; set; } = GameStatus.Planned;
+    public GameStatus? Status { get; set; } = GameStatus.Planned;
 
-    public int Priority { get; set; }
+    public int? Priority { get; set; } = 0;
 
     public short? Rating { get; set; }
 

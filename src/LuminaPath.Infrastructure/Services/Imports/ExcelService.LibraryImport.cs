@@ -10,504 +10,253 @@ namespace LuminaPath.Infrastructure.Services;
 
 public partial class ExcelService
 {
-    private static readonly string[] LibraryWorksheetNames = ["Games", "Animes", "Movies", "Series"];
+    public async Task<LibraryExcelPreviewResult> PreviewLibraryWorkbookAsync(Stream stream, LuminaUser user)
+    {
+        await using var context = await _dbContextFactory.CreateDbContextAsync();
+        return await StageWorkbookAsync(context, stream, user);
+    }
 
     public async Task<LibraryExcelImportResult> ImportLibraryWorkbookAsync(Stream stream, LuminaUser user)
     {
-        using var workbook = await OpenValidatedWorkbookAsync(stream);
-        var result = new LibraryExcelImportResult();
+        await using var context = await _dbContextFactory.CreateDbContextAsync();
+        var staged = await StageWorkbookAsync(context, stream, user);
+        var result = new LibraryExcelImportResult { DuplicateRows = staged.DuplicateRows };
+        result.Errors.AddRange(staged.Errors);
+        foreach (var row in staged.Rows.Where(r => r.ChangeType == "Duplicate"))
+            result.Errors.Add($"{row.SheetName} row {row.RowNumber}: duplicate import row skipped.");
 
-        await ImportGameWorksheetAsync(workbook, user, result);
-        await ImportMediaWorksheetAsync(workbook, user, result, CreateAnimeImportSpec());
-        await ImportMediaWorksheetAsync(workbook, user, result, CreateMovieImportSpec());
-        await ImportMediaWorksheetAsync(workbook, user, result, CreateSeriesImportSpec());
-
-        if (!result.Sheets.Any())
+        // Keep every sheet in the same SaveChanges transaction. Only report committed counts.
+        try
         {
-            throw new WorkbookValidationException("The workbook does not contain a supported library worksheet.");
+            await context.SaveChangesAsync();
+        }
+        catch (DbUpdateException)
+        {
+            result.Errors.Insert(0, "The database could not save this workbook. No rows were imported.");
+            return result;
         }
 
+        foreach (var sheet in staged.Sheets)
+        {
+            sheet.Rows = sheet.CreatedMedia + sheet.UpdatedMedia;
+            result.Sheets.Add(sheet);
+            result.RowsImported += sheet.Rows;
+        }
+        result.CreatedMedia = staged.CreatedMedia;
+        result.UpdatedMedia = staged.UpdatedMedia;
+        result.CreatedLibraryItems = staged.CreatedLibraryItems;
+        result.UpdatedLibraryItems = staged.UpdatedLibraryItems;
         return result;
     }
 
-    public async Task<LibraryExcelPreviewResult> PreviewLibraryWorkbookAsync(Stream stream, LuminaUser user)
+    private async Task<LibraryExcelPreviewResult> StageWorkbookAsync(
+        LuminaPathDbContext context, Stream stream, LuminaUser user)
     {
         using var workbook = await OpenValidatedWorkbookAsync(stream);
         var result = new LibraryExcelPreviewResult();
-
-        await PreviewGameWorksheetAsync(workbook, user, result);
-        await PreviewMediaWorksheetAsync(workbook, user, result, CreateAnimeImportSpec());
-        await PreviewMediaWorksheetAsync(workbook, user, result, CreateMovieImportSpec());
-        await PreviewMediaWorksheetAsync(workbook, user, result, CreateSeriesImportSpec());
-
-        if (!result.Sheets.Any())
+        if (workbook.TryGetWorksheet("Games", out var games))
         {
-            throw new WorkbookValidationException("The workbook does not contain a supported library worksheet.");
+            var items = ReadRows(games, "Game", result, BuildGameItem);
+            ValidateParentLinks(games.Name, items.Select(i => (i.Item.ExportedId, i.Item.ParentGameId)));
+            var staged = await _importPipeline.StageAsync(context, user, items.Select(i => i.Item).ToList());
+            foreach (var ((item, preview), action) in items.Zip(staged.Rows))
+            {
+                preview.Source = action.Source;
+                preview.Status = item.Status.HasValue ? FormatStatus(item.Status.Value) : string.Empty;
+                preview.ExternalId = FormatExternalId(item.ExternalIds);
+                preview.MediaAction = action.GameAction;
+                preview.LibraryAction = action.LibraryAction;
+                preview.ChangeType = action.ChangeType;
+                preview.Error = action.Error;
+            }
+            result.Errors.AddRange(staged.Errors.Select(error => $"{games.Name}: {error}"));
         }
 
+        await StageMediaAsync(context, workbook, user, result, AnimeSheet);
+        await StageMediaAsync(context, workbook, user, result, MovieSheet);
+        await StageMediaAsync(context, workbook, user, result, SeriesSheet);
+        if (result.Sheets.Count == 0)
+            throw new WorkbookValidationException("Use a library worksheet named Games, Animes, Movies or Series.");
+
+        foreach (var sheet in result.Sheets)
+        {
+            var rows = result.Rows.Where(r => r.SheetName == sheet.SheetName).ToList();
+            sheet.Rows = rows.Count;
+            sheet.DuplicateRows = rows.Count(r => r.ChangeType == "Duplicate");
+            sheet.CreatedMedia = rows.Count(r => r.MediaAction == "Create");
+            sheet.UpdatedMedia = rows.Count(r => r.MediaAction == "Update");
+            sheet.CreatedLibraryItems = rows.Count(r => r.LibraryAction == "Create");
+            sheet.UpdatedLibraryItems = rows.Count(r => r.LibraryAction == "Update");
+            result.RowsDetected += sheet.Rows;
+            result.DuplicateRows += sheet.DuplicateRows;
+            result.CreatedMedia += sheet.CreatedMedia;
+            result.UpdatedMedia += sheet.UpdatedMedia;
+            result.CreatedLibraryItems += sheet.CreatedLibraryItems;
+            result.UpdatedLibraryItems += sheet.UpdatedLibraryItems;
+        }
         return result;
     }
 
-    private async Task ImportGameWorksheetAsync(
-        XLWorkbook workbook,
-        LuminaUser user,
-        LibraryExcelImportResult result)
+    private static List<(T Item, LibraryExcelPreviewRow Preview)> ReadRows<T>(
+        IXLWorksheet sheet, string mediaType, LibraryExcelPreviewResult result, Func<WorkbookRow, string, T> read)
     {
-        var worksheet = FindLibraryWorksheet(workbook, "Games", allowFallback: true);
-        if (worksheet is null)
+        ValidateImportRowCount((sheet.LastRowUsed()?.RowNumber() ?? 1) - 1);
+        var headers = BuildHeaderMap(sheet);
+        result.Sheets.Add(new LibraryExcelSheetResult { SheetName = sheet.Name, MediaType = mediaType });
+        var items = new List<(T, LibraryExcelPreviewRow)>();
+        foreach (var source in sheet.RowsUsed().Where(r => r.RowNumber() > 1))
         {
-            return;
-        }
-
-        var items = ReadGameItems(worksheet, result.Errors);
-        var importResult = await _importPipeline.ImportAsync(user, items);
-        var sheet = new LibraryExcelSheetResult
-        {
-            SheetName = worksheet.Name,
-            MediaType = "Game",
-            Rows = importResult.RowsImported,
-            CreatedMedia = importResult.CreatedGames,
-            UpdatedMedia = importResult.UpdatedGames,
-            CreatedLibraryItems = importResult.CreatedMyGames,
-            UpdatedLibraryItems = importResult.UpdatedMyGames
-        };
-
-        result.RowsImported += importResult.RowsImported;
-        result.CreatedMedia += importResult.CreatedGames;
-        result.UpdatedMedia += importResult.UpdatedGames;
-        result.CreatedLibraryItems += importResult.CreatedMyGames;
-        result.UpdatedLibraryItems += importResult.UpdatedMyGames;
-        result.Errors.AddRange(importResult.Errors.Select(error => $"{worksheet.Name}: {error}"));
-        result.Sheets.Add(sheet);
-    }
-
-    private async Task PreviewGameWorksheetAsync(
-        XLWorkbook workbook,
-        LuminaUser user,
-        LibraryExcelPreviewResult result)
-    {
-        var worksheet = FindLibraryWorksheet(workbook, "Games", allowFallback: true);
-        if (worksheet is null)
-        {
-            return;
-        }
-
-        var previewRows = new List<LibraryExcelPreviewRow>();
-        var items = ReadGameItems(worksheet, result.Errors, previewRows);
-        var pipelinePreview = await _importPipeline.PreviewAsync(user, items);
-        var sheet = new LibraryExcelSheetResult
-        {
-            SheetName = worksheet.Name,
-            MediaType = "Game",
-            Rows = pipelinePreview.RowsDetected,
-            DuplicateRows = pipelinePreview.DuplicateRows,
-            CreatedMedia = pipelinePreview.CreatedGames,
-            UpdatedMedia = pipelinePreview.UpdatedGames,
-            CreatedLibraryItems = pipelinePreview.CreatedMyGames,
-            UpdatedLibraryItems = pipelinePreview.UpdatedMyGames
-        };
-
-        result.RowsDetected += pipelinePreview.RowsDetected;
-        result.DuplicateRows += pipelinePreview.DuplicateRows;
-        result.CreatedMedia += pipelinePreview.CreatedGames;
-        result.UpdatedMedia += pipelinePreview.UpdatedGames;
-        result.CreatedLibraryItems += pipelinePreview.CreatedMyGames;
-        result.UpdatedLibraryItems += pipelinePreview.UpdatedMyGames;
-        result.Errors.AddRange(pipelinePreview.Errors.Select(error => $"{worksheet.Name}: {error}"));
-        result.Sheets.Add(sheet);
-
-        var pipelineRowsByNumber = pipelinePreview.Rows.ToDictionary(row => row.RowNumber);
-        foreach (var previewRow in previewRows)
-        {
-            pipelineRowsByNumber.TryGetValue(previewRow.RowNumber, out var pipelineRow);
-            previewRow.MediaAction = pipelineRow?.GameAction ?? previewRow.MediaAction;
-            previewRow.LibraryAction = pipelineRow?.LibraryAction ?? previewRow.LibraryAction;
-            previewRow.ChangeType = pipelineRow?.ChangeType ?? previewRow.ChangeType;
-            previewRow.Error = string.IsNullOrWhiteSpace(previewRow.Error)
-                ? pipelineRow?.Error ?? string.Empty
-                : previewRow.Error;
-            result.Rows.Add(previewRow);
-        }
-    }
-
-    private static List<GameImportItem> ReadGameItems(
-        IXLWorksheet worksheet,
-        List<string> errors,
-        List<LibraryExcelPreviewRow>? previewRows = null)
-    {
-        var headerMap = BuildHeaderMap(worksheet);
-        if (!headerMap.ContainsKey("name"))
-        {
-            errors.Add($"{worksheet.Name}: The worksheet needs a 'Name' column.");
-            return new List<GameImportItem>();
-        }
-
-        var lastRow = worksheet.LastRowUsed()?.RowNumber() ?? 1;
-        ValidateImportRowCount(lastRow - 1);
-        var items = new List<GameImportItem>();
-
-        for (var row = 2; row <= lastRow; row++)
-        {
-            var name = GetText(worksheet, row, headerMap, "name");
-            if (string.IsNullOrWhiteSpace(name))
-            {
-                continue;
-            }
-
-            var externalIds = GetGameExternalIds(worksheet, row, headerMap);
-            var previewRow = new LibraryExcelPreviewRow
-            {
-                SheetName = worksheet.Name,
-                MediaType = "Game",
-                RowNumber = row,
-                Name = name,
-                Status = GetText(worksheet, row, headerMap, "status") ?? string.Empty,
-                Source = GetText(worksheet, row, headerMap, "source") ?? "Excel",
-                ExternalId = FormatExternalId(externalIds)
-            };
-
+            var row = new WorkbookRow(source, headers);
+            var preview = new LibraryExcelPreviewRow { SheetName = sheet.Name, MediaType = mediaType, RowNumber = row.Number };
+            result.Rows.Add(preview);
             try
             {
-                items.Add(BuildImportItem(worksheet, row, headerMap, name));
+                preview.Name = row.Name();
+                items.Add((read(row, preview.Name), preview));
             }
-            catch (Exception ex)
+            catch (FormatException ex)
             {
-                previewRow.Error = ex.Message;
-                previewRow.ChangeType = "Error";
-                errors.Add($"{worksheet.Name} row {row}: {ex.Message}");
+                SetRowError(result, preview, ex.Message);
             }
-
-            previewRows?.Add(previewRow);
         }
-
         return items;
     }
 
-    private async Task ImportMediaWorksheetAsync<TMedia, TMyMedia>(
-        XLWorkbook workbook,
-        LuminaUser user,
-        LibraryExcelImportResult result,
-        LibrarySheetImportSpec<TMedia, TMyMedia> spec)
-        where TMedia : Media
-        where TMyMedia : MyMedia
+    private static void SetRowError(LibraryExcelPreviewResult result, LibraryExcelPreviewRow preview, string message)
     {
-        var worksheet = FindLibraryWorksheet(workbook, spec.SheetName);
-        if (worksheet is null)
+        preview.ChangeType = "Error";
+        preview.Error = message;
+        result.Errors.Add($"{preview.SheetName} row {preview.RowNumber}: {message}");
+    }
+
+    private static void ValidateParentLinks(string sheetName, IEnumerable<(int? Id, int? Parent)> rows)
+    {
+        var parents = new Dictionary<int, int?>();
+        foreach (var (id, parent) in rows)
         {
-            return;
+            if (id.HasValue && !parents.TryAdd(id.Value, parent))
+                throw new WorkbookValidationException($"{sheetName}: Duplicate Id {id}. Use unique IDs for parent links.");
         }
 
-        var items = ReadMediaItems(worksheet, spec, result.Errors);
-        var sheet = new LibraryExcelSheetResult
+        var checkedIds = new HashSet<int>();
+        foreach (var id in parents.Keys)
         {
-            SheetName = worksheet.Name,
-            MediaType = spec.MediaType
-        };
+            var path = new HashSet<int>();
+            int? next = id;
+            while (next is int current && !checkedIds.Contains(current) && parents.TryGetValue(current, out next))
+            {
+                if (!path.Add(current))
+                    throw new WorkbookValidationException($"{sheetName}: Circular parent link at Id {current}.");
+            }
+            checkedIds.UnionWith(path);
+        }
+    }
 
-        await using var context = await _dbContextFactory.CreateDbContextAsync();
-        var candidates = await ImportCandidates.ForAsync(context.Set<TMedia>(), items.Select(i => i.Name),
-            items.SelectMany(i => i.ExternalIds.Values));
-        var mediaItems = await spec.LoadMedia(context, user.Id).Where(m => candidates.Ids.Contains(m.Id)).ToListAsync();
+    private static async Task StageMediaAsync<TMedia, TMyMedia>(
+        LuminaPathDbContext context, XLWorkbook workbook, LuminaUser user, LibraryExcelPreviewResult result,
+        LibrarySheetImportSpec<TMedia, TMyMedia> spec)
+        where TMedia : Media, new()
+        where TMyMedia : MyMedia
+    {
+        if (!workbook.TryGetWorksheet(spec.SheetName, out var worksheet)) return;
+        var items = ReadRows(worksheet, typeof(TMedia).Name, result, LibraryWorkbookItem.Read<TMedia>);
+        if (items.Count == 0) return;
+        ValidateParentLinks(worksheet.Name, items.Select(i => (i.Item.ExportedId, i.Item.ParentMediaId)));
+
+        var candidateIds = await ImportCandidates.ForAsync(context.Set<TMedia>(), items.Select(i => i.Item.Name),
+            items.SelectMany(i => i.Item.ExternalIds.Values));
+        var mediaItems = await spec.LoadMedia(context, user.Id).Include(m => m.ExternalIds).AsSplitQuery()
+            .Where(m => candidateIds.Contains(m.Id)).ToListAsync();
         var index = new MediaImportIndex<TMedia>(mediaItems);
-        var names = candidates.Names;
-        var seenRows = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        // Movies and series share a unique (provider, external ID) index in the database.
+        var tmdbIds = items.Select(i => i.Item.ExternalIds.GetValueOrDefault(ExternalMediaProvider.Tmdb))
+            .OfType<string>().ToArray();
+        var otherTypeIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (tmdbIds.Length > 0)
+        {
+            var conflicts = await context.MediaExternalIds
+                .Where(e => e.Provider == ExternalMediaProvider.Tmdb && tmdbIds.Contains(e.ExternalId) && !(e.Media is TMedia))
+                .Select(e => e.ExternalId).ToListAsync();
+            otherTypeIds.UnionWith(conflicts);
+            otherTypeIds.UnionWith(context.MediaExternalIds.Local
+                .Where(e => e.Provider == ExternalMediaProvider.Tmdb && e.Media is not TMedia).Select(e => e.ExternalId));
+        }
+        var seen = new HashSet<TMedia>();
         var importedByExportedId = new Dictionary<int, TMedia>();
         var parentLinks = new List<(TMedia Media, int ParentExportedId)>();
 
-        foreach (var item in items)
+        foreach (var (item, preview) in items)
         {
+            preview.ExternalId = FormatExternalId(item.ExternalIds);
+            preview.Status = item.Status.HasValue ? FormatStatus(item.Status.Value) : string.Empty;
+            if (item.ExternalIds.TryGetValue(ExternalMediaProvider.Tmdb, out var tmdbId) && otherTypeIds.Contains(tmdbId))
+            {
+                SetRowError(result, preview, $"TMDBId {tmdbId} already belongs to a different media type.");
+                continue;
+            }
+            TMedia? media;
             try
             {
-                if (!seenRows.Add(GetLibraryImportKey(item)))
-                {
-                    result.DuplicateRows++;
-                    sheet.DuplicateRows++;
-                    result.Errors.Add($"{worksheet.Name} row {item.RowNumber}: duplicate import row skipped.");
-                    continue;
-                }
-
-                var media = index.Find(item.Name, item.ExternalIds);
-                if (media is null)
-                {
-                    media = spec.CreateMedia(ResolveUniqueMediaName(item.Name.Trim(), names, item));
-                    spec.ApplyMediaValues(media, item);
-                    context.Set<TMedia>().Add(media);
-                    result.CreatedMedia++;
-                    sheet.CreatedMedia++;
-                }
-                else
-                {
-                    spec.ApplyMediaValues(media, item);
-                    result.UpdatedMedia++;
-                    sheet.UpdatedMedia++;
-                }
-
-                EnsureExternalIds(media, item.ExternalIds);
-                index.Register(media);
-
-                var libraryItems = spec.EnsureLibraryItems(media);
-                var libraryItem = libraryItems.FirstOrDefault(entry => entry.LuminaUserId == user.Id);
-                if (libraryItem is null)
-                {
-                    libraryItem = spec.CreateLibraryItem(media);
-                    libraryItem.LuminaUserId = user.Id;
-                    libraryItems.Add(libraryItem);
-                    context.Set<TMyMedia>().Add(libraryItem);
-                    result.CreatedLibraryItems++;
-                    sheet.CreatedLibraryItems++;
-                }
-                else
-                {
-                    result.UpdatedLibraryItems++;
-                    sheet.UpdatedLibraryItems++;
-                }
-
-                spec.ApplyLibraryValues(libraryItem, item, media);
-
-                if (item.ExportedId.HasValue)
-                {
-                    importedByExportedId[item.ExportedId.Value] = media;
-                }
-
-                if (item.ParentMediaId.HasValue && spec.SetParent is not null)
-                {
-                    parentLinks.Add((media, item.ParentMediaId.Value));
-                }
-
-                result.RowsImported++;
-                sheet.Rows++;
+                media = index.Find(item.Name, item.ExternalIds);
             }
-            catch (Exception ex)
+            catch (FormatException ex)
             {
-                result.Errors.Add($"{worksheet.Name} row {item.RowNumber}: {ex.Message}");
+                SetRowError(result, preview, ex.Message);
+                continue;
             }
+
+            if (media is not null && seen.Contains(media))
+            {
+                preview.MediaAction = preview.ChangeType = "Duplicate";
+                preview.LibraryAction = "Skip";
+                continue;
+            }
+
+            if (media is null)
+            {
+                media = new TMedia { Name = item.Name, Source = item.Source ?? "Excel" };
+                context.Set<TMedia>().Add(media);
+                preview.MediaAction = "Create";
+                preview.ChangeType = "New";
+            }
+            else
+            {
+                preview.MediaAction = "Update";
+                preview.ChangeType = "Updated";
+            }
+
+            seen.Add(media);
+            foreach (var (provider, id) in item.ExternalIds)
+            {
+                if (!media.ExternalIds.Any(e => e.Provider == provider))
+                    media.ExternalIds.Add(new MediaExternalId { Provider = provider, ExternalId = id });
+            }
+            index.Register(media);
+
+            var entry = spec.LibraryItems(media)?.FirstOrDefault(e => e.LuminaUserId == user.Id);
+            if (entry is null)
+            {
+                entry = spec.CreateLibraryItem(media);
+                entry.LuminaUserId = user.Id;
+                context.Set<TMyMedia>().Add(entry);
+                preview.LibraryAction = "Create";
+            }
+            else
+            {
+                preview.LibraryAction = "Update";
+            }
+
+            item.Apply(media, entry);
+            preview.Source = media.Source;
+            if (item.ExportedId is int idValue) importedByExportedId[idValue] = media;
+            if (item.ParentMediaId is int parentId) parentLinks.Add((media, parentId));
         }
 
         foreach (var (media, parentExportedId) in parentLinks)
         {
-            if (importedByExportedId.TryGetValue(parentExportedId, out var parent))
-            {
+            if (importedByExportedId.TryGetValue(parentExportedId, out var parent) && parent != media)
                 spec.SetParent?.Invoke(media, parent);
-            }
         }
-
-        if (sheet.Rows > 0 || sheet.DuplicateRows > 0)
-        {
-            try
-            {
-                await context.SaveChangesAsync();
-            }
-            catch (DbUpdateException ex)
-            {
-                result.Errors.Add($"{worksheet.Name}: Database save failed: {ex.InnerException?.Message ?? ex.Message}");
-            }
-        }
-
-        result.Sheets.Add(sheet);
-    }
-
-    private async Task PreviewMediaWorksheetAsync<TMedia, TMyMedia>(
-        XLWorkbook workbook,
-        LuminaUser user,
-        LibraryExcelPreviewResult result,
-        LibrarySheetImportSpec<TMedia, TMyMedia> spec)
-        where TMedia : Media
-        where TMyMedia : MyMedia
-    {
-        var worksheet = FindLibraryWorksheet(workbook, spec.SheetName);
-        if (worksheet is null)
-        {
-            return;
-        }
-
-        var items = ReadMediaItems(worksheet, spec, result.Errors);
-        var sheet = new LibraryExcelSheetResult
-        {
-            SheetName = worksheet.Name,
-            MediaType = spec.MediaType
-        };
-
-        await using var context = await _dbContextFactory.CreateDbContextAsync();
-        var candidates = await ImportCandidates.ForAsync(context.Set<TMedia>(), items.Select(i => i.Name),
-            items.SelectMany(i => i.ExternalIds.Values));
-        var mediaItems = await spec.LoadMedia(context, user.Id).Where(m => candidates.Ids.Contains(m.Id)).AsNoTracking().ToListAsync();
-        var index = new MediaImportIndex<TMedia>(mediaItems);
-        var seenRows = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-        foreach (var item in items)
-        {
-            var previewRow = new LibraryExcelPreviewRow
-            {
-                SheetName = worksheet.Name,
-                MediaType = spec.MediaType,
-                RowNumber = item.RowNumber,
-                Name = item.Name,
-                Status = item.Status,
-                Source = item.Source,
-                ExternalId = FormatExternalId(item.ExternalIds)
-            };
-
-            try
-            {
-                if (!seenRows.Add(GetLibraryImportKey(item)))
-                {
-                    previewRow.MediaAction = "Duplicate";
-                    previewRow.LibraryAction = "Skip";
-                    previewRow.ChangeType = "Duplicate";
-                    result.DuplicateRows++;
-                    sheet.DuplicateRows++;
-                    result.RowsDetected++;
-                    sheet.Rows++;
-                    result.Rows.Add(previewRow);
-                    continue;
-                }
-
-                var media = index.Find(item.Name, item.ExternalIds);
-                if (media is null)
-                {
-                    previewRow.MediaAction = "Create";
-                    previewRow.LibraryAction = "Create";
-                    previewRow.ChangeType = "New";
-                    result.CreatedMedia++;
-                    result.CreatedLibraryItems++;
-                    sheet.CreatedMedia++;
-                    sheet.CreatedLibraryItems++;
-                }
-                else
-                {
-                    previewRow.MediaAction = "Update";
-                    previewRow.ChangeType = "Updated";
-                    result.UpdatedMedia++;
-                    sheet.UpdatedMedia++;
-
-                    if (spec.GetLibraryItems(media).Any(entry => entry.LuminaUserId == user.Id))
-                    {
-                        previewRow.LibraryAction = "Update";
-                        result.UpdatedLibraryItems++;
-                        sheet.UpdatedLibraryItems++;
-                    }
-                    else
-                    {
-                        previewRow.LibraryAction = "Create";
-                        result.CreatedLibraryItems++;
-                        sheet.CreatedLibraryItems++;
-                    }
-                }
-
-                result.RowsDetected++;
-                sheet.Rows++;
-            }
-            catch (Exception ex)
-            {
-                previewRow.Error = ex.Message;
-                previewRow.ChangeType = "Error";
-                result.Errors.Add($"{worksheet.Name} row {item.RowNumber}: {ex.Message}");
-            }
-
-            result.Rows.Add(previewRow);
-        }
-
-        result.Sheets.Add(sheet);
-    }
-
-    private static List<LibraryWorkbookItem> ReadMediaItems<TMedia, TMyMedia>(
-        IXLWorksheet worksheet,
-        LibrarySheetImportSpec<TMedia, TMyMedia> spec,
-        List<string> errors)
-        where TMedia : Media
-        where TMyMedia : MyMedia
-    {
-        var headerMap = BuildHeaderMap(worksheet);
-        if (!headerMap.ContainsKey("name"))
-        {
-            errors.Add($"{worksheet.Name}: The worksheet needs a 'Name' column.");
-            return new List<LibraryWorkbookItem>();
-        }
-
-        var lastRow = worksheet.LastRowUsed()?.RowNumber() ?? 1;
-        ValidateImportRowCount(lastRow - 1);
-        var items = new List<LibraryWorkbookItem>();
-
-        for (var row = 2; row <= lastRow; row++)
-        {
-            var name = GetText(worksheet, row, headerMap, "name");
-            if (string.IsNullOrWhiteSpace(name))
-            {
-                continue;
-            }
-
-            try
-            {
-                items.Add(spec.BuildItem(worksheet, row, headerMap, name));
-            }
-            catch (Exception ex)
-            {
-                errors.Add($"{worksheet.Name} row {row}: {ex.Message}");
-            }
-        }
-
-        return items;
-    }
-
-    private static IXLWorksheet? FindLibraryWorksheet(
-        XLWorkbook workbook,
-        string sheetName,
-        bool allowFallback = false)
-    {
-        var worksheet = workbook.Worksheets.FirstOrDefault(sheet =>
-            sheet.Name.Equals(sheetName, StringComparison.OrdinalIgnoreCase));
-        if (worksheet is not null || !allowFallback)
-        {
-            return worksheet;
-        }
-
-        var hasKnownSheet = workbook.Worksheets.Any(sheet =>
-            LibraryWorksheetNames.Any(knownSheet =>
-                knownSheet.Equals(sheet.Name, StringComparison.OrdinalIgnoreCase)));
-        return hasKnownSheet ? null : workbook.Worksheets.FirstOrDefault();
-    }
-
-    private static void EnsureExternalIds(Media media, IReadOnlyDictionary<ExternalMediaProvider, string> externalIds)
-    {
-        foreach (var candidateExternalId in externalIds)
-        {
-            if (media.ExternalIds.Any(externalId =>
-                    externalId.Provider == candidateExternalId.Key
-                    && externalId.ExternalId.Equals(candidateExternalId.Value, StringComparison.OrdinalIgnoreCase)))
-            {
-                continue;
-            }
-
-            media.ExternalIds.Add(new MediaExternalId
-            {
-                Provider = candidateExternalId.Key,
-                ExternalId = candidateExternalId.Value
-            });
-        }
-    }
-
-    private static string GetLibraryImportKey(LibraryWorkbookItem item)
-    {
-        var externalId = GetPrimaryExternalId(item.ExternalIds);
-        return externalId.HasValue
-            ? $"{item.MediaType}:{externalId.Value.Key}:{externalId.Value.Value}"
-            : $"{item.MediaType}:name:{item.Name.Trim()}";
-    }
-
-    private static string ResolveUniqueMediaName(string desired, HashSet<string> names, LibraryWorkbookItem item)
-    {
-        if (!names.Contains(desired))
-        {
-            names.Add(desired);
-            return desired;
-        }
-
-        var externalId = GetPrimaryExternalId(item.ExternalIds);
-        var suffix = externalId.HasValue
-            ? $"{externalId.Value.Key} {externalId.Value.Value}"
-            : "Import";
-        var resolved = $"{desired} ({suffix})";
-        names.Add(resolved);
-        return resolved;
     }
 }
