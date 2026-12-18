@@ -188,7 +188,12 @@ public sealed class PostgresTestcontainersIntegrationTests : IAsyncLifetime
         var filter = new LuminaPath.Features.Media.Services.CatalogFilter("all", "mine", null, null, "", "", "", "recent");
         var last = await reader.ReadAsync("owner", filter, 3);
         Assert.Equal(5, last.Items.Count);
+        Assert.Equal(101, last.Pagination.Total);
+        Assert.Equal(3, last.Pagination.Count);
         Assert.All(last.Items, item => Assert.True(item.InLibrary));
+        var beyondLast = await reader.ReadAsync("owner", filter with { Search = "Game" }, 999);
+        Assert.Equal(3, beyondLast.Pagination.Number);
+        Assert.Equal(last.Items.Select(i => i.MediaId), beyondLast.Items.Select(i => i.MediaId));
         Assert.Empty((await reader.ReadAsync("other", filter, 1)).Items);
         Assert.Single((await reader.ReadAsync("owner", filter with { Search = "Game 100" }, 1)).Items);
     }

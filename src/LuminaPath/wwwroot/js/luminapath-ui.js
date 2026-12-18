@@ -124,6 +124,11 @@
         unregisterShell: function () {
             shellHelper = null;
         },
+        focusMediaPage: function () {
+            const pager = document.querySelector('.pagination-top');
+            pager?.scrollIntoView({ block: 'start' });
+            pager?.querySelector('[aria-current="page"]')?.focus({ preventScroll: true });
+        },
         focusNavigation: function (navigation) {
             navigation?.querySelector('nav a')?.focus({ preventScroll: true });
         },

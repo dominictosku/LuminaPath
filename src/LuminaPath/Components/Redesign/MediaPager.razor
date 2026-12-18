@@ -1,0 +1,74 @@
+@inject IJSRuntime JS
+
+@if (Page.Count > 1)
+{
+    <nav class="pagination-bar @(Bottom ? "pagination-bottom" : "pagination-top")"
+         aria-label="@Label" aria-busy="@(Busy ? "true" : "false")">
+        <span class="pagination-range" aria-live="polite" aria-atomic="true">
+            @(Page.Offset + 1)–@(Page.Offset + Page.Length) of @Page.Total
+        </span>
+        <div class="pagination-actions">
+            <button type="button" class="btn btn-ghost" aria-label="Previous page"
+                    disabled="@(Busy || Page.Number == 1)" @onclick="() => MoveAsync(Page.Number - 1)">
+                <span aria-hidden="true">‹</span><span class="pagination-direction">Previous</span>
+            </button>
+            @foreach (var number in Page.Buttons())
+            {
+                if (number is int target)
+                {
+                    <button type="button" class="btn page-number" disabled="@Busy"
+                            aria-current="@(target == Page.Number ? "page" : null)"
+                            aria-label="Page @target" @onclick="() => MoveAsync(target)">@target</button>
+                }
+                else
+                {
+                    <span class="pagination-gap" aria-hidden="true">…</span>
+                }
+            }
+            <button type="button" class="btn btn-ghost" aria-label="Next page"
+                    disabled="@(Busy || Page.Number == Page.Count)" @onclick="() => MoveAsync(Page.Number + 1)">
+                <span class="pagination-direction">Next</span><span aria-hidden="true">›</span>
+            </button>
+        </div>
+        <form class="pagination-jump" @onsubmit="JumpAsync" @onsubmit:preventDefault>
+            <label>Page
+                <input class="input" type="number" inputmode="numeric" min="1" max="@Page.Count"
+                       aria-label="Go to page" required disabled="@Busy" @bind="_destination" />
+            </label>
+            <span>of @Page.Count</span>
+            <button class="btn btn-ghost" type="submit" disabled="@Busy">Go</button>
+        </form>
+    </nav>
+}
+
+@code {
+    [Parameter, EditorRequired] public MediaPage Page { get; set; } = default!;
+    [Parameter, EditorRequired] public EventCallback<int> PageChanged { get; set; }
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public bool Bottom { get; set; }
+
+    private int? _destination;
+    private MediaPage? _previous;
+
+    protected override void OnParametersSet()
+    {
+        if (Page != _previous)
+        {
+            _destination = Page.Number;
+            _previous = Page;
+        }
+    }
+
+    private Task JumpAsync() => _destination is int target ? MoveAsync(target) : Task.CompletedTask;
+
+    private async Task MoveAsync(int target)
+    {
+        if (Busy || target < 1 || target > Page.Count || target == Page.Number) return;
+        await PageChanged.InvokeAsync(target);
+        if (Bottom)
+        {
+            await JS.InvokeVoidAsync("luminaUi.focusMediaPage");
+        }
+    }
+}

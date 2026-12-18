@@ -28,14 +28,15 @@
         }
     </PageIntro>
 
-    <MediaFilterBar @bind-SelectedKind="_selectedKind" @bind-SelectedKind:after="ApplyFiltersAsync"
-                    @bind-SearchQuery="_searchQuery" @bind-SearchQuery:after="ApplyFiltersAsync"
-                    @bind-SelectedSort="_selectedSort" @bind-SelectedSort:after="ApplyFiltersAsync"
-                    @bind-GenreFilter="_genreFilter" @bind-GenreFilter:after="ApplyFiltersAsync"
-                    @bind-SourceFilter="_sourceFilter" @bind-SourceFilter:after="ApplyFiltersAsync"
-                    @bind-FromYear="_fromYear" @bind-FromYear:after="ApplyFiltersAsync"
-                    @bind-ToYear="_toYear" @bind-ToYear:after="ApplyFiltersAsync"
-                    @bind-OwnershipFilter="_ownershipFilter" @bind-OwnershipFilter:after="ApplyFiltersAsync"
+    <MediaFilterBar @bind-SelectedKind="_selectedKind"
+                    @bind-SearchQuery="_searchQuery"
+                    @bind-SelectedSort="_selectedSort"
+                    @bind-GenreFilter="_genreFilter"
+                    @bind-SourceFilter="_sourceFilter"
+                    @bind-FromYear="_fromYear"
+                    @bind-ToYear="_toYear"
+                    @bind-OwnershipFilter="_ownershipFilter"
+                    OnFiltersUpdated="ApplyFiltersAsync"
                     ViewMode="@_viewMode"
                     ViewModeChanged="HandleViewModeChanged"
                     ShowStatusFilter="false"
@@ -45,6 +46,8 @@
                     SearchPlaceholder="Search catalog…"
                     TabsAriaLabel="Catalog media type"
                     TabCounts="@_tabCounts" />
+
+    <MediaPager Page="_pagination" PageChanged="LoadCatalogAsync" Busy="_loading" Label="Catalog pages" />
 
     @if (_loading)
     {
@@ -83,14 +86,8 @@
             }
         </div>
     }
-    @if (_pageCount > 1)
-    {
-        <nav class="intro-actions" aria-label="Catalog pages">
-            <button class="btn btn-ghost" disabled="@(_loading || _page == 1)" @onclick="() => ChangePageAsync(-1)">Previous</button>
-            <span aria-live="polite">Page @_page of @_pageCount</span>
-            <button class="btn btn-ghost" disabled="@(_loading || _page >= _pageCount)" @onclick="() => ChangePageAsync(1)">Next</button>
-        </nav>
-    }
+
+    <MediaPager Page="_pagination" PageChanged="LoadCatalogAsync" Busy="_loading" Label="Catalog pages" Bottom="true" />
 </section>
 
 <MediaDetailDialog Item="@ActiveDetailItem"
@@ -131,8 +128,7 @@
     private string _ownershipFilter = "all";
 
     private List<UnifiedMediaItem> _items = [];
-    private int _page = 1;
-    private int _pageCount;
+    private MediaPage _pagination = new(1, 0);
     private int _revision;
     private IReadOnlyDictionary<string, int> _tabCounts = new Dictionary<string, int>
     {
@@ -155,17 +151,7 @@
         await ApplyFiltersAsync();
     }
 
-    private Task ApplyFiltersAsync()
-    {
-        _page = 1;
-        return LoadCatalogAsync();
-    }
-
-    private Task ChangePageAsync(int delta)
-    {
-        _page += delta;
-        return LoadCatalogAsync();
-    }
+    private Task ApplyFiltersAsync() => LoadCatalogAsync(1);
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -202,7 +188,7 @@
 
     protected override async Task OnMediaDataMutatedAsync()
     {
-        await LoadCatalogAsync();
+        await LoadCatalogAsync(_pagination.Number);
         if (ActiveDetailItem is not null)
         {
             ActiveDetailItem = _items.FirstOrDefault(i => i.Kind == ActiveDetailItem.Kind && i.MediaId == ActiveDetailItem.MediaId);
@@ -254,18 +240,17 @@
         };
     }
 
-    private async Task LoadCatalogAsync()
+    private async Task LoadCatalogAsync(int page)
     {
         var revision = ++_revision;
         _loading = true;
         try
         {
             var result = await Reader.ReadAsync(UserId, new Services.CatalogFilter(
-                _selectedKind, _ownershipFilter, _fromYear, _toYear, _searchQuery, _genreFilter, _sourceFilter, _selectedSort), _page);
+                _selectedKind, _ownershipFilter, _fromYear, _toYear, _searchQuery, _genreFilter, _sourceFilter, _selectedSort), page);
             if (revision != _revision) return;
             _items = result.Items;
-            _page = result.Page;
-            _pageCount = result.Pages;
+            _pagination = result.Pagination;
             _tabCounts = result.Counts;
         }
         finally

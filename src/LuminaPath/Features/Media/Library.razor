@@ -16,7 +16,7 @@
 <PageTitle>LuminaPath — My Library</PageTitle>
 
 @{
-    var filteredItems = GetFilteredItems();
+    var pageItems = _filteredItems.GetRange(_pagination.Offset, _pagination.Length);
 }
 <section class="view active">
     <PageIntro Title="Library">
@@ -39,6 +39,7 @@
                     @bind-SourceFilter="_sourceFilter"
                     @bind-FromYear="_fromYear"
                     @bind-ToYear="_toYear"
+                    OnFiltersUpdated="ApplyFilters"
                     ViewMode="@_viewMode"
                     ViewModeChanged="HandleViewModeChanged"
                     ShowStatusFilter="true"
@@ -47,34 +48,36 @@
                     TabsAriaLabel="Library media type"
                     TabCounts="@_tabCounts" />
 
-    @if (!_loading && filteredItems.Count > 0)
+    @if (!_loading && _filteredItems.Count > 0)
     {
         <details class="library-summary">
             <summary>Library summary</summary>
             <section class="stats" aria-label="Library summary">
                 <div class="stat">
-                    <span>Showing in view</span>
-                    <strong>@filteredItems.Count</strong>
-                    <small class="up">@filteredItems.Count(i => i.IsActiveJourney) active right now</small>
+                    <span>Matching titles</span>
+                    <strong>@_filteredItems.Count</strong>
+                    <small class="up">@_filteredItems.Count(i => i.IsActiveJourney) active right now</small>
                 </div>
                 <div class="stat">
                     <span>Manual time logged</span>
-                    <strong>@($"{Math.Round(filteredItems.Sum(i => i.ManualHours), 1)}h")</strong>
+                    <strong>@($"{Math.Round(_filteredItems.Sum(i => i.ManualHours), 1)}h")</strong>
                     <small>Personal sessions &amp; episodes</small>
                 </div>
                 <div class="stat">
                     <span>Imported playtime</span>
-                    <strong>@($"{Math.Round(filteredItems.Sum(i => i.TrackedHours), 1)}h")</strong>
+                    <strong>@($"{Math.Round(_filteredItems.Sum(i => i.TrackedHours), 1)}h")</strong>
                     <small class="up">Steam &amp; PlayStation sync</small>
                 </div>
                 <div class="stat">
                     <span>Completed stories</span>
-                    <strong>@filteredItems.Count(i => i.IsCompleted)</strong>
+                    <strong>@_filteredItems.Count(i => i.IsCompleted)</strong>
                     <small>Finished in this view</small>
                 </div>
             </section>
         </details>
     }
+
+    <MediaPager Page="_pagination" PageChanged="ChangePage" Busy="_loading" Label="Library pages" />
 
     @if (_loading)
     {
@@ -83,7 +86,7 @@
             <span>Fetching your games, movies, series, and anime.</span>
         </div>
     }
-    else if (filteredItems.Count == 0)
+    else if (_filteredItems.Count == 0)
     {
         <div class="empty-state">
             <strong>@(_allItems.Count == 0 ? "Your library is empty" : "No titles match your filters")</strong>
@@ -98,7 +101,7 @@
     }
     else if (_viewMode == "table")
     {
-        <MediaTable Items="@filteredItems"
+        <MediaTable Items="@pageItems"
                     IsLibrary="true"
                     CanUserEdit="@CanUserEdit"
                     OnSelect="OpenDetail" />
@@ -106,12 +109,14 @@
     else
     {
         <div class="browse-grid">
-            @foreach (var item in filteredItems)
+            @foreach (var item in pageItems)
             {
                 <MediaCard Item="item" OnSelect="OpenDetail" />
             }
         </div>
     }
+
+    <MediaPager Page="_pagination" PageChanged="ChangePage" Busy="_loading" Label="Library pages" Bottom="true" />
 </section>
 
 <MediaDetailDialog Item="@ActiveDetailItem"
@@ -154,6 +159,8 @@
     private int? _toYear;
 
     private List<UnifiedMediaItem> _allItems = [];
+    private List<UnifiedMediaItem> _filteredItems = [];
+    private MediaPage _pagination = new(1, 0);
     private IReadOnlyDictionary<string, int> _tabCounts = new Dictionary<string, int>
     {
         ["all"] = 0, ["game"] = 0, ["movie"] = 0, ["series"] = 0, ["anime"] = 0
@@ -168,7 +175,11 @@
         _ => "media"
     };
 
-    private List<UnifiedMediaItem> GetFilteredItems()
+    private void ChangePage(int page) => _pagination = new MediaPage(page, _filteredItems.Count);
+
+    private void ApplyFilters() => RefreshResults(1);
+
+    private void RefreshResults(int page)
     {
         IEnumerable<UnifiedMediaItem> query = _allItems;
 
@@ -221,7 +232,7 @@
             query = query.Where(i => i.Year.HasValue && i.Year.Value <= _toYear.Value);
         }
 
-        query = _selectedSort switch
+        var sorted = _selectedSort switch
         {
             "title" => query.OrderBy(i => i.Title),
             "priority-asc" => query.OrderBy(i => i.Priority == 0).ThenBy(i => i.Priority).ThenBy(i => i.Title),
@@ -232,13 +243,13 @@
             _ => query.OrderByDescending(i => i.UserMediaId ?? 0)
         };
 
-        return query.ToList();
+        _filteredItems = sorted.ThenBy(i => i.MediaId).ToList();
+        ChangePage(page);
     }
 
     protected override async Task OnInitializedAsync()
     {
         await base.OnInitializedAsync();
-        ApplyRouteDefaults();
         await LoadLibraryAsync();
     }
 
@@ -250,6 +261,7 @@
             _viewMode = QueryView;
         }
         ApplyRouteDefaults();
+        ApplyFilters();
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -288,6 +300,7 @@
     protected override async Task OnMediaDataMutatedAsync()
     {
         await LoadLibraryAsync();
+        RefreshResults(_pagination.Number);
         if (ActiveDetailItem is not null)
         {
             ActiveDetailItem = _allItems.FirstOrDefault(i => i.Kind == ActiveDetailItem.Kind && i.MediaId == ActiveDetailItem.MediaId);

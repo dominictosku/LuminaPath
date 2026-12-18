@@ -7,12 +7,10 @@ namespace LuminaPath.Features.Media.Services;
 public sealed record CatalogFilter(string Kind, string Ownership, int? FromYear, int? ToYear,
     string Search, string Genre, string Source, string Sort);
 
-public sealed record CatalogPage(List<UnifiedMediaItem> Items, int Page, int Pages, Dictionary<string, int> Counts);
+public sealed record CatalogPage(List<UnifiedMediaItem> Items, MediaPage Pagination, Dictionary<string, int> Counts);
 
 public sealed class CatalogReader(IDbContextFactory<LuminaPathDbContext> factory)
 {
-    private const int Size = 48;
-
     public async Task<CatalogPage> ReadAsync(string? owner, CatalogFilter filter, int page)
     {
         await using var db = await factory.CreateDbContextAsync();
@@ -44,10 +42,13 @@ public sealed class CatalogReader(IDbContextFactory<LuminaPathDbContext> factory
             "release" => titles.OrderBy(t => t.ReleaseDate == null).ThenByDescending(t => t.ReleaseDate).ThenBy(t => t.Name).ThenBy(t => t.Id),
             _ => titles.OrderBy(t => t.ReleaseDate == null).ThenByDescending(t => t.ReleaseDate).ThenByDescending(t => t.Id)
         };
-        var total = advanced ? 0 : await titles.CountAsync();
-        if (!advanced) page = Math.Clamp(page, 1, Pages(total));
+        MediaPage? pagination = null;
         var keys = ordered.Select(t => t.Id);
-        if (!advanced) keys = keys.Skip((page - 1) * Size).Take(Size);
+        if (!advanced)
+        {
+            pagination = new MediaPage(page, await titles.CountAsync());
+            keys = keys.Skip(pagination.Offset).Take(MediaPage.Size);
+        }
         var ids = await keys.ToArrayAsync();
         var rows = new List<UnifiedMediaItem>();
         var games = await db.Games.AsNoTracking().Where(g => ids.Contains(g.Id)).Include(g => g.Image)
@@ -63,10 +64,10 @@ public sealed class CatalogReader(IDbContextFactory<LuminaPathDbContext> factory
             .Include(a => a.MyAnimes!.Where(x => x.LuminaUserId == owner)).ToListAsync();
         rows.AddRange(anime.Select(a => UnifiedMediaItem.FromAnime(a)));
 
-        if (!advanced)
+        if (pagination is not null)
         {
             var lookup = rows.ToDictionary(row => row.MediaId);
-            return new CatalogPage(ids.Where(lookup.ContainsKey).Select(id => lookup[id]).ToList(), page, Pages(total), counts);
+            return new CatalogPage(ids.Where(lookup.ContainsKey).Select(id => lookup[id]).ToList(), pagination, counts);
         }
         IEnumerable<UnifiedMediaItem> query = rows;
         if (!string.IsNullOrWhiteSpace(filter.Search))
@@ -94,7 +95,7 @@ public sealed class CatalogReader(IDbContextFactory<LuminaPathDbContext> factory
                 || i.Platform.Contains(sf, StringComparison.OrdinalIgnoreCase));
         }
 
-        query = filter.Sort switch
+        var sorted = filter.Sort switch
         {
             "title" => query.OrderBy(i => i.Title),
             "rating" => query.OrderByDescending(i => i.Rating ?? 0).ThenBy(i => i.Title),
@@ -103,11 +104,8 @@ public sealed class CatalogReader(IDbContextFactory<LuminaPathDbContext> factory
             _ => query.OrderByDescending(i => i.ReleaseDate).ThenByDescending(i => i.MediaId)
         };
 
-        var matches = query.ToList();
-        var pages = Pages(matches.Count);
-        page = Math.Clamp(page, 1, pages);
-        return new CatalogPage(matches.Skip((page - 1) * Size).Take(Size).ToList(), page, pages, counts);
+        var matches = sorted.ThenBy(i => i.MediaId).ToList();
+        pagination = new MediaPage(page, matches.Count);
+        return new CatalogPage(matches.GetRange(pagination.Offset, pagination.Length), pagination, counts);
     }
-
-    private static int Pages(int count) => Math.Max(1, (count + Size - 1) / Size);
 }

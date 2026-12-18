@@ -105,6 +105,44 @@ public sealed class ApiPipelineIntegrationTests(LuminaPathWebApplicationFactory 
     }
 
     [Fact]
+    public async Task BlazorMediaPages_FilterBeforePagingAndShowFullLibraryTotals()
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        var users = services.GetRequiredService<UserManager<LuminaUser>>();
+        var email = $"paging-{Guid.NewGuid():N}@example.com";
+        var user = new LuminaUser { UserName = email, Email = email };
+        Assert.True((await users.CreateAsync(user)).Succeeded);
+        var db = services.GetRequiredService<LuminaPathDbContext>();
+        var prefix = $"Page-{Guid.NewGuid():N}";
+        for (var i = 1; i <= 101; i++)
+        {
+            db.MyGames.Add(new MyGame
+            {
+                Game = new Game { Name = $"{prefix}-{i:000}" },
+                LuminaUserId = user.Id,
+                TimeSpend = 1
+            });
+        }
+        await db.SaveChangesAsync();
+        using var client = await AuthenticatedClientAsync(factory, services, user);
+        foreach (var route in new[] { "library", "catalog" })
+        {
+            var grid = WebUtility.HtmlDecode(await client.GetStringAsync($"/{route}?q={prefix}"));
+            Assert.Equal(48, grid.Split("media-card tilt").Length - 1);
+            Assert.Contains("1–48 of 101", grid);
+            Assert.Contains("Page 3", grid);
+            Assert.Contains("Go to page", grid);
+            if (route == "library") Assert.Contains("101h", grid);
+
+            var table = await client.GetStringAsync($"/{route}?view=table&q={prefix}-001");
+            Assert.Equal(1, table.Split("media-table-row").Length - 1);
+            Assert.Contains($"{prefix}-001", table);
+            Assert.DoesNotContain("pagination-bar", table);
+        }
+    }
+
+    [Fact]
     public async Task BlazorLibrary_RendersPriorityBadgesAndSortingInBothViews()
     {
         await using var scope = factory.Services.CreateAsyncScope();
