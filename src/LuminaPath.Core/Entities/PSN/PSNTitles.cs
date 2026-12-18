@@ -2,21 +2,24 @@
 
 namespace LuminaPath.Core.Entities.PSN
 {
+    public abstract class PsnPage
+    {
+        [JsonPropertyName("nextOffset")]
+        public int? NextOffset { get; set; }
+
+        [JsonPropertyName("previousOffset")]
+        public int? PreviousOffset { get; set; }
+
+        [JsonPropertyName("totalItemCount")]
+        public int TotalItemCount { get; set; }
+    }
+
     public class PSNTitles
     {
-        public class GameData
+        public class GameData : PsnPage
         {
-            [JsonPropertyName("titles")]
-            public List<Title> Titles { get; set; } = new();
-
-            [JsonPropertyName("nextOffset")]
-            public int? NextOffset { get; set; }
-
-            [JsonPropertyName("previousOffset")]
-            public int PreviousOffset { get; set; }
-
-            [JsonPropertyName("totalItemCount")]
-            public int TotalItemCount { get; set; }
+            [JsonRequired, JsonPropertyName("titles")]
+            public List<Title> Titles { get; set; } = [];
         }
 
         public class Title
@@ -43,13 +46,13 @@ namespace LuminaPath.Core.Entities.PSN
             public string Service { get; set; } = string.Empty;
 
             [JsonPropertyName("playCount")]
-            public int PlayCount { get; set; }
+            public int? PlayCount { get; set; }
 
             [JsonPropertyName("firstPlayedDateTime")]
-            public DateTime FirstPlayedDateTime { get; set; }
+            public DateTime? FirstPlayedDateTime { get; set; }
 
             [JsonPropertyName("lastPlayedDateTime")]
-            public DateTime LastPlayedDateTime { get; set; }
+            public DateTime? LastPlayedDateTime { get; set; }
 
             [JsonPropertyName("playDuration")]
             public string PlayDuration { get; set; } = string.Empty;

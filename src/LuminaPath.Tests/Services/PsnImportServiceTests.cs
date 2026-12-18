@@ -1,6 +1,10 @@
 using LuminaPath.Core.Dtos;
 using LuminaPath.Core.Enums;
-using LuminaPath.Core.Extensions;
+using System.Net;
+using System.Net.Http.Json;
+using LuminaPath.Infrastructure.Services;
+using Test.Utilities;
+using static LuminaPath.Core.Entities.PSN.PSNTitles;
 using LuminaPath.Core.Models;
 using LuminaPath.Infrastructure;
 using LuminaPath.Infrastructure.Identity;
@@ -61,6 +65,178 @@ namespace Test.Services
             Assert.Equal("Update", row.LibraryAction);
         }
 
+        [Fact]
+        public async Task RepeatImport_MatchesByTitleIdAndPreservesUserProgressAndMissingPlaytime()
+        {
+            var options = CreateOptions();
+            var user = new LuminaUser { Id = "owner" };
+            var service = CreateService(options);
+            var played = new DateTime(2025, 7, 9, 12, 34, 56, DateTimeKind.Utc);
+            var title = new Title
+            {
+                Name = "Console game", Category = "ps5_native_game", TitleId = "PPSA123",
+                FirstPlayedDateTime = played, LastPlayedDateTime = played, PlayDuration = "PT228H56M33S"
+            };
+            var initial = service.ConvertPSNTitles(new GameData { Titles = [title, title] });
+            var preview = await service.PreviewGames(user, initial);
+            Assert.Equal(1, preview.DuplicateRows);
+            Assert.Equal(1, preview.CreatedMyGames);
+            var imported = await service.ImportGames(user, initial);
+            Assert.Equal(1, imported.RowsImported);
+            Assert.Single(imported.Errors);
+
+            await using (var db = new LuminaPathDbContext(options))
+            {
+                var saved = await db.MyGames.Include(g => g.Game).Include(g => g.MyGameInfo).SingleAsync();
+                Assert.Equal(GameStatus.Planned, saved.Status);
+                Assert.Equal(228.94, saved.MyGameInfo!.TrackedHours);
+                saved.Game!.Source = "Manual";
+                saved.Status = GameStatus.Completed;
+                saved.Priority = 4;
+                saved.Rating = 9;
+                saved.PersonalNotes = "Keep me";
+                saved.TimeSpend = 100;
+                await db.SaveChangesAsync();
+            }
+
+            title.Name = "Localized game";
+            title.FirstPlayedDateTime = null;
+            title.LastPlayedDateTime = played.AddDays(1);
+            title.PlayDuration = "invalid";
+            var repeated = await service.ImportGames(user, service.ConvertPSNTitles(new GameData { Titles = [title] }));
+            Assert.Empty(repeated.Errors);
+            Assert.Equal(1, repeated.UpdatedMyGames);
+            await using var check = new LuminaPathDbContext(options);
+            var entry = await check.MyGames.Include(g => g.MyGameInfo).SingleAsync();
+            Assert.Equal(GameStatus.Completed, entry.Status);
+            Assert.Equal(4, entry.Priority);
+            Assert.Equal((short)9, entry.Rating);
+            Assert.Equal(100d, entry.TimeSpend);
+            Assert.Equal("Keep me", entry.PersonalNotes);
+            Assert.Equal(228.94, entry.MyGameInfo!.TrackedHours);
+            Assert.Equal(played, entry.MyGameInfo.FirstPlayed);
+            Assert.Equal(played.AddDays(1), entry.MyGameInfo.LastPlayed);
+            Assert.Equal("PPSA123", (await check.MediaExternalIds.SingleAsync()).ExternalId);
+            Assert.Equal("Manual", (await check.Games.SingleAsync()).Source);
+        }
+
+        [Fact]
+        public async Task InvalidPsnRows_AreSkippedWithoutPreventingOtherTitlesFromSaving()
+        {
+            var options = CreateOptions();
+            var service = CreateService(options);
+            var user = new LuminaUser { Id = "owner" };
+            var games = service.ConvertPSNTitles(new GameData { Titles = [
+                new Title { Name = "Missing ID" },
+                new Title { TitleId = "no-title", Category = "ps4_game" },
+                new Title { Name = new string('a', 101), TitleId = "too-long" },
+                new Title { Name = "Good title", TitleId = "PPSA42" }
+            ] });
+            var preview = await service.PreviewGames(user, games);
+            Assert.Equal(3, preview.Errors.Count);
+            var result = await service.ImportGames(user, games);
+            Assert.Equal(preview.Errors, result.Errors);
+            Assert.Equal(1, result.RowsImported);
+            await using var db = new LuminaPathDbContext(options);
+            Assert.Equal("Good title", (await db.Games.SingleAsync()).Name);
+        }
+
+        [Fact]
+        public async Task LoadGames_FollowsServerOffsetsBeyondOldPageCapsAndHandlesPartialMetadata()
+        {
+            var page = 0;
+            var service = CreateService(CreateOptions(), uri =>
+            {
+                Assert.Equal("/api/gamelist/v2/users/account/titles", uri.AbsolutePath);
+                Assert.Equal($"?limit=200&offset={page * 7}", uri.Query);
+                page++;
+                return Json(new
+                {
+                    titles = new[] { new {
+                        titleId = $"id-{page}", name = (string?)null, localizedName = $"Game {page}",
+                        category = page switch { 1 => "ps4_game", 2 => "pspc_game", _ => (string?)null },
+                        firstPlayedDateTime = (string?)null, playDuration = page == 1 ? "P1DT30M" : null
+                    } },
+                    totalItemCount = 12, nextOffset = page == 12 ? (int?)null : page * 7
+                });
+            });
+            var titles = await service.LoadGamesAsync("account", "Bearer token");
+            Assert.Equal(12, titles.Count);
+            Assert.Equal("Game 1 PS4", titles[0].Game!.Name);
+            Assert.Equal(24.5, titles[0].MyGameInfo!.TrackedHours);
+            Assert.Equal(Platforms.PC, titles[1].Game!.Platforms);
+            Assert.Equal((Platforms)0, titles[2].Game!.Platforms);
+        }
+
+        [Theory]
+        [InlineData(401, "unauthorized")]
+        [InlineData(403, "forbidden")]
+        [InlineData(429, "rate limited")]
+        [InlineData(500, "unavailable")]
+        [InlineData(200, "broken json")]
+        [InlineData(200, "{}")]
+        [InlineData(200, "{\"titles\":null}")]
+        [InlineData(200, "{\"titles\":[{}],\"nextOffset\":4}")]
+        [InlineData(200, "{\"titles\":[],\"totalItemCount\":5}")]
+        public async Task LoadGames_DoesNotReturnPartialResultsWhenALaterPageFails(int status, string body)
+        {
+            var service = CreateService(CreateOptions(), uri => uri.Query.EndsWith("offset=0", StringComparison.Ordinal)
+                ? Json(new { titles = new[] { new { titleId = "a", name = "Game" } }, nextOffset = 4 })
+                : new HttpResponseMessage((HttpStatusCode)status) { Content = new StringContent(body) });
+            await Assert.ThrowsAsync<PsnRequestException>(() => service.LoadGamesAsync("user", "token"));
+        }
+
+        [Fact]
+        public async Task LoadGames_PropagatesCancellationAndAcceptsAnEmptyLibrary()
+        {
+            var service = CreateService(CreateOptions(), _ => Json(new { titles = Array.Empty<object>() }));
+            Assert.Empty(await service.LoadGamesAsync("account", "token"));
+            using var cancellation = new CancellationTokenSource();
+            cancellation.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                service.LoadGamesAsync("account", "token", cancellation.Token));
+        }
+
+        [Fact]
+        public async Task TrophySync_UsesCorrectPlatformAndLinksEarnedDlcTrophyWithoutGroupId()
+        {
+            var options = CreateOptions();
+            var factory = new TestDbContextFactory(options);
+            var settings = new ApplicationSettingsService(factory);
+            await settings.SavePsnBearerTokenAsync("token");
+            var user = new LuminaUser { Id = "owner", LuminaUserInfo = new() { PSNAccountId = "account" } };
+            var service = CreateService(options, uri =>
+            {
+                if (uri.AbsolutePath.EndsWith("/trophyTitles", StringComparison.Ordinal))
+                {
+                    if (uri.Query == "?offset=0")
+                        return Json(new { trophyTitles = new[] { new { trophyTitleName = "Unrelated" } }, nextOffset = 10 });
+                    Assert.Equal("?offset=10", uri.Query);
+                    return Json(new { trophyTitles = new[] { new { trophyTitleName = "Example", trophyTitlePlatform = "PS4",
+                        npServiceName = "trophy", npCommunicationId = "NPWR00001_00" } } });
+                }
+                Assert.Contains("npServiceName=trophy", uri.Query);
+                return uri.AbsolutePath.Contains("/users/", StringComparison.Ordinal)
+                    ? Json(new { trophies = new[] { new { trophyId = 11, earned = true } } })
+                    : Json(new { trophies = new[] { new { trophyId = 11, trophyGroupId = "001", trophyName = "Success" } } });
+            });
+            var games = service.ConvertPSNTitles(new GameData { Titles = [
+                new Title { TitleId = "PPSA123", Name = "Example", Category = "ps5_native_game" },
+                new Title { TitleId = "CUSA123", Name = "Example", Category = "ps4_game" }
+            ] });
+            Assert.Equal(2, (await service.ImportGames(user, games)).RowsImported);
+            var sync = new AchievementSyncService(factory, Mock.Of<ISteamAchievementClient>(), service, settings,
+                Mock.Of<ILogger<AchievementSyncService>>());
+            Assert.Equal(1, (await sync.SyncPsnAsync(user)).UnlocksAdded);
+            Assert.Equal(0, (await sync.SyncPsnAsync(user)).UnlocksAdded);
+            await using var db = new LuminaPathDbContext(options);
+            var unlock = await db.UserGameAchievements.Include(a => a.GameAchievement).ThenInclude(a => a!.Game).SingleAsync();
+            Assert.Equal("Example PS4", unlock.GameAchievement!.Game!.Name);
+            Assert.Equal("001:11", unlock.SourceAchievementId);
+        }
+
+        private static HttpResponseMessage Json(object body) => new(HttpStatusCode.OK) { Content = JsonContent.Create(body) };
+
         private static DbContextOptions<LuminaPathDbContext> CreateOptions()
         {
             return new DbContextOptionsBuilder<LuminaPathDbContext>()
@@ -68,33 +244,23 @@ namespace Test.Services
                 .Options;
         }
 
-        private static PSNService CreateService(DbContextOptions<LuminaPathDbContext> options)
+        private static PSNService CreateService(DbContextOptions<LuminaPathDbContext> options, Func<Uri, HttpResponseMessage>? respond = null)
         {
             var dbContextFactory = new TestDbContextFactory(options);
             return new PSNService(
-                new HttpClient(),
+                new HttpClient(new Handler(respond)),
                 new GameImportPipeline(dbContextFactory),
                 Options.Create(new PsnOptions()),
                 new Mock<ILogger<PSNService>>().Object);
         }
 
-        private sealed class TestDbContextFactory : IDbContextFactory<LuminaPathDbContext>
+        private sealed class Handler(Func<Uri, HttpResponseMessage>? respond) : HttpMessageHandler
         {
-            private readonly DbContextOptions<LuminaPathDbContext> _options;
-
-            public TestDbContextFactory(DbContextOptions<LuminaPathDbContext> options)
+            protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
             {
-                _options = options;
-            }
-
-            public LuminaPathDbContext CreateDbContext()
-            {
-                return new LuminaPathDbContext(_options);
-            }
-
-            public ValueTask<LuminaPathDbContext> CreateDbContextAsync(CancellationToken cancellationToken = default)
-            {
-                return new ValueTask<LuminaPathDbContext>(CreateDbContext());
+                token.ThrowIfCancellationRequested();
+                Assert.Equal("Bearer token", request.Headers.Authorization?.ToString());
+                return Task.FromResult(respond!(request.RequestUri!));
             }
         }
     }

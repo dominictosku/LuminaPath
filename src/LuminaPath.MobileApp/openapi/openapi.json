@@ -11111,6 +11111,12 @@
               "string"
             ],
             "format": "int32"
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },

@@ -171,7 +171,9 @@ public sealed partial class AchievementSyncService
             var earned = (await _psnTrophies.GetUserTrophiesEarnedForTitle(accountId, title.NpCommunicationId, bearerToken, title.NpServiceName))
                 .Trophies
                 .Where(trophy => trophy.Earned)
-                .ToDictionary(trophy => PsnSourceId(trophy.TrophyId, trophy.TrophyGroupId), StringComparer.OrdinalIgnoreCase);
+                // Earned trophies may omit the group. IDs are unique within the title.
+                .GroupBy(trophy => trophy.TrophyId)
+                .ToDictionary(group => group.Key, group => group.First());
 
             foreach (var trophy in definitions.Trophies)
             {
@@ -192,7 +194,7 @@ public sealed partial class AchievementSyncService
                 achievement.PsnTrophyType = trophy.TrophyType;
 
                 var sourceId = PsnSourceId(trophy.TrophyId, trophy.TrophyGroupId);
-                if (earned.TryGetValue(sourceId, out var userTrophy))
+                if (earned.TryGetValue(trophy.TrophyId, out var userTrophy))
                 {
                     UpsertUnlock(
                         achievement,

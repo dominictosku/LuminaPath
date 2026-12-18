@@ -1,4 +1,7 @@
 using System.Net;
+using System.Net.Http.Json;
+using LuminaPath.Infrastructure.Services;
+using LuminaPath.Infrastructure.Services.ThirdParty;
 using System.Text.Json;
 using LuminaPath.Core.Interfaces;
 using LuminaPath.Infrastructure;
@@ -116,14 +119,7 @@ public sealed class ApiPipelineIntegrationTests(LuminaPathWebApplicationFactory 
         });
         await db.SaveChangesAsync();
 
-        var principal = await services.GetRequiredService<IUserClaimsPrincipalFactory<LuminaUser>>().CreateAsync(user);
-        var scheme = IdentityConstants.ApplicationScheme;
-        var cookie = services.GetRequiredService<IOptionsMonitor<Microsoft.AspNetCore.Authentication.Cookies.CookieAuthenticationOptions>>().Get(scheme);
-        var ticket = new Microsoft.AspNetCore.Authentication.AuthenticationTicket(principal, scheme);
-        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        client.DefaultRequestHeaders.Add("Cookie", $"{cookie.Cookie.Name}={cookie.TicketDataFormat.Protect(ticket)}");
-        client.DefaultRequestHeaders.Add(ApiClientHeaderMiddleware.HeaderName, ApiClientHeaderMiddleware.HeaderValue);
-
+        using var client = await AuthenticatedClientAsync(factory, services, user);
         using var download = await client.GetAsync("/api/export/library.xlsx");
         Assert.Equal(HttpStatusCode.OK, download.StatusCode);
         Assert.Equal("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", download.Content.Headers.ContentType?.MediaType);
@@ -139,6 +135,89 @@ public sealed class ApiPipelineIntegrationTests(LuminaPathWebApplicationFactory 
             Assert.Equal(1, json.RootElement.GetProperty("updatedLibraryItems").GetInt32());
             Assert.Equal(0, json.RootElement.GetProperty("errors").GetArrayLength());
         }
+    }
+
+    [Fact]
+    public async Task PsnImport_UsesSavedAccountAndReportsOnlyPersistedGames()
+    {
+        var handler = new PsnHandler();
+        using var app = factory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+            services.AddHttpClient<PSNService>().ConfigurePrimaryHttpMessageHandler(() => handler)));
+        await using var scope = app.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        var email = $"psn-{Guid.NewGuid():N}@example.com";
+        var user = new LuminaUser { UserName = email, Email = email };
+        Assert.True((await services.GetRequiredService<UserManager<LuminaUser>>().CreateAsync(user)).Succeeded);
+        await services.GetRequiredService<ApplicationSettingsService>().SavePsnBearerTokenAsync("test-token");
+        using var client = await AuthenticatedClientAsync(app, services, user);
+
+        using var sync = await client.PostAsJsonAsync("/api/imports/psn/sync-profile", new { onlineId = "Player" });
+        Assert.Equal(HttpStatusCode.OK, sync.StatusCode);
+        var profile = await sync.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(137, profile.GetProperty("trophyLevel").GetInt32());
+        Assert.Equal(4, profile.GetProperty("gold").GetInt32());
+
+        using var preview = await client.PostAsync("/api/imports/psn/preview", null);
+        Assert.Equal(HttpStatusCode.OK, preview.StatusCode);
+        var rows = await preview.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(1, rows.GetProperty("createdMyGames").GetInt32());
+        Assert.Equal(1, rows.GetProperty("duplicateRows").GetInt32());
+        var db = services.GetRequiredService<LuminaPathDbContext>();
+        Assert.False(await db.MyGames.AnyAsync(g => g.LuminaUserId == user.Id));
+
+        using var import = await client.PostAsync("/api/imports/psn/import", null);
+        Assert.Equal(HttpStatusCode.OK, import.StatusCode);
+        var summary = await import.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(1, summary.GetProperty("importedCount").GetInt32());
+        Assert.Equal(1, summary.GetProperty("errors").GetArrayLength());
+
+        handler.Expired = true;
+        using var denied = await client.PostAsync("/api/imports/psn/import", null);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, denied.StatusCode);
+        using var failedLink = await client.PostAsJsonAsync("/api/imports/psn/sync-profile", new { onlineId = "Other" });
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, failedLink.StatusCode);
+        var saved = await db.Set<LuminaPath.Core.Models.ThirdParty.LuminaUserInfo>().AsNoTracking().SingleAsync(i => i.UserId == user.Id);
+        Assert.Equal("Player", saved.PSNOnlineId);
+        Assert.Equal(137, saved.PSNTrophyLevel);
+        Assert.Single(await db.MyGames.Where(g => g.LuminaUserId == user.Id).ToListAsync());
+    }
+
+    private sealed class PsnHandler : HttpMessageHandler
+    {
+        public bool Expired { get; set; }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Assert.Equal("Bearer test-token", request.Headers.Authorization?.ToString());
+            if (Expired) return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Unauthorized));
+            var payload = request.RequestUri!.AbsolutePath switch
+            {
+                "/userProfile/v1/users/Player/profile2" => """{"profile":{"accountId":"1234","onlineId":"Player"}}""",
+                "/api/trophy/v1/users/1234/trophySummary" => """{"trophyLevel":"137","earnedTrophies":{"gold":4}}""",
+                "/api/gamelist/v2/users/1234/titles" => """
+                    {"titles":[{"titleId":"PPSA101","name":"Test Game","category":"ps5_native_game","playDuration":"PT2H"},
+                               {"titleId":"PPSA101","name":"Duplicate Game","category":"ps5_native_game"}]}
+                    """,
+                _ => throw new InvalidOperationException("Unexpected PlayStation request")
+            };
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(payload, System.Text.Encoding.UTF8, "application/json")
+            });
+        }
+    }
+
+    private static async Task<HttpClient> AuthenticatedClientAsync(
+        WebApplicationFactory<Program> app, IServiceProvider services, LuminaUser user)
+    {
+        var principal = await services.GetRequiredService<IUserClaimsPrincipalFactory<LuminaUser>>().CreateAsync(user);
+        var scheme = IdentityConstants.ApplicationScheme;
+        var cookie = services.GetRequiredService<IOptionsMonitor<Microsoft.AspNetCore.Authentication.Cookies.CookieAuthenticationOptions>>().Get(scheme);
+        var ticket = new Microsoft.AspNetCore.Authentication.AuthenticationTicket(principal, scheme);
+        var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        client.DefaultRequestHeaders.Add("Cookie", $"{cookie.Cookie.Name}={cookie.TicketDataFormat.Protect(ticket)}");
+        client.DefaultRequestHeaders.Add(ApiClientHeaderMiddleware.HeaderName, ApiClientHeaderMiddleware.HeaderValue);
+        return client;
     }
 
     [Fact]

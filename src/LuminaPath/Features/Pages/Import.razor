@@ -63,12 +63,12 @@
 					</div>
 
 					<div class="psn-search">
-						<MudTextField @bind-Value="model.PSNOnlineId"
+						<MudTextField @bind-Value="psnOnlineId" Immediate="true" Disabled="@(psnBusy || psnAchievementSyncing)"
 									   Placeholder="PSN online ID"
 									   Variant="MudBlazor.Variant.Outlined"
 									   Margin="Margin.Dense"
 									   Class="psn-search__input" />
-						<MudButton OnClick="ImportProfile"
+						<MudButton OnClick="ImportProfile" Disabled="@(psnBusy || psnAchievementSyncing || string.IsNullOrWhiteSpace(psnOnlineId))"
 								   Variant="MudBlazor.Variant.Filled"
 								   Color="Color.Primary"
 								   StartIcon="@Icons.Material.Filled.ManageSearch">
@@ -112,7 +112,7 @@
 							<MudText Typo="Typo.body2">Check your PSN play history before adding the shown games to your LuminaPath library.</MudText>
 						</div>
 						<div class="psn-panel__actions">
-							<MudButton OnClick="ImportGames"
+							<MudButton OnClick="ImportGames" Disabled="@(psnBusy || !PsnLinked)"
 									   Variant="MudBlazor.Variant.Outlined"
 									   Color="Color.Primary"
 									   StartIcon="@Icons.Material.Filled.Sync">
@@ -122,24 +122,24 @@
 									   Variant="MudBlazor.Variant.Filled"
 									   Color="Color.Secondary"
 									   StartIcon="@Icons.Material.Filled.LibraryAdd"
-									   Disabled="@(!(games?.Any() ?? false))">
+									   Disabled="@(!CanImportPsn)">
 								Import Games
 							</MudButton>
 							<MudButton OnClick="SyncPsnAchievements"
 									   Variant="MudBlazor.Variant.Outlined"
 									   Color="Color.Secondary"
 									   StartIcon="@Icons.Material.Filled.EmojiEvents"
-									   Disabled="@psnAchievementSyncing">
+									   Disabled="@(psnBusy || psnAchievementSyncing || !PsnLinked)">
 								Sync Trophies
 							</MudButton>
 						</div>
 					</div>
 
-					@if (psnAchievementSyncing)
+					@if (psnBusy || psnAchievementSyncing)
 					{
 						<MudProgressLinear Indeterminate="true" Color="Color.Secondary" Class="steam-progress" />
 					}
-					@if (psnAchievementSyncResult is not null)
+					@if (psnAchievementSyncResult is { Warnings.Count: 0 })
 					{
 						<MudAlert Severity="Severity.Success" Variant="MudBlazor.Variant.Outlined" Class="steam-alert">
 							PSN trophies synced for @psnAchievementSyncResult.GamesScanned games.
@@ -147,8 +147,19 @@
 						</MudAlert>
 					}
 
+					@if (PsnLinked && psnPreview is not null)
+					{
+						<MudAlert Severity="@(psnPreview.Errors.Count > 0 ? Severity.Warning : Severity.Info)" Variant="MudBlazor.Variant.Outlined" Class="steam-alert">
+							@psnPreview.CreatedMyGames new games, @psnPreview.UpdatedMyGames updates, @psnPreview.DuplicateRows duplicates and @psnPreview.Errors.Count errors.
+							@foreach (var error in psnPreview.Errors.Take(10))
+							{
+								<div>@error</div>
+							}
+						</MudAlert>
+					}
+
 					<div class="psn-grid-shell">
-						@if (games?.Any() ?? false)
+						@if (PsnLinked && games?.Any() == true)
 						{
 							<MudDataGrid T="MyGameDto"
 										 Items="@games"
@@ -158,12 +169,11 @@
 										 Elevation="0"
 										 Class="psn-games-grid">
 								<Columns>
-									<PropertyColumn Property="x => x.Id" Title="ID" HeaderStyle="width: 80px;" />
 									<PropertyColumn Property="x => x.Game != null ? x.Game.Name : string.Empty" Title="Title" HeaderStyle="width: 260px;" />
 									<TemplateColumn Title="Change" HeaderStyle="width: 130px;">
 										<CellTemplate>
 											@{
-												var change = GetPsnChangeType(context.Item);
+												var change = psnActions[context.Item].ChangeType;
 											}
 											<MudChip T="string"
 													 Size="Size.Small"
@@ -173,8 +183,8 @@
 											</MudChip>
 										</CellTemplate>
 									</TemplateColumn>
-									<PropertyColumn Property="x => x.MyGameInfo != null ? x.MyGameInfo.FirstPlayed : default(DateTime?)" Title="First played" HeaderStyle="width: 160px;" />
-									<PropertyColumn Property="x => x.MyGameInfo != null ? x.MyGameInfo.LastPlayed : default(DateTime?)" Title="Last played" HeaderStyle="width: 160px;" />
+									<PropertyColumn Property="x => x.MyGameInfo != null && x.MyGameInfo.FirstPlayed != default ? x.MyGameInfo.FirstPlayed : default(DateTime?)" Title="First played" HeaderStyle="width: 160px;" />
+									<PropertyColumn Property="x => x.MyGameInfo != null && x.MyGameInfo.LastPlayed != default ? x.MyGameInfo.LastPlayed : default(DateTime?)" Title="Last played" HeaderStyle="width: 160px;" />
 									<PropertyColumn Property="x => x.MyGameInfo != null ? x.MyGameInfo.TrackedHours : default(double?)" Title="Tracked hours" HeaderStyle="width: 150px;" />
 									<PropertyColumn Property="x => x.Game != null ? x.Game.PsnId : string.Empty" Title="PSN ID" HeaderStyle="width: 180px;" />
 								</Columns>

@@ -53,6 +53,8 @@ public sealed class GameImportItem
 
 public sealed class GameImportResult
 {
+    public bool SaveFailed { get; set; }
+
     public int RowsImported { get; set; }
 
     public int CreatedGames { get; set; }

@@ -135,9 +135,20 @@
             type="text"
             name="psnOnlineId"
             placeholder="Your PlayStation Online ID"
+            [disabled]="busy()"
             [ngModel]="psnOnlineId()"
             (ngModelChange)="psnOnlineId.set($event)" />
         </label>
+        @if (psnLinked() && psnPreview()?.errors?.length) {
+          <details>
+            <summary>Review skipped PlayStation titles</summary>
+            <ul>
+              @for (error of psnPreview()?.errors; track $index) {
+                <li>{{ error }}</li>
+              }
+            </ul>
+          </details>
+        }
         <div class="settings-card__actions">
           <ion-button
             shape="round"
@@ -149,14 +160,14 @@
           <ion-button
             shape="round"
             fill="outline"
-            [disabled]="busy() || !psnStatus().psnAccountId"
+            [disabled]="busy() || !psnLinked()"
             (click)="previewPsn()">
             Preview titles
           </ion-button>
           <ion-button
             shape="round"
             fill="solid"
-            [disabled]="busy() || !psnStatus().psnAccountId"
+            [disabled]="busy() || !psnLinked()"
             (click)="importPsn()">
             Import titles
           </ion-button>

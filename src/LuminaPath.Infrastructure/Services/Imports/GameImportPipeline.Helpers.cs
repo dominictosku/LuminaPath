@@ -20,7 +20,9 @@ public sealed partial class GameImportPipeline
     private static void ApplyGameValues(Game game, GameImportItem item)
     {
         game.Description = item.Description ?? game.Description;
-        game.Source = string.IsNullOrWhiteSpace(item.Source) ? game.Source : item.Source;
+        // Play history should not replace the catalog source of an existing game.
+        if (item.ExternalProvider != ExternalMediaProvider.Psn && !string.IsNullOrWhiteSpace(item.Source))
+            game.Source = item.Source;
         game.ReleaseDate = item.ReleaseDate ?? game.ReleaseDate;
         game.Playtime = item.Playtime ?? game.Playtime;
 

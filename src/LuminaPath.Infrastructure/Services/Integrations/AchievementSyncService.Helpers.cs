@@ -19,11 +19,28 @@ public sealed partial class AchievementSyncService
             return byCommunicationId;
         }
 
+        // Played titles and trophy sets use different IDs. Avoid assigning a PS4
+        // trophy to a same-named PS5 game when matching by title.
         var normalizedTitle = Normalize(title.TrophyTitleName);
-        return games.FirstOrDefault(game =>
-            Normalize(game.Name) == normalizedTitle
-            || Normalize(game.Name).Replace("ps4", string.Empty).Trim() == normalizedTitle
-            || Normalize(game.Name).Replace("ps5", string.Empty).Trim() == normalizedTitle);
+        if (normalizedTitle.Length == 0) return null;
+        var platform = title.TrophyTitlePlatform?.ToUpperInvariant() switch
+        {
+            "PS4" => Platforms.Playstation4,
+            "PS5" => Platforms.Playstation5,
+            _ => (Platforms)0
+        };
+        var matches = games.Where(game =>
+        {
+            var name = Normalize(game.Name);
+            return name == normalizedTitle || name == normalizedTitle + " ps4" || name == normalizedTitle + " ps5";
+        }).ToList();
+        if (platform != 0)
+        {
+            var compatible = matches.Where(game => game.Platforms.HasFlag(platform)).ToList();
+            if (compatible.Count > 0) return compatible.Count == 1 ? compatible[0] : null;
+            matches.RemoveAll(game => game.Platforms != 0);
+        }
+        return matches.Count == 1 ? matches[0] : null;
     }
 
     private static GameAchievement UpsertDefinition(

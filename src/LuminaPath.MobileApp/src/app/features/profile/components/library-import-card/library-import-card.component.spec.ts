@@ -70,6 +70,29 @@ describe('LibraryImportCardComponent', () => {
     expect(component.message()).toContain('15 PlayStation title(s)');
   });
 
+  it('shows valid PSN rows and skipped title warnings separately', async () => {
+    component.setTab('psn');
+    importService.previewPsn.mockReturnValue(of({
+      rowsDetected: 4, createdMyGames: 1, updatedMyGames: 1, duplicateRows: 1, errors: ['Missing title ID'],
+    }));
+    await component.previewPsn();
+    expect(component.message()).toContain('2 PlayStation title(s) ready to import');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Missing title ID');
+    importService.importPsn.mockReturnValue(of({ importedCount: 2, errors: ['Missing title ID'] }));
+    await component.importPsn();
+    expect(component.message()).toContain('Imported 2 PlayStation title(s). Missing title ID');
+    expect(component.messageTone()).toBe('neutral');
+  });
+
+  it('does not import the saved PSN account while a different online ID is entered', async () => {
+    component.psnOnlineId.set('DifferentPlayer');
+    await component.previewPsn();
+    await component.importPsn();
+    expect(importService.previewPsn).not.toHaveBeenCalled();
+    expect(importService.importPsn).not.toHaveBeenCalled();
+  });
+
   it('only imports a previewed file with valid rows and reports saved counts', async () => {
     const file = new File(['library'], 'Library.xlsx');
     component.selectedExcelFile.set(file);

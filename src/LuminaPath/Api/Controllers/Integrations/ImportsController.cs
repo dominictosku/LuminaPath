@@ -10,7 +10,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
-using static LuminaPath.Core.Entities.PSN.PSNTitles;
+using System.Net;
 
 namespace LuminaPath.Api.Controllers;
 
@@ -143,33 +143,21 @@ public sealed class ImportsController : AuthorizedControllerBase
             return Problem("PlayStation Network bearer token is not configured on the server.", statusCode: StatusCodes.Status503ServiceUnavailable);
         }
 
-        var onlineId = request.OnlineId.Trim();
-        var profile = await _psnService.GetProfile(onlineId, bearer);
-        if (string.IsNullOrWhiteSpace(profile.Profile?.AccountId))
+        try
         {
-            return NotFound(new { message = "PlayStation Network profile could not be found." });
+            var existing = (await _userService.GetUser(user.Id))?.LuminaUserInfo;
+            var info = await _psnService.LoadProfileAsync(user.Id, request.OnlineId, bearer, existing, cancellationToken);
+            if (!(await _userService.UpdateThirdParty(user.Id, info)).Succeeded)
+                return Problem("Could not save the PlayStation profile.", statusCode: StatusCodes.Status503ServiceUnavailable);
+
+            return Ok(new PsnProfileSyncResponse(
+                info.PSNOnlineId, info.PSNAccountId, info.PSNTrophyLevel,
+                info.PSNPlatinum, info.PSNGold, info.PSNSilver, info.PSNBronze));
         }
-
-        var trophies = await _psnService.GetUserProfileTrophy(profile.Profile.AccountId, bearer);
-        var info = (await _userService.GetUser(user.Id))?.LuminaUserInfo ?? new LuminaPath.Core.Models.ThirdParty.LuminaUserInfo { UserId = user.Id };
-        info.UserId = user.Id;
-        info.PSNOnlineId = onlineId;
-        info.PSNAccountId = profile.Profile.AccountId;
-        info.PSNTrophyLevel = trophies.TrophyLevel;
-        info.PSNPlatinum = trophies.EarnedTrophies?.Platinum ?? 0;
-        info.PSNGold = trophies.EarnedTrophies?.Gold ?? 0;
-        info.PSNSilver = trophies.EarnedTrophies?.Silver ?? 0;
-        info.PSNBronze = trophies.EarnedTrophies?.Bronze ?? 0;
-
-        await _userService.UpdateThirdParty(user.Id, info);
-        return Ok(new PsnProfileSyncResponse(
-            OnlineId: onlineId,
-            AccountId: info.PSNAccountId,
-            TrophyLevel: info.PSNTrophyLevel,
-            Platinum: info.PSNPlatinum,
-            Gold: info.PSNGold,
-            Silver: info.PSNSilver,
-            Bronze: info.PSNBronze));
+        catch (PsnRequestException ex)
+        {
+            return PsnError(ex);
+        }
     }
 
     [HttpPost("psn/preview")]
@@ -185,10 +173,15 @@ public sealed class ImportsController : AuthorizedControllerBase
             return errorResult;
         }
 
-        var titles = await FetchAllPsnTitlesAsync(accountId!, bearer!);
-        var dtos = _psnService.ConvertPSNTitles(titles);
-        var preview = await _psnService.PreviewGames(user!, dtos);
-        return Ok(preview);
+        try
+        {
+            var games = await _psnService.LoadGamesAsync(accountId!, bearer!, cancellationToken);
+            return Ok(await _psnService.PreviewGames(user!, games, cancellationToken));
+        }
+        catch (PsnRequestException ex)
+        {
+            return PsnError(ex);
+        }
     }
 
     [HttpPost("psn/import")]
@@ -204,11 +197,26 @@ public sealed class ImportsController : AuthorizedControllerBase
             return errorResult;
         }
 
-        var titles = await FetchAllPsnTitlesAsync(accountId!, bearer!);
-        var dtos = _psnService.ConvertPSNTitles(titles);
-        await _psnService.ImportGames(user!, dtos);
-        return Ok(new PsnImportSummaryResponse(ImportedCount: dtos.Count));
+        try
+        {
+            var games = await _psnService.LoadGamesAsync(accountId!, bearer!, cancellationToken);
+            var result = await _psnService.ImportGames(user!, games, cancellationToken);
+            if (result.RowsImported == 0 && result.Errors.Count > 0)
+                return Problem(result.Errors[0], statusCode: result.SaveFailed
+                    ? StatusCodes.Status503ServiceUnavailable : StatusCodes.Status400BadRequest);
+
+            return Ok(new PsnImportSummaryResponse(result.RowsImported) { Errors = result.Errors });
+        }
+        catch (PsnRequestException ex)
+        {
+            return PsnError(ex);
+        }
     }
+
+    private ActionResult PsnError(PsnRequestException ex) =>
+        ex.StatusCode == HttpStatusCode.NotFound
+            ? NotFound(new { message = ex.Message })
+            : Problem(ex.Message, statusCode: StatusCodes.Status503ServiceUnavailable);
 
     private async Task<(LuminaUser? User, string? AccountId, string? Bearer, ActionResult? Error)> ResolvePsnImportContextAsync(
         CancellationToken cancellationToken)
@@ -232,32 +240,6 @@ public sealed class ImportsController : AuthorizedControllerBase
         }
 
         return (user, info.PSNAccountId, bearer, null);
-    }
-
-    private async Task<GameData> FetchAllPsnTitlesAsync(string accountId, string bearer)
-    {
-        var combined = new GameData { Titles = [] };
-        var offset = 0;
-        const int maxPages = 10;
-
-        for (var page = 0; page < maxPages; page++)
-        {
-            var chunk = await _psnService.GetTitles(offset, accountId, bearer);
-            if (chunk.Titles is null || chunk.Titles.Count == 0)
-            {
-                break;
-            }
-
-            combined.Titles.AddRange(chunk.Titles);
-            if (chunk.NextOffset is null || chunk.NextOffset <= offset)
-            {
-                break;
-            }
-
-            offset = chunk.NextOffset.Value;
-        }
-
-        return combined;
     }
 
     private static string? ValidateExcelFile(IFormFile? file)
@@ -294,4 +276,7 @@ public sealed record PsnProfileSyncResponse(
     int Silver,
     int Bronze);
 
-public sealed record PsnImportSummaryResponse(int ImportedCount);
+public sealed record PsnImportSummaryResponse(int ImportedCount)
+{
+    public IReadOnlyList<string> Errors { get; init; } = [];
+}

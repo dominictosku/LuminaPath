@@ -55,6 +55,11 @@ export class LibraryImportCardComponent implements OnInit {
   readonly psnOnlineId = signal('');
   readonly psnPreview = signal<GameImportPreviewResult | null>(null);
 
+  readonly psnLinked = computed(() => {
+    const linked = this.psnStatus();
+    return !!linked.psnAccountId && this.psnOnlineId().trim().toLowerCase() === linked.psnOnlineId?.toLowerCase();
+  });
+
   ngOnInit(): void {
     void this.loadStatuses();
   }
@@ -166,7 +171,9 @@ export class LibraryImportCardComponent implements OnInit {
     if (!onlineId || this.busy()) return;
 
     await this.runTask(async () => {
+      this.psnPreview.set(null);
       const synced = await firstValueFrom(this.importService.syncPsnProfile(onlineId));
+      this.psnOnlineId.set(synced.onlineId);
       this.psnStatus.set({
         configured: true,
         psnOnlineId: synced.onlineId,
@@ -177,23 +184,27 @@ export class LibraryImportCardComponent implements OnInit {
   }
 
   async previewPsn(): Promise<void> {
-    if (this.busy()) return;
+    if (this.busy() || !this.psnLinked()) return;
 
     await this.runTask(async () => {
+      this.psnPreview.set(null);
       const preview = await firstValueFrom(this.importService.previewPsn());
       this.psnPreview.set(preview);
-      const count = preview.totalCount ?? preview.rows?.length ?? 0;
-      this.setFeedback(`Found ${count} PlayStation title(s) ready to import.`, 'success');
+      const count = Number(preview.createdMyGames ?? 0) + Number(preview.updatedMyGames ?? 0);
+      const message = `${count} PlayStation title(s) ready to import. ${preview.duplicateRows ?? 0} duplicate(s).`;
+      this.setFeedback(message, preview.errors?.length ? 'error' : 'success');
     }, 'Could not preview PlayStation titles.');
   }
 
   async importPsn(): Promise<void> {
-    if (this.busy()) return;
+    if (this.busy() || !this.psnLinked()) return;
 
     await this.runTask(async () => {
       const summary = await firstValueFrom(this.importService.importPsn());
       this.psnPreview.set(null);
-      this.setFeedback(`Imported ${summary.importedCount} PlayStation title(s).`, 'success');
+      const message = `Imported ${summary.importedCount} PlayStation title(s).`;
+      const warning = summary.errors?.[0];
+      this.setFeedback(warning ? `${message} ${warning}` : message, warning ? 'neutral' : 'success');
     }, 'Could not import PlayStation titles.');
   }
 

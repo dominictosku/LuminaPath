@@ -7,21 +7,25 @@ using LuminaPath.Infrastructure.Services.ThirdParty;
 using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.JSInterop;
 using MudBlazor;
-using static LuminaPath.Core.Entities.PSN.PSNTitles;
 
 namespace LuminaPath.Features.Pages;
 
 public partial class Import
 {
     const long MaxExcelFileSize = ExcelService.MaxWorkbookBytes;
-    IQueryable<MyGameDto>? games;
+    List<MyGameDto>? games;
+    string psnOnlineId = string.Empty;
+    bool psnBusy;
+    bool PsnLinked => !string.IsNullOrWhiteSpace(model.PSNAccountId)
+        && string.Equals(psnOnlineId.Trim(), model.PSNOnlineId, StringComparison.OrdinalIgnoreCase);
+    bool CanImportPsn => !psnBusy && PsnLinked && ImportedGameCount > 0;
     LuminaUserInfo model = new();
     SteamLibraryPreview? steamPreview;
     SteamImportResult? steamImportResult;
     AchievementSyncResult? steamAchievementSyncResult;
     AchievementSyncResult? psnAchievementSyncResult;
     GameImportPreviewResult? psnPreview;
-    Dictionary<string, GameImportPreviewItem> _psnPreviewByExternalId = new(StringComparer.OrdinalIgnoreCase);
+    readonly Dictionary<MyGameDto, GameImportPreviewItem> psnActions = new();
     ExcelService.LibraryExcelImportResult? _excelResult;
     ExcelService.LibraryExcelPreviewResult? _excelPreview;
     byte[]? _excelImportBytes;
@@ -35,7 +39,7 @@ public partial class Import
     bool psnAchievementSyncing;
     bool steamConfigured;
     string steamIdentifier = string.Empty;
-    int ImportedGameCount => games?.Count() ?? 0;
+    int ImportedGameCount => (psnPreview?.CreatedMyGames ?? 0) + (psnPreview?.UpdatedMyGames ?? 0);
     string TrophyLevelLabel => model.PSNTrophyLevel > 0 ? model.PSNTrophyLevel.ToString() : "-";
     string ProfileAccountLabel => string.IsNullOrWhiteSpace(model.PSNAccountId) ? "Not connected" : model.PSNAccountId;
     string SteamConfiguredLabel => steamConfigured ? "Configured" : "Missing";
@@ -50,7 +54,6 @@ public partial class Import
         ? steamPreview.Profile.AvatarUrl!
         : model.SteamAvatarUrl;
     IEnumerable<SteamOwnedGame> SteamPreviewGames => steamPreview?.Games ?? Enumerable.Empty<SteamOwnedGame>();
-    Dictionary<string, GameImportPreviewItem> PsnPreviewByExternalId => _psnPreviewByExternalId;
     bool CanImportSteam => steamConfigured
         && !steamImporting
         && !steamPreviewing
@@ -64,8 +67,6 @@ public partial class Import
         && _excelPreview is { CreatedLibraryItems: > 0 } or { UpdatedLibraryItems: > 0 };
     IEnumerable<string> ExcelErrors => (_excelPreview?.Errors ?? Enumerable.Empty<string>())
         .Concat(_excelResult?.Errors ?? Enumerable.Empty<string>()).Distinct();
-
-    private string _psnBearerToken = string.Empty;
 
     protected override async Task OnInitializedAsync()
     {
@@ -81,78 +82,105 @@ public partial class Import
         steamIdentifier = model.SteamId;
         steamConfigured = await steamService.IsConfiguredAsync();
 
-        _psnBearerToken = await applicationSettingsService.GetPsnBearerTokenAsync();
+        psnOnlineId = model.PSNOnlineId;
+    }
+
+    void ClearPsnPreview()
+    {
+        games = null;
+        psnPreview = null;
+        psnActions.Clear();
     }
 
     async Task ImportProfile()
     {
-        if (string.IsNullOrWhiteSpace(UserId))
-        {
-            Snackbar.Add("Please sign in before importing a profile", Severity.Info);
-            return;
-        }
-
+        if (User is null || psnBusy || string.IsNullOrWhiteSpace(psnOnlineId)) return;
+        psnBusy = true;
+        ClearPsnPreview();
+        psnAchievementSyncResult = null;
         try
         {
-            var profile = await psnService.GetProfile(model.PSNOnlineId, _psnBearerToken);
-            model.PSNAccountId = profile.Profile.AccountId;
-            var trophies = await psnService.GetUserProfileTrophy(model.PSNAccountId, _psnBearerToken);
-            model.PSNTrophyLevel = trophies.TrophyLevel;
-            model.PSNPlatinum = trophies.EarnedTrophies.Platinum;
-            model.PSNGold = trophies.EarnedTrophies.Gold;
-            model.PSNSilver = trophies.EarnedTrophies.Silver;
-            model.PSNBronze = trophies.EarnedTrophies.Bronze;
-            await userService.UpdateThirdParty(UserId, model);
-            Snackbar.Add("Imported Profile", Severity.Success);
+            var bearer = await applicationSettingsService.GetPsnBearerTokenAsync();
+            var profile = await psnService.LoadProfileAsync(User.Id, psnOnlineId, bearer, model);
+            if (!(await userService.UpdateThirdParty(User.Id, profile)).Succeeded)
+            {
+                Snackbar.Add("Could not save the PlayStation profile.", Severity.Error);
+                return;
+            }
+
+            User.LuminaUserInfo = model = profile;
+            psnOnlineId = profile.PSNOnlineId;
+            Snackbar.Add("Imported PlayStation profile", Severity.Success);
+        }
+        catch (PsnRequestException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Warning);
         }
         catch (Exception ex)
         {
-            Logger.LogWarning(ex, "Failed to import PSN profile for {OnlineId}", model.PSNOnlineId);
-            Snackbar.Add("Profile not found", Severity.Warning);
+            Logger.LogWarning(ex, "Failed to import PSN profile");
+            Snackbar.Add("Could not import the PlayStation profile.", Severity.Error);
+        }
+        finally
+        {
+            psnBusy = false;
         }
     }
 
     async Task AddGamesToLibrary()
     {
-        if (User is null || games is null)
+        if (User is null || games is null || !CanImportPsn) return;
+        psnBusy = true;
+        try
         {
-            Snackbar.Add("No games available to import", Severity.Info);
-            return;
-        }
+            if (!await ConfirmAsync("Add to Library", $"Import all {ImportedGameCount} valid games from {model.PSNOnlineId}?",
+                    "Import Games", Icons.Material.Filled.LibraryAdd)) return;
 
-        if (!await ConfirmAsync("Add to Library", "Add shown games to library?", "Import Games", Icons.Material.Filled.LibraryAdd))
+            var result = await psnService.ImportGames(User, games);
+            if (result.Errors.Count > 0)
+                Snackbar.Add($"Imported {result.RowsImported} games. {result.Errors[0]}", Severity.Warning);
+            else
+                Snackbar.Add($"Imported {result.RowsImported} games.", Severity.Success);
+            if (result.RowsImported > 0) ClearPsnPreview();
+        }
+        catch (Exception ex)
         {
-            return;
+            Logger.LogError(ex, "Failed to save PSN games");
+            Snackbar.Add("Could not save the PlayStation games.", Severity.Error);
         }
-
-        await psnService.ImportGames(User, games.ToList());
-        Snackbar.Add("Added games to library", Severity.Success);
+        finally
+        {
+            psnBusy = false;
+        }
     }
 
     async Task ImportGames()
     {
-        if (model.PSNAccountId == null || model.PSNAccountId == string.Empty)
-        {
-            Snackbar.Add("Please import your profile first", Severity.Info);
-            return;
-        }
+        if (User is null || psnBusy || !PsnLinked) return;
+        psnBusy = true;
+        ClearPsnPreview();
         try
         {
-            var gameData = await GetGameData();
-            var result = psnService.ConvertPSNTitles(gameData);
-            games = result.AsQueryable();
-            psnPreview = User is null ? null : await psnService.PreviewGames(User, result);
-            _psnPreviewByExternalId = psnPreview?.Rows
-                .Where(row => !string.IsNullOrWhiteSpace(row.ExternalId))
-                .GroupBy(row => row.ExternalId, StringComparer.OrdinalIgnoreCase)
-                .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase)
-                ?? new(StringComparer.OrdinalIgnoreCase);
-
+            var bearer = await applicationSettingsService.GetPsnBearerTokenAsync();
+            var titles = await psnService.LoadGamesAsync(model.PSNAccountId, bearer);
+            psnPreview = await psnService.PreviewGames(User, titles);
+            games = titles;
+            foreach (var (game, action) in titles.Zip(psnPreview.Rows))
+                psnActions[game] = action;
+            if (titles.Count == 0) Snackbar.Add("No played games were returned by PlayStation.", Severity.Info);
+        }
+        catch (PsnRequestException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Warning);
         }
         catch (Exception ex)
         {
-            Logger.LogWarning(ex, "Failed to load PSN games for account {AccountId}", model.PSNAccountId);
-            Snackbar.Add("Admin token expired, please notify the admin", Severity.Warning);
+            Logger.LogWarning(ex, "Failed to load PSN games");
+            Snackbar.Add("Could not preview PlayStation games.", Severity.Error);
+        }
+        finally
+        {
+            psnBusy = false;
         }
     }
 
@@ -302,9 +330,14 @@ public partial class Import
                 Snackbar.Add(warning, Severity.Warning);
             }
 
+            if (psnAchievementSyncResult.Warnings.Count > 0) return;
             Snackbar.Add(
                 $"Synced PSN trophies: {psnAchievementSyncResult.UnlocksAdded} new unlocks",
                 Severity.Success);
+        }
+        catch (PsnRequestException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Warning);
         }
         catch (Exception ex)
         {
@@ -352,28 +385,6 @@ public partial class Import
         model.SteamProfileUrl = profile.ProfileUrl ?? string.Empty;
         model.SteamAvatarUrl = profile.AvatarUrl ?? string.Empty;
         await userService.UpdateThirdParty(UserId, model);
-    }
-
-    async Task<GameData> GetGameData()
-    {
-        GameData gameData = new();
-        int currentIteration = 0;
-
-        while (true)
-        {
-            if (currentIteration >= 5)
-                break;
-            int offSet = currentIteration * 200;
-            var result = await psnService.GetTitles(offSet, model.PSNAccountId!, _psnBearerToken);
-            gameData.Titles.AddRange(result.Titles);
-
-            if (result.NextOffset == null || result.NextOffset <= 0)
-                break;
-
-            currentIteration++;
-        }
-
-        return gameData;
     }
 
     async Task DownloadExcel()
@@ -534,18 +545,6 @@ public partial class Import
         await uploadStream.CopyToAsync(importStream);
         importStream.Position = 0;
         return importStream;
-    }
-
-    string GetPsnChangeType(MyGameDto game)
-    {
-        var psnId = game.Game?.PsnId;
-        if (!string.IsNullOrWhiteSpace(psnId)
-            && PsnPreviewByExternalId.TryGetValue(psnId, out var preview))
-        {
-            return string.IsNullOrWhiteSpace(preview.ChangeType) ? preview.GameAction : preview.ChangeType;
-        }
-
-        return "New";
     }
 
     Color GetImportChangeColor(string? changeType)

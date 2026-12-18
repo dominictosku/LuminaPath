@@ -6178,6 +6178,7 @@ export interface components {
         PsnImportSummaryResponse: {
             /** Format: int32 */
             importedCount: number | string;
+            errors?: string[];
         };
         PsnOnlineIdRequest: {
             onlineId: string;

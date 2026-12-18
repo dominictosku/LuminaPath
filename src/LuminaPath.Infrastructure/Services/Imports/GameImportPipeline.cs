@@ -39,7 +39,8 @@ public sealed partial class GameImportPipeline(IDbContextFactory<LuminaPathDbCon
         }
         catch (DbUpdateException)
         {
-            result.Errors.Add("Database save failed. No games were imported.");
+            result.SaveFailed = true;
+            result.Errors.Insert(0, "Database save failed. No games were imported.");
         }
         return result;
     }
@@ -74,6 +75,10 @@ public sealed partial class GameImportPipeline(IDbContextFactory<LuminaPathDbCon
             try
             {
                 if (string.IsNullOrWhiteSpace(item.Name)) throw new FormatException("Name is required.");
+                if (item.Name.Trim().Length > 100) throw new FormatException("Game name exceeds 100 characters.");
+                if (item.ExternalProvider == ExternalMediaProvider.Psn &&
+                    (string.IsNullOrWhiteSpace(item.ExternalId) || item.ExternalId.Length > 128))
+                    throw new FormatException("A valid PlayStation title ID is required.");
                 game = index.Find(item.Name.Trim(), GetExternalIds(item));
             }
             catch (FormatException ex)

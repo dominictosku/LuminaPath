@@ -29,12 +29,7 @@ export type PsnStatusResponse = ApiSchemas['PsnStatusResponse'];
 export type PsnProfileSyncResponse = ApiSchemas['PsnProfileSyncResponse'];
 export type PsnImportSummaryResponse = ApiSchemas['PsnImportSummaryResponse'];
 
-export interface GameImportPreviewResult {
-  rows?: { name: string; action?: string }[];
-  totalCount?: number;
-  createCount?: number;
-  updateCount?: number;
-}
+export type GameImportPreviewResult = ApiSchemas['GameImportPreviewResult'];
 
 export type LibraryExcelPreviewResult = ApiSchemas['LibraryExcelPreviewResult'];
 export type LibraryExcelImportResult = ApiSchemas['LibraryExcelImportResult'];

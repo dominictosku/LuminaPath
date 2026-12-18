@@ -1,15 +1,19 @@
 using LuminaPath.Core.Dtos;
+using LuminaPath.Core.Entities.PSN;
 using LuminaPath.Core.Enums;
 using LuminaPath.Core.Models.ThirdParty;
 using LuminaPath.Infrastructure.Identity;
 using LuminaPath.Infrastructure.Services.Imports;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Polly;
 using System.Net.Http.Headers;
-using System.Text.Json;
+using System.Net.Http.Json;
+using System.Net;
 using System.Text.Json.Serialization;
-using System.Text.RegularExpressions;
+using System.Text.Json;
 using System.Web;
+using System.Xml;
 using static LuminaPath.Core.Entities.PSN.PSNProfile;
 using static LuminaPath.Core.Entities.PSN.PSNTitles;
 using static LuminaPath.Core.Entities.PSN.PSNTrophy;
@@ -118,188 +122,238 @@ namespace LuminaPath.Infrastructure.Services.ThirdParty
 
         public List<MyGameDto> ConvertPSNTitles(GameData gameData)
         {
-            List<MyGameDto> list = new List<MyGameDto>();
-            var titles = gameData.Titles;
-            foreach (var title in titles)
+            var games = new List<MyGameDto>(gameData.Titles.Count);
+            foreach (var title in gameData.Titles)
             {
-                var platform = title.Category.ToLower().Contains("ps4") ? Platforms.Playstation4 : Platforms.Playstation5;
-                var gameName = platform == Platforms.Playstation4 ? title.Name + " PS4" : title.Name;
-                var game = new MyGameDto()
+                var platform = title.Category?.Trim().ToLowerInvariant() switch
                 {
+                    "ps4_game" or "ps4" => Platforms.Playstation4,
+                    "ps5_native_game" or "ps5_game" or "ps5" => Platforms.Playstation5,
+                    "pspc_game" => Platforms.PC,
+                    _ => (Platforms)0
+                };
+                var name = (string.IsNullOrWhiteSpace(title.Name) ? title.LocalizedName : title.Name)?.Trim() ?? string.Empty;
+                if (platform == Platforms.Playstation4 && name.Length > 0 && !name.EndsWith(" PS4", StringComparison.OrdinalIgnoreCase))
+                    name += " PS4";
+
+                games.Add(new MyGameDto
+                {
+                    Status = GameStatus.Planned,
                     MyGameInfo = new()
                     {
-                        FirstPlayed = title.FirstPlayedDateTime,
-                        LastPlayed = title.LastPlayedDateTime,
+                        FirstPlayed = title.FirstPlayedDateTime.GetValueOrDefault(),
+                        LastPlayed = title.LastPlayedDateTime.GetValueOrDefault(),
                         TrackedHours = DurationToHours(title.PlayDuration)
                     },
                     Game = new()
                     {
-                        Name = gameName,
+                        Name = name,
                         Source = "PSN",
                         Platforms = platform,
-                        PsnId = title.TitleId
-                    },
-                };
-                list.Add(game);
+                        PsnId = title.TitleId?.Trim()
+                    }
+                });
             }
-            return list;
+            return games;
         }
 
-        public Task<ProfileData> GetProfile(string userName, string bearerToken)
+        public async Task<LuminaUserInfo> LoadProfileAsync(
+            string userId, string onlineId, string bearerToken, LuminaUserInfo? existing, CancellationToken token = default)
         {
-            string apiUrl = $"{_options.ProfileBaseUrl.TrimEnd('/')}/userProfile/v1/users/{Uri.EscapeDataString(userName)}/profile2?fields=accountId,onlineId,currentOnlineId";
-            return GetJsonAsync<ProfileData>(apiUrl, bearerToken);
+            onlineId = onlineId.Trim();
+            var profile = await GetProfile(onlineId, bearerToken, token);
+            var accountId = profile.Profile?.AccountId;
+            if (string.IsNullOrWhiteSpace(accountId))
+                throw new PsnRequestException("PlayStation Network profile could not be found.", HttpStatusCode.NotFound);
+
+            var summary = await GetUserProfileTrophy(accountId, bearerToken, token);
+            if (summary.EarnedTrophies is null || (!string.IsNullOrEmpty(summary.AccountId) && summary.AccountId != accountId))
+                throw new PsnRequestException("PlayStation returned an invalid trophy summary.");
+
+            return new LuminaUserInfo
+            {
+                Id = existing?.Id ?? 0,
+                UserId = userId,
+                PSNOnlineId = onlineId,
+                PSNAccountId = accountId,
+                PSNTrophyLevel = summary.TrophyLevel,
+                PSNPlatinum = summary.EarnedTrophies.Platinum,
+                PSNGold = summary.EarnedTrophies.Gold,
+                PSNSilver = summary.EarnedTrophies.Silver,
+                PSNBronze = summary.EarnedTrophies.Bronze,
+                SteamId = existing?.SteamId ?? string.Empty,
+                SteamPersonaName = existing?.SteamPersonaName ?? string.Empty,
+                SteamProfileUrl = existing?.SteamProfileUrl ?? string.Empty,
+                SteamAvatarUrl = existing?.SteamAvatarUrl ?? string.Empty
+            };
         }
 
-        public Task<ProfileData> GetMyProfile(string bearerToken)
+        public Task<ProfileData> GetProfile(string userName, string bearerToken, CancellationToken token = default)
         {
-            string apiUrl = $"{_options.ProfileBaseUrl.TrimEnd('/')}/userProfile/v1/users/me/profile2?fields=accountId,onlineId,currentOnlineId";
-            return GetJsonAsync<ProfileData>(apiUrl, bearerToken);
+            var apiUrl = $"{_options.ProfileBaseUrl.TrimEnd('/')}/userProfile/v1/users/{Uri.EscapeDataString(userName)}/profile2?fields=accountId,onlineId";
+            return GetJsonAsync<ProfileData>(apiUrl, bearerToken, token);
         }
 
-        public Task<GameData> GetTitles(int offset, string accountId, string bearerToken)
+        public Task<ProfileData> GetMyProfile(string bearerToken) => GetProfile("me", bearerToken);
+
+        public Task<GameData> GetTitles(int offset, string accountId, string bearerToken, CancellationToken token = default)
         {
-            var input = $"?limit=200&offset={offset}";
-            string apiUrl = $"{_options.ApiBaseUrl.TrimEnd('/')}/gamelist/v2/users/{Uri.EscapeDataString(accountId)}/titles{input}";
-            return GetJsonAsync<GameData>(apiUrl, bearerToken);
+            var url = $"{_options.ApiBaseUrl.TrimEnd('/')}/gamelist/v2/users/{Uri.EscapeDataString(accountId)}/titles?limit=200&offset={offset}";
+            return GetJsonAsync<GameData>(url, bearerToken, token);
         }
 
-        public Task<TrophyProfileData> GetUserProfileTrophy(string accountId, string bearerToken)
+        public async Task<List<MyGameDto>> LoadGamesAsync(string accountId, string bearerToken, CancellationToken token = default)
         {
-            string apiUrl = $"{_options.ApiBaseUrl.TrimEnd('/')}/trophy/v1/users/{Uri.EscapeDataString(accountId)}/trophySummary";
-            return GetJsonAsync<TrophyProfileData>(apiUrl, bearerToken);
+            var data = await ReadPagesAsync<GameData, Title>(
+                offset => GetTitles(offset, accountId, bearerToken, token), page => page.Titles);
+            return ConvertPSNTitles(data);
+        }
+
+        public Task<TrophyProfileData> GetUserProfileTrophy(string accountId, string bearerToken, CancellationToken token = default)
+        {
+            var apiUrl = $"{_options.ApiBaseUrl.TrimEnd('/')}/trophy/v1/users/{Uri.EscapeDataString(accountId)}/trophySummary";
+            return GetJsonAsync<TrophyProfileData>(apiUrl, bearerToken, token);
         }
 
         public Task<TrophyData> GetUserTrophyTitles(string accountId, string bearerToken)
         {
-            string apiUrl = $"{_options.ApiBaseUrl.TrimEnd('/')}/trophy/v1/users/{Uri.EscapeDataString(accountId)}/trophyTitles";
-            return GetJsonAsync<TrophyData>(apiUrl, bearerToken);
+            var url = $"{_options.ApiBaseUrl.TrimEnd('/')}/trophy/v1/users/{Uri.EscapeDataString(accountId)}/trophyTitles";
+            return ReadPagesAsync<TrophyData, TrophyTitle>(
+                offset => GetJsonAsync<TrophyData>($"{url}?offset={offset}", bearerToken), page => page.TrophyTitles);
         }
 
         public Task<TitleTrophyData> GetTitleTrophies(string npCommunicationId, string bearerToken, string? npServiceName = null)
         {
-            var apiUrl = $"{_options.ApiBaseUrl.TrimEnd('/')}/trophy/v1/npCommunicationIds/{Uri.EscapeDataString(npCommunicationId)}/trophyGroups/all/trophies";
-            apiUrl = AppendNpServiceName(apiUrl, npServiceName);
-            return GetJsonAsync<TitleTrophyData>(apiUrl, bearerToken);
+            var url = $"{_options.ApiBaseUrl.TrimEnd('/')}/trophy/v1/npCommunicationIds/{Uri.EscapeDataString(npCommunicationId)}/trophyGroups/all/trophies";
+            return ReadPagesAsync<TitleTrophyData, TitleTrophy>(
+                offset => GetJsonAsync<TitleTrophyData>(TrophyPageUrl(url, npServiceName, offset), bearerToken), page => page.Trophies);
         }
 
         public Task<UserTrophyData> GetUserTrophiesEarnedForTitle(string accountId, string npCommunicationId, string bearerToken, string? npServiceName = null)
         {
-            var apiUrl = $"{_options.ApiBaseUrl.TrimEnd('/')}/trophy/v1/users/{Uri.EscapeDataString(accountId)}/npCommunicationIds/{Uri.EscapeDataString(npCommunicationId)}/trophyGroups/all/trophies";
-            apiUrl = AppendNpServiceName(apiUrl, npServiceName);
-            return GetJsonAsync<UserTrophyData>(apiUrl, bearerToken);
+            var url = $"{_options.ApiBaseUrl.TrimEnd('/')}/trophy/v1/users/{Uri.EscapeDataString(accountId)}/npCommunicationIds/{Uri.EscapeDataString(npCommunicationId)}/trophyGroups/all/trophies";
+            return ReadPagesAsync<UserTrophyData, UserTrophy>(
+                offset => GetJsonAsync<UserTrophyData>(TrophyPageUrl(url, npServiceName, offset), bearerToken), page => page.Trophies);
         }
 
-        private async Task<T> GetJsonAsync<T>(string apiUrl, string bearerToken) where T : new()
+        private static string TrophyPageUrl(string url, string? service, int offset) =>
+            string.IsNullOrWhiteSpace(service)
+                ? $"{url}?offset={offset}"
+                : $"{url}?offset={offset}&npServiceName={Uri.EscapeDataString(service)}";
+
+        private static async Task<TPage> ReadPagesAsync<TPage, TItem>(
+            Func<int, Task<TPage>> fetch, Func<TPage, List<TItem>> items) where TPage : PsnPage, new()
         {
-            var responseData = await MakeRequest(apiUrl, bearerToken);
-            if (string.IsNullOrWhiteSpace(responseData))
+            const int maxPages = 100;
+            var combined = new TPage();
+            var allItems = items(combined);
+            var offset = 0;
+            for (var page = 0; page < maxPages; page++)
             {
-                return new T();
-            }
+                var response = await fetch(offset);
+                var batch = items(response);
+                if (batch is null || batch.Any(item => item is null))
+                    throw new PsnRequestException("PlayStation returned an invalid list.");
 
-            try
-            {
-                return JsonSerializer.Deserialize<T>(responseData) ?? new T();
+                allItems.AddRange(batch);
+                combined.TotalItemCount = Math.Max(combined.TotalItemCount, response.TotalItemCount);
+                if (response.NextOffset is not > 0)
+                {
+                    if (allItems.Count < combined.TotalItemCount)
+                        throw new PsnRequestException("PlayStation returned an incomplete list. Please retry.");
+                    return combined;
+                }
+
+                if (batch.Count == 0 || response.NextOffset <= offset)
+                    throw new PsnRequestException("PlayStation returned an invalid page offset. Please retry.");
+                offset = response.NextOffset.Value;
             }
-            catch (JsonException ex)
-            {
-                _logger.LogWarning(ex, "Failed to deserialize PlayStation response for {ApiUrl}.", apiUrl);
-                return new T();
-            }
+            throw new PsnRequestException("PlayStation returned too many pages to import safely.");
         }
 
-        private async Task<string> MakeRequest(string apiUrl, string bearerToken)
+        private static readonly JsonSerializerOptions PsnJson = new()
+        {
+            NumberHandling = JsonNumberHandling.AllowReadingFromString
+        };
+
+        private async Task<T> GetJsonAsync<T>(string apiUrl, string bearerToken, CancellationToken token = default) where T : class
         {
             if (string.IsNullOrWhiteSpace(bearerToken))
-            {
-                _logger.LogWarning("PlayStation request skipped because no bearer token was provided.");
-                return string.Empty;
-            }
+                throw new PsnRequestException("PlayStation Network bearer token is not configured.");
 
             try
             {
                 using var request = new HttpRequestMessage(HttpMethod.Get, apiUrl);
-                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearerToken);
-                using HttpResponseMessage response = await _httpClient.SendAsync(request);
-
-                if (response.IsSuccessStatusCode)
+                var credential = bearerToken.Trim();
+                if (credential.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+                    credential = credential["Bearer ".Length..].Trim();
+                if (credential.Length == 0 || credential.Any(char.IsWhiteSpace))
+                    throw new PsnRequestException("The configured PlayStation bearer token is invalid.");
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", credential);
+                using var response = await _httpClient.SendAsync(request, token);
+                if (!response.IsSuccessStatusCode)
                 {
-                    string responseData = await response.Content.ReadAsStringAsync();
-                    return responseData;
+                    var message = response.StatusCode switch
+                    {
+                        HttpStatusCode.Unauthorized => "PlayStation rejected the server token. Ask an administrator to refresh it.",
+                        HttpStatusCode.Forbidden => "PlayStation denied access. Check the profile's privacy settings.",
+                        HttpStatusCode.NotFound => "PlayStation could not find the requested profile or data.",
+                        HttpStatusCode.TooManyRequests => "PlayStation is limiting requests. Please try again later.",
+                        _ => "PlayStation is unavailable. Please try again later."
+                    };
+                    throw new PsnRequestException(message, response.StatusCode);
                 }
 
-                string errorData = await response.Content.ReadAsStringAsync();
-                _logger.LogWarning("PlayStation request failed. Status code: {StatusCode}. Details: {Details}", response.StatusCode, errorData);
-                return "";
+                return await response.Content.ReadFromJsonAsync<T>(PsnJson, token)
+                    ?? throw new PsnRequestException("PlayStation returned an empty response.");
             }
-            catch (Exception ex)
+            catch (JsonException ex)
             {
-                _logger.LogError(ex, "PlayStation request failed.");
-                return "";
+                throw new PsnRequestException("PlayStation returned an invalid response. Please retry.", inner: ex);
+            }
+            catch (Exception ex) when (!token.IsCancellationRequested &&
+                ex is HttpRequestException or OperationCanceledException or ExecutionRejectedException or IOException)
+            {
+                throw new PsnRequestException("Could not reach PlayStation. Please try again later.", inner: ex);
             }
         }
 
-        private static string AppendNpServiceName(string apiUrl, string? npServiceName)
+        private static double DurationToHours(string? duration)
         {
-            return string.IsNullOrWhiteSpace(npServiceName)
-                ? apiUrl
-                : $"{apiUrl}?npServiceName={Uri.EscapeDataString(npServiceName)}";
-        }
-
-        private static double DurationToHours(string duration)
-        {
-            // Regex to extract hours, minutes, and seconds
-            var match = Regex.Match(duration, @"PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?");
-            if (!match.Success)
+            if (string.IsNullOrWhiteSpace(duration)) return 0;
+            try
             {
-                return 0; // Return 0 if the duration format is invalid
+                return Math.Max(0, Math.Round(XmlConvert.ToTimeSpan(duration).TotalHours, 2));
             }
-
-            // Extract and parse hours, minutes, and seconds
-            int hours = match.Groups[1].Success ? int.Parse(match.Groups[1].Value) : 0;
-            int minutes = match.Groups[2].Success ? int.Parse(match.Groups[2].Value) : 0;
-            int seconds = match.Groups[3].Success ? int.Parse(match.Groups[3].Value) : 0;
-
-            // Convert the total time to hours
-            double totalHours = hours + (minutes / 60.0) + (seconds / 3600.0);
-            return Math.Round(totalHours, 2); // Return rounded value (to 2 decimal places)
-        }
-
-        public async Task ImportGames(LuminaUser user, List<MyGameDto> gamesToImport)
-        {
-            await _importPipeline.ImportAsync(user, gamesToImport.Select(ToImportItem));
-        }
-
-        public async Task<GameImportPreviewResult> PreviewGames(LuminaUser user, List<MyGameDto> gamesToImport)
-        {
-            return await _importPipeline.PreviewAsync(user, gamesToImport.Select((game, index) =>
+            catch (Exception ex) when (ex is FormatException or OverflowException)
             {
-                var item = ToImportItem(game);
-                item.RowNumber = index + 1;
-                return item;
-            }));
+                return 0;
+            }
         }
 
-        private static GameImportItem ToImportItem(MyGameDto gameToImport)
+        public Task<GameImportResult> ImportGames(LuminaUser user, List<MyGameDto> games, CancellationToken token = default)
+            => _importPipeline.ImportAsync(user, games.Select(ToImportItem), token);
+
+        public Task<GameImportPreviewResult> PreviewGames(LuminaUser user, List<MyGameDto> games, CancellationToken token = default)
+            => _importPipeline.PreviewAsync(user, games.Select(ToImportItem), token);
+
+        private static GameImportItem ToImportItem(MyGameDto dto, int index)
         {
-            var game = gameToImport.Game;
+            var info = dto.MyGameInfo;
             return new GameImportItem
             {
-                Name = game?.Name ?? string.Empty,
-                Source = string.IsNullOrWhiteSpace(game?.Source) ? "PSN" : game.Source,
-                Platforms = game?.Platforms ?? 0,
+                RowNumber = index + 1,
+                Name = dto.Game?.Name ?? string.Empty,
+                Source = "PSN",
+                Platforms = dto.Game?.Platforms ?? 0,
                 ExternalProvider = ExternalMediaProvider.Psn,
-                ExternalId = game?.PsnId,
-                Status = gameToImport.Status,
-                Priority = 0,
-                Rating = gameToImport.Rating,
-                StartDate = gameToImport.StartDate,
-                EndDate = gameToImport.EndDate,
-                TimeSpend = gameToImport.TimeSpend,
-                FirstPlayed = gameToImport.MyGameInfo?.FirstPlayed,
-                LastPlayed = gameToImport.MyGameInfo?.LastPlayed,
-                TrackedHours = gameToImport.MyGameInfo?.TrackedHours,
+                ExternalId = dto.Game?.PsnId,
+                // PSN play history has no LuminaPath status or priority.
+                Status = null,
+                Priority = null,
+                FirstPlayed = info is null || info.FirstPlayed == default ? null : info.FirstPlayed,
+                LastPlayed = info is null || info.LastPlayed == default ? null : info.LastPlayed,
+                TrackedHours = info?.TrackedHours > 0 ? info.TrackedHours : null
             };
         }
 

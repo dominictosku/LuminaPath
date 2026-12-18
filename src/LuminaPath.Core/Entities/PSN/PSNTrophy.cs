@@ -4,13 +4,10 @@ namespace LuminaPath.Core.Entities.PSN
 {
     public class PSNTrophy
     {
-        public class TrophyData
+        public class TrophyData : PsnPage
         {
-            [JsonPropertyName("trophyTitles")]
+            [JsonRequired, JsonPropertyName("trophyTitles")]
             public List<TrophyTitle> TrophyTitles { get; set; } = [];
-
-            [JsonPropertyName("totalItemCount")]
-            public int TotalItemCount { get; set; }
         }
 
         public class TrophyProfileData
@@ -18,7 +15,7 @@ namespace LuminaPath.Core.Entities.PSN
             [JsonPropertyName("accountId")]
             public string AccountId { get; set; } = string.Empty;
 
-            [JsonPropertyName("trophyLevel")]
+            [JsonRequired, JsonPropertyName("trophyLevel")]
             public int TrophyLevel { get; set; }
 
             [JsonPropertyName("trophyPoint")]
@@ -36,7 +33,7 @@ namespace LuminaPath.Core.Entities.PSN
             [JsonPropertyName("tier")]
             public int Tier { get; set; }
 
-            [JsonPropertyName("earnedTrophies")]
+            [JsonRequired, JsonPropertyName("earnedTrophies")]
             public EarnedTrophies EarnedTrophies { get; set; } = new();
         }
 
@@ -110,13 +107,10 @@ namespace LuminaPath.Core.Entities.PSN
             public int Platinum { get; set; }
         }
 
-        public class TitleTrophyData
+        public class TitleTrophyData : PsnPage
         {
-            [JsonPropertyName("trophies")]
+            [JsonRequired, JsonPropertyName("trophies")]
             public List<TitleTrophy> Trophies { get; set; } = new();
-
-            [JsonPropertyName("totalItemCount")]
-            public int TotalItemCount { get; set; }
         }
 
         public class TitleTrophy
@@ -143,9 +137,9 @@ namespace LuminaPath.Core.Entities.PSN
             public string TrophyGroupId { get; set; } = "default";
         }
 
-        public class UserTrophyData
+        public class UserTrophyData : PsnPage
         {
-            [JsonPropertyName("trophies")]
+            [JsonRequired, JsonPropertyName("trophies")]
             public List<UserTrophy> Trophies { get; set; } = new();
         }
 
