@@ -79,6 +79,8 @@ public sealed class OpenApiSchemaTests(OpenApiWebApplicationFactory factory)
         var paths = doc.RootElement.GetProperty("paths");
         Assert.True(paths.TryGetProperty("/api/Games", out _));
         Assert.True(paths.TryGetProperty("/api/library/summary", out _));
+        Assert.True(paths.TryGetProperty("/api/library/collection/{kind}", out _));
+        Assert.True(paths.TryGetProperty("/api/library/release-alerts", out _));
         Assert.True(paths.TryGetProperty("/api/library/game-options", out _));
         Assert.True(paths.TryGetProperty("/api/library/releases", out _));
         Assert.True(paths.TryGetProperty("/api/MyGames", out _));

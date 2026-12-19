@@ -1,11 +1,9 @@
-import { collectMediaPages } from 'src/app/shared/services/media-pages';
+import { CalendarRelease, LibraryQueryService } from '../../library/services/library-query.service';
 import { Injectable, inject } from '@angular/core';
 import { Observable, catchError, combineLatest, finalize, map, of, shareReplay, takeUntil } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { SessionScope } from 'src/app/core/auth/services/session-scope.service';
 import { startOfDay } from 'src/app/shared/utils/date-helpers';
-import { Game } from 'src/app/features/games/models/games.model';
-import { GameService } from 'src/app/features/games/services/game.service';
 import { GamingSession, GamingSessionService } from 'src/app/features/planning/services/gaming-session.service';
 
 export type NotificationKind = 'release' | 'session' | 'released' | 'friend-request' | 'direct-message' | 'quest';
@@ -35,7 +33,6 @@ export interface NotificationCategoryPreference {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const RELEASE_WINDOW_DAYS = 7;
-const POST_RELEASE_WINDOW_DAYS = 3;
 const MAX_ITEMS = 6;
 const MAX_HISTORY_ITEMS = 60;
 const ACTIVE_CACHE_TTL_MS = 60_000;
@@ -80,7 +77,7 @@ type NotificationPreferenceState = Partial<Record<NotificationCategory, boolean>
 @Injectable({ providedIn: 'root' })
 export class NotificationsService {
   private session = inject(SessionScope);
-  private gameService = inject(GameService);
+  private library = inject(LibraryQueryService);
   private sessionService = inject(GamingSessionService);
   private cachedActiveItems: NotificationItem[] | null = null;
   private cachedActiveAt = 0;
@@ -120,9 +117,8 @@ export class NotificationsService {
     const horizon = new Date(today);
     horizon.setDate(today.getDate() + RELEASE_WINDOW_DAYS + 1);
 
-    const games$ = collectMediaPages(this.gameService).pipe(
-      map((res) => res.data ?? []),
-      catchError(() => of([] as Game[])),
+    const games$ = this.library.releaseAlerts(today).pipe(
+      catchError(() => of([] as CalendarRelease[])),
     );
     const sessions$ = this.sessionService.list({ from: today, to: horizon }).pipe(
       catchError(() => of([] as GamingSession[])),
@@ -174,7 +170,7 @@ export class NotificationsService {
     return this.preferences();
   }
 
-  private build(games: Game[], sessions: GamingSession[], today: Date): NotificationItem[] {
+  private build(games: CalendarRelease[], sessions: GamingSession[], today: Date): NotificationItem[] {
     const items: NotificationItem[] = [
       ...this.releaseItems(games, today),
       ...this.recentlyReleasedItems(games, today),
@@ -184,16 +180,13 @@ export class NotificationsService {
     return items.sort((a, b) => a.sortAt - b.sortAt);
   }
 
-  private releaseItems(games: Game[], today: Date): NotificationItem[] {
+  private releaseItems(games: CalendarRelease[], today: Date): NotificationItem[] {
     const now = today.getTime();
-    const horizon = now + RELEASE_WINDOW_DAYS * DAY_MS;
     const items: NotificationItem[] = [];
 
     for (const game of games) {
-      if (!game?.myGames || !game.releaseDate) continue;
-
       const releaseAt = new Date(game.releaseDate).getTime();
-      if (Number.isNaN(releaseAt) || releaseAt < now || releaseAt > horizon) continue;
+      if (Number.isNaN(releaseAt) || releaseAt < now) continue;
 
       const days = Math.round((releaseAt - now) / DAY_MS);
       const title =
@@ -216,20 +209,13 @@ export class NotificationsService {
     return items;
   }
 
-  private recentlyReleasedItems(games: Game[], today: Date): NotificationItem[] {
+  private recentlyReleasedItems(games: CalendarRelease[], today: Date): NotificationItem[] {
     const now = today.getTime();
-    const earliest = now - POST_RELEASE_WINDOW_DAYS * DAY_MS;
     const items: NotificationItem[] = [];
 
     for (const game of games) {
-      if (!game?.myGames || !game.releaseDate) continue;
-
       const releaseAt = new Date(game.releaseDate).getTime();
-      if (Number.isNaN(releaseAt) || releaseAt >= now || releaseAt < earliest) continue;
-
-      const status = Number(game.myGames.status ?? -1);
-      const played = Number(game.myGames.timeSpend ?? 0) + Number(game.myGames.myGameInfo?.trackedHours ?? 0);
-      if (status >= 2 || played > 0) continue;
+      if (Number.isNaN(releaseAt) || releaseAt >= now) continue;
 
       items.push({
         id: `released-${game.id}`,

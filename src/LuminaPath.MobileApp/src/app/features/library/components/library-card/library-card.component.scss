@@ -1,1 +1,9 @@
-:host { display: block; min-width: 0; }
+// The virtual grid needs stable rows, including cards with missing or failed covers.
+:host {
+  display: block;
+  min-width: 0;
+  --fallback-ratio: .76;
+  --fallback-min-height: 0px;
+}
+@media (min-width: 1550px) { :host { --fallback-ratio: .82; } }
+@media (max-width: 600px) { :host { --poster-meta-height: 32px; } }

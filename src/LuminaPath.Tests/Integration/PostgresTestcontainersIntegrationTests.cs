@@ -183,6 +183,10 @@ public sealed class PostgresTestcontainersIntegrationTests : IAsyncLifetime
 
         var service = new LibraryQueryService(factory);
         Assert.Equal(new LibrarySummary(101, 1, 100), await service.SummaryAsync("owner", default));
+        Assert.Equal(new CollectionStats(101, 100, null, 0, 0, 0), await service.CollectionAsync("owner", "games", default));
+        Assert.Equal(new CollectionStats(0, 0, 0, 0, 0, 0), await service.CollectionAsync("other", "games", default));
+        Assert.Equal(101, (await service.ReleaseAlertsAsync("owner", today, default)).Count);
+        Assert.Empty(await service.ReleaseAlertsAsync("other", today, default));
         Assert.Equal(new LibrarySummary(0, 0, 0), await service.SummaryAsync("other", default));
         Assert.Empty(await service.OptionsAsync("other", null, default));
         Assert.Single(await service.OptionsAsync("owner", "GAME 100", default));
@@ -227,7 +231,7 @@ public sealed class PostgresTestcontainersIntegrationTests : IAsyncLifetime
                 db.Users.Add(new LuminaPath.Infrastructure.Identity.LuminaUser { Id = id, UserName = id });
             var game = new Game
             {
-                Name = "Quest", Description = "100%_complete", Genres = ["Action RPG"],
+                Name = "Quest", Description = "100%_complete", Genres = ["Action RPG"], Playtime = 12,
                 Platforms = Platforms.Playstation5 | Platforms.PC, Source = "Steam",
                 Dlcs = [new Game { Name = "Bonus" }]
             };
@@ -239,7 +243,7 @@ public sealed class PostgresTestcontainersIntegrationTests : IAsyncLifetime
             db.MyGames.Add(new MyGame { Game = game, LuminaUserId = "other", TimeSpend = 50, Rating = 10 });
             db.MyMovies.Add(new MyMovie
             {
-                Movie = new Movie { Name = "Film", Source = "" }, LuminaUserId = "owner",
+                Movie = new Movie { Name = "Film", Source = "", ExpectedWatchTimeMinutes = 180 }, LuminaUserId = "owner",
                 CurrentWatchTimeMinutes = 90, Rating = 9
             });
             db.MySeries.Add(new MySeries
@@ -257,6 +261,12 @@ public sealed class PostgresTestcontainersIntegrationTests : IAsyncLifetime
         }
 
         var reader = new CatalogReader(new TestDbContextFactory(_options!));
+        var queries = new LibraryQueryService(new TestDbContextFactory(_options!));
+        Assert.Equal(new CollectionStats(1, 0, 8, 1, 1, 1), await queries.CollectionAsync("owner", "games", default));
+        Assert.Equal(new CollectionStats(1, 0, 0, 0, 0, 0), await queries.CollectionAsync("other", "games", default));
+        Assert.Equal(new CollectionStats(1, 0, 2, 1, 1, 1), await queries.CollectionAsync("owner", "movies", default));
+        Assert.Equal(new CollectionStats(1, 0, 3, 1, 1, 1), await queries.CollectionAsync("owner", "series", default));
+        Assert.Equal(new CollectionStats(1, 0, 2, 1, 1, 1), await queries.CollectionAsync("owner", "animes", default));
         var mine = new MediaBrowseFilter { Ownership = "mine" };
         var page = await reader.ReadAsync("owner", mine with { Sort = "hours" }, 1);
         Assert.Equal(5, page.Counts["all"]);

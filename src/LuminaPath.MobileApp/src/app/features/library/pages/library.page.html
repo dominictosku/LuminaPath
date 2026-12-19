@@ -38,9 +38,9 @@
       [platforms]="platforms"
       [sortOptions]="visibleSortOptions"
       [savedPresets]="savedPresets"
-      [shortGameCount]="shortGameCount"
-      [abandonedGameCount]="abandonedGameCount"
-      [hasNextBest]="!!nextBestGame"
+      [shortGameCount]="collection()?.short ?? loadedSummary().shortGameCount"
+      [abandonedGameCount]="collection()?.stalled ?? loadedSummary().abandonedGameCount"
+      [hasNextBest]="collection() ? !!collection()?.finishable : !!loadedSummary().nextBestGame"
       [isGamesMode]="isGamesMode"
       (apply)="applyFilters()"
       (savePreset)="saveCurrentPreset()"
@@ -53,22 +53,25 @@
     }
     <details class="collection-summary">
       <summary>Collection summary</summary>
-      <div>
-        @if (!isDiscover && resultCount !== null) {
-          <span><strong>{{ resultCount }}</strong> {{ hasActiveFilters ? 'matching titles' : 'in your library' }}</span>
-        }
-        <span><strong>{{ filteredGames().length }}</strong> {{ filteredGames().length === 1 ? 'title' : 'titles' }} loaded</span>
-        @if (isDiscover) {
-          <span><strong>{{ ownedGames }}</strong> owned among loaded titles</span>
-        }
-        <span><strong>{{ playingGames }}</strong> in progress among loaded titles</span>
-        <span>Remaining for loaded titles · <strong>{{ remainingHours === null ? 'Estimate unavailable' : remainingHours + 'h' }}</strong></span>
-      </div>
+      @if (collection(); as stats) {
+        <div>
+          <span><strong>{{ stats.total }}</strong> {{ mediaMode.label.toLowerCase() }} in your library</span>
+          <span><strong>{{ stats.active }}</strong> in progress</span>
+          <span>Remaining · <strong>{{ stats.remainingHours === null ? 'Estimate unavailable' : stats.remainingHours + 'h' }}</strong></span>
+        </div>
+      } @else {
+        @let loaded = loadedSummary();
+        <div>
+          <span><strong>{{ loaded.ownedGames }}</strong> owned among loaded titles</span>
+          <span><strong>{{ loaded.playingGames }}</strong> in progress among loaded titles</span>
+          <span>Remaining for loaded titles · <strong>{{ loaded.remainingHours === null ? 'Estimate unavailable' : loaded.remainingHours + 'h' }}</strong></span>
+        </div>
+      }
     </details>
 
     </app-library-toolbar>
 
-    @if (!isLoading && smartFilter === 'best' && nextBestGame; as best) {
+    @if (!isLoading && !showingPrevious() && smartFilter === 'best' && loadedSummary().nextBestGame; as best) {
       <section class="finish-pick">
         <div>
           <span class="eyebrow">
@@ -111,9 +114,13 @@
       <section class="results-heading">
         <div>
           <h2 aria-live="polite">
-            {{ resultTitle }} {{ hasActiveFilters ? 'matching your filters' : isDiscover ? 'to explore' : 'in your library' }}
-            @if (resultCount === null || filteredGames().length < resultCount) {
-              <span class="loaded-count">· {{ filteredGames().length }} loaded</span>
+            @if (showingPrevious()) {
+              {{ refreshing() ? 'Updating results…' : 'Showing previous results' }}
+            } @else {
+              {{ resultTitle }} {{ hasActiveFilters ? 'matching your filters' : isDiscover ? 'to explore' : 'in your library' }}
+              @if (resultCount === null || filteredGames().length < resultCount) {
+                <span class="loaded-count">· {{ filteredGames().length }} loaded</span>
+              }
             }
           </h2>
         </div>
@@ -133,7 +140,7 @@
     }
 
     @if (!isLoading && bulk.selectionMode) {
-      <section class="bulk-actions">
+      <section class="bulk-actions" [attr.inert]="showingPrevious() ? '' : null">
         <div class="bulk-actions__summary">
           <span class="eyebrow">
             <ion-icon name="checkbox-outline"></ion-icon>
@@ -188,8 +195,9 @@
     }
 
     @if (!isLoading && viewMode === 'grid' && filteredGames().length) {
-      <section class="game-grid">
-        @for (game of filteredGames(); track trackByGameId($index, game)) {
+      <section #listAnchor class="game-grid" [attr.aria-busy]="refreshing()" [attr.inert]="showingPrevious() ? '' : null"
+               [style.padding-top.px]="scroll.gridPadding().top" [style.padding-bottom.px]="scroll.gridPadding().bottom">
+        @for (game of scroll.visibleItems(); track trackByGameId($index, game)) {
           <app-library-card
             [item]="game"
             [mediaMode]="mediaMode"
@@ -206,7 +214,7 @@
     }
 
     @if (!isLoading && viewMode === 'table' && filteredGames().length) {
-      <section #listAnchor class="table-anchor">
+      <section #listAnchor class="table-anchor" [attr.aria-busy]="refreshing()" [attr.inert]="showingPrevious() ? '' : null">
         <app-library-table
           [items]="scroll.visibleItems()"
           [window]="scroll.window()"
@@ -223,7 +231,7 @@
            infinite-scroll trigger behave as if every row were present. -->
       <section
         #listAnchor
-        class="game-list"
+        class="game-list" [attr.aria-busy]="refreshing()" [attr.inert]="showingPrevious() ? '' : null"
         [style.height.px]="scroll.window().totalHeight">
         @for (game of scroll.visibleItems(); track trackByGameId($index, game); let i = $index) {
           <app-library-list-row
@@ -266,7 +274,7 @@
 
   <ion-infinite-scroll
     threshold="160px"
-    [disabled]="!hasMorePages || isLoading"
+    [disabled]="!hasMorePages || isLoading || refreshing() || showingPrevious()"
     (ionInfinite)="loadMoreGames($event)">
     <ion-infinite-scroll-content
       loadingSpinner="crescent"

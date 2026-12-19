@@ -6,6 +6,7 @@ import { BehaviorSubject, Observable, Subject, of, throwError } from 'rxjs';
 import { signal } from '@angular/core';
 
 import { MediaModeService } from 'src/app/shared/services/media-mode.service';
+import { LibraryQueryService } from '../services/library-query.service';
 import { MediaStore } from '../state/media.store';
 import { LibraryPage } from './library.page';
 import { ReleaseNotificationService } from 'src/app/shared/services/release-notification.service';
@@ -129,6 +130,7 @@ describe('LibraryPage', () => {
       providers: [
         provideIonicAngular(),
         { provide: MediaLibraryFacade, useValue: mediaLibrary },
+        { provide: LibraryQueryService, useValue: { collection: () => of(null) } },
         { provide: ReleaseNotificationService, useValue: releaseNotifications },
         { provide: DataExportService, useValue: dataExport },
         { provide: Router, useValue: router },

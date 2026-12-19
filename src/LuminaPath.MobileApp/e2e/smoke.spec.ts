@@ -28,6 +28,12 @@ async function mockApp(page: Page, signedIn = true) {
       case '/api/steam/status':
       case '/api/imports/psn/status':
       case '/api/integrations/google/status': return json({ configured: false, connected: false });
+      case '/api/library/release-alerts': return json([]);
+      case '/api/library/collection/games':
+      case '/api/library/collection/animes':
+      case '/api/library/collection/movies':
+      case '/api/library/collection/series':
+        return json({ total: 0, active: 0, remainingHours: 0, short: 0, stalled: 0, finishable: 0 });
       case '/api/library/summary': return json({ total: 0, completed: 0, active: 0 });
       case '/api/gamingsessions':
       case '/api/library/game-options':
@@ -146,7 +152,8 @@ test.describe('LuminaPath smoke E2E', () => {
     await page.getByRole('button', { name: 'Select', exact: true }).click();
     await table.getByRole('checkbox', { name: 'Select Star Trail 1', exact: true }).check();
     await layouts.getByRole('button', { name: 'Grid' }).click();
-    await expect(page.locator('app-library-card')).toHaveCount(24);
+    await expect(page.locator('app-library-card').first()).toBeVisible();
+    expect(await page.locator('app-library-card').count()).toBeLessThan(24);
     await layouts.getByRole('button', { name: 'Table' }).click();
     await expect(table.getByRole('checkbox', { name: 'Select Star Trail 1', exact: true })).toBeChecked();
     await page.getByRole('button', { name: 'Done', exact: true }).click();
@@ -170,6 +177,74 @@ test.describe('LuminaPath smoke E2E', () => {
     await page.reload();
     await expect(layouts.getByRole('button', { name: 'Table' })).toHaveAttribute('aria-pressed', 'true');
     await expect(table).toBeVisible();
+  });
+
+  test('warms a single next page and keeps a bounded grid while refreshing filters', async ({ page }) => {
+    const games = Array.from({ length: 73 }, (_, i) => ({
+      ...game, id: i + 1, name: 'Library title ' + (i + 1), myGames: { id: i + 1, status: 1 },
+    }));
+    const requests: number[] = [];
+    let finishSearch!: () => void;
+    const searchPending = new Promise<void>(resolve => { finishSearch = resolve; });
+    let summaries = 0;
+    await page.route('**/api/library/collection/games', route => {
+      summaries++;
+      return route.fulfill({ json: { total: 73, active: 35, remainingHours: 309, short: 5, stalled: 4, finishable: 47 } });
+    });
+    await page.route('**/api/games?*', async route => {
+      const params = new URL(route.request().url()).searchParams;
+      const index = Number(params.get('paging.pageIndex'));
+      const size = Number(params.get('paging.count'));
+      requests.push(size === 24 && params.get('ownership') === 'mine' ? index : -1);
+      const search = params.get('searchString');
+      if (search) await searchPending;
+      const results = search ? games.slice(-1) : games;
+      await route.fulfill({ json: {
+        data: results.slice((index - 1) * size, index * size), pageIndex: index,
+        totalCount: results.length, totalPages: Math.ceil(results.length / size),
+      } });
+    });
+    await page.goto('/library');
+    const heading = page.locator('.results-heading h2');
+    const content = page.locator('ion-content.library-shell');
+    const grid = page.locator('.game-grid');
+    const cards = grid.locator('app-library-card');
+    await expect(heading).toHaveText('73 games in your library · 24 loaded');
+    await page.getByText('Filters & sort', { exact: true }).click();
+    await page.getByText('Collection summary', { exact: true }).click();
+    await expect(page.locator('.collection-summary')).toContainText('35 in progress');
+    await expect(page.locator('.collection-summary')).toContainText('309h');
+    await page.getByText('Filters & sort', { exact: true }).click();
+    expect(requests).toEqual([1]);
+
+    const scroll = (distance: number) => content.evaluate(async (element, distance) => {
+      const el = await (element as HTMLElement & { getScrollElement(): Promise<HTMLElement> }).getScrollElement();
+      el.scrollTop = el.scrollHeight - el.clientHeight - distance;
+    }, distance);
+    await scroll(400);
+    await expect.poll(() => requests).toEqual([1, 2]);
+    await expect(heading).toHaveText('73 games in your library · 24 loaded');
+    await scroll(0);
+    await expect(heading).toHaveText('73 games in your library · 48 loaded');
+    await scroll(0);
+    await expect(heading).toHaveText('73 games in your library · 72 loaded');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await scroll(0);
+    await expect(heading).toHaveText('73 games in your library');
+    await scroll(0);
+    await expect(grid.getByText('Library title 73', { exact: true })).toBeInViewport();
+    expect(await cards.count()).toBeLessThan(24);
+    expect(requests).toEqual([1, 2, 3, 4]);
+
+    await page.getByRole('searchbox', { name: 'Search titles' }).fill('73');
+    await expect(heading).toHaveText('Updating results…');
+    await expect(grid).toBeVisible();
+    await expect(cards.first()).toBeVisible();
+    await expect(page.locator('.loading-grid')).toHaveCount(0);
+    finishSearch();
+    await expect(heading).toHaveText('1 game matching your filters');
+    await expect(cards).toHaveCount(1);
+    expect(summaries).toBe(1);
   });
 
   test('adds and updates a library entry', async ({ page }) => {

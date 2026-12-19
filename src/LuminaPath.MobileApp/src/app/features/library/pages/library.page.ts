@@ -4,6 +4,7 @@ import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
+  computed,
   DestroyRef,
   untracked,
   ElementRef,
@@ -27,7 +28,10 @@ import {
   IonSkeletonText,
 } from '@ionic/angular/standalone';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, timer, switchMap } from 'rxjs';
+import { RequestCache } from 'src/app/shared/services/request-cache.service';
+import { SessionScope } from 'src/app/core/auth/services/session-scope.service';
+import { CollectionStats, LibraryQueryService } from '../services/library-query.service';
 import { Platforms } from '../../games/models/games.model';
 import { ReleaseNotificationGame, ReleaseNotificationService } from 'src/app/shared/services/release-notification.service';
 import { DataExportService } from 'src/app/shared/services/data-export.service';
@@ -111,13 +115,20 @@ export interface ActiveMediaDetail {
 })
 export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
   private mediaLibrary = inject(MediaLibraryFacade);
-  private mediaStore = inject(MediaStore);
+  private readonly mediaStore = inject(MediaStore);
+  readonly refreshing = this.mediaStore.isRefreshing;
+  readonly showingPrevious = this.mediaStore.showingPrevious;
+  private readonly libraryQueries = inject(LibraryQueryService);
+  private readonly cache = inject(RequestCache);
+  private readonly session = inject(SessionScope);
+  private readonly refreshStats = signal(0);
+  readonly collection = signal<CollectionStats | null>(null);
   private releaseNotifications = inject(ReleaseNotificationService);
   private dataExport = inject(DataExportService);
   private router = inject(Router);
   private readonly route = inject(ActivatedRoute, { optional: true });
   readonly isDiscover = this.route?.snapshot.data?.['discover'] === true;
-  private viewActive = true;
+  private readonly viewActive = signal(true);
   private editRevision = 0;
   private routeEditorOpen = false;
   private readonly destroyRef = inject(DestroyRef);
@@ -153,12 +164,9 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
   smartFilter: SmartFilter = 'none';
   presetName = '';
   savedPresets: LibraryFilterPreset[] = [];
-  ownedGames = 0;
-  playingGames = 0;
-  remainingHours: number | null = null;
-  shortGameCount = 0;
-  abandonedGameCount = 0;
-  nextBestGame: MediaItem | null = null;
+  // Only summarize loaded rows for the offline fallback or a finish pick.
+  readonly loadedSummary = computed(() =>
+    this.libraryIntelligence.summarize(this.filteredGames(), this.mediaModeService.mode()));
   private readonly layout = signal<ViewMode>(this.initialLayout());
   get viewMode(): ViewMode { return this.layout(); }
   set viewMode(value: ViewMode) {
@@ -199,10 +207,13 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
 
   private readonly pageSize = 24;
 
-  // The list and table share the same viewport, with different row heights.
+  // All layouts use the existing Ionic scroll container.
   protected readonly listRowStride = LIBRARY_LIST_ROW_STRIDE;
-  protected readonly scroll = new LibraryVirtualScroll(this.filteredGames, () => this.viewMode === 'table');
+  protected readonly scroll = new LibraryVirtualScroll(this.filteredGames, this.layout);
 
+  private scrollElement?: HTMLElement;
+  private warmedPage = 0;
+  private readonly toolbarRef = viewChild(LibraryToolbarComponent, { read: ElementRef });
   private readonly contentRef = viewChild<IonContent>(IonContent);
   private readonly listAnchorRef = viewChild<ElementRef<HTMLElement>>('listAnchor');
 
@@ -242,16 +253,43 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
         this.bulk.resetForMode();
         this.clearFilters(false);
         this.loadSavedPresets();
-        if (this.viewActive) this.loadGames();
+        if (this.viewActive()) this.loadGames();
         this.cdr.markForCheck();
       });
     });
+    // Load collection totals independently of search, sorting and paging.
+    // Collapse bursts of bulk edits into a single refresh. The request cache
+    // is scoped to the signed-in user and server, including offline snapshots.
+    effect((onCleanup) => {
+      const kind = this.mediaModeService.mode().id;
+      const revision = this.mediaStore.collectionRevision();
+      this.refreshStats();
+      if (!this.viewActive() || !this.session.owner()) {
+        this.collection.set(null);
+        return;
+      }
+      const key = 'library:collection:' + kind;
+      const cached = this.cache.get<CollectionStats>(key);
+      this.collection.set(cached ?? null);
+      if (this.session.offline() || (cached && this.cache.isFresh(key))) return;
+      const subscription = timer(revision ? 200 : 0).pipe(
+        switchMap(() => this.libraryQueries.collection(kind)),
+      ).subscribe({
+        next: stats => {
+          this.cache.set(key, stats);
+          this.collection.set(stats);
+        },
+        error: () => { /* Keep cached totals or label the loaded subset. */ },
+      });
+      onCleanup(() => subscription.unsubscribe());
+    });
+
     // Mirror store state into local fields. Fires on initial load AND when
     // any consumer (e.g., a detail page) upserts/patches a cached item, so
     // the library view stays consistent with mutations that happen elsewhere.
     effect(() => {
       const items = this.mediaStore.items();
-      if (!this.viewActive) return;
+      if (!this.viewActive()) return;
       this.games = items;
       this.currentPage = this.mediaStore.page();
       this.totalPages = this.mediaStore.totalPages();
@@ -266,14 +304,19 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
     // Re-measure the list anchor whenever it (re)appears or the data set
     // size changes (the data above the list — finish-pick, results-heading
     // — can shift its Y between empty/non-empty states).
-    effect(() => {
-      const anchor = this.listAnchorRef();
+    effect((onCleanup) => {
+      const anchor = this.listAnchorRef()?.nativeElement;
+      const toolbar = this.toolbarRef()?.nativeElement;
+      if (!anchor || !this.viewActive()) return;
       this.filteredGames();
       void this.bulk.selectionMode;
-      if (anchor) {
-        // Defer to the next microtask so the DOM is committed before we
-        // read offsetTop / getBoundingClientRect.
-        queueMicrotask(() => void this.measureListAnchor());
+      const measure = () => void this.measureListAnchor();
+      queueMicrotask(measure);
+      if (typeof ResizeObserver !== 'undefined') {
+        const observer = new ResizeObserver(measure);
+        observer.observe(anchor);
+        if (toolbar) observer.observe(toolbar);
+        onCleanup(() => observer.disconnect());
       }
     });
   }
@@ -342,7 +385,17 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
    * forward the scrollTop and let the virtual-scroll controller do the rest.
    */
   protected onContentScroll(event: CustomEvent): void {
-    this.scroll.onScroll((event.detail as { scrollTop?: number } | undefined)?.scrollTop);
+    const top = event.detail?.scrollTop;
+    this.scroll.onScroll(top);
+    const el = this.scrollElement;
+    if (!el || !this.viewActive() || !this.hasMorePages || this.isLoading || this.isLoadingMore
+        || this.refreshing() || this.showingPrevious() || this.warmedPage === this.currentPage) return;
+    // Warm just one page when the reader gets within a viewport of the end.
+    const remaining = el.scrollHeight - el.clientHeight - top;
+    if (top > 0 && remaining <= Math.max(480, el.clientHeight)) {
+      this.warmedPage = this.currentPage;
+      this.mediaStore.prefetchNextPage(this.createPageFilter(this.currentPage + 1));
+    }
   }
 
   /**
@@ -356,7 +409,9 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
     if (!anchor || !content) return;
     try {
       const scrollEl = await content.getScrollElement();
-      if (!scrollEl) return;
+      if (!scrollEl || this.listAnchorRef()?.nativeElement !== anchor) return;
+      this.scrollElement = scrollEl;
+      if (this.viewMode === 'grid') this.scroll.measureGrid(anchor);
       const anchorRect = anchor.getBoundingClientRect();
       const scrollRect = scrollEl.getBoundingClientRect();
       this.scroll.onScroll(scrollEl.scrollTop);
@@ -368,11 +423,11 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
   }
 
   ionViewWillLeave(): void {
-    this.viewActive = false;
+    this.viewActive.set(false);
   }
 
   ionViewWillEnter(): void {
-    this.viewActive = true;
+    this.viewActive.set(true);
     this.games = this.mediaStore.items();
     this.applyLoadedGames();
     // Ionic retains tab pages. Recover only if another view changed the store;
@@ -385,6 +440,8 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
 
   loadGames(event?: CustomEvent) {
     const revision = ++this.loadRevision;
+    this.warmedPage = 0;
+    if (event) this.invalidateCollection();
     this.isLoadingMore = false;
     this.errorMessage = '';
     const request = this.mediaStore.loadCatalog(this.createPageFilter(1));
@@ -402,7 +459,7 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
   }
 
   loadMoreGames(event?: CustomEvent) {
-    if (this.isLoading || this.isLoadingMore || !this.hasMorePages) {
+    if (this.isLoading || this.isLoadingMore || this.refreshing() || this.showingPrevious() || !this.hasMorePages) {
       this.completeInfiniteScroll(event);
       return;
     }
@@ -427,7 +484,6 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
   }
 
   private applyLoadedGames(): void {
-    this.refreshLibraryIntelligence();
     this.filteredGames.set(this.ownershipFilter === 'mine'
       ? this.games.filter((item) => item.libraryEntry != null) : this.games);
     // Prune on data changes only. Reading selection in the store effect would
@@ -656,6 +712,7 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
   submitCreate(): void {
     void this.creator.submit((name) => {
       this.successMessage = `${name} was created.`;
+      this.invalidateCollection();
       this.triggerAddHaptic();
       this.loadGames();
       this.cdr.markForCheck();
@@ -713,14 +770,9 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
     return this.mediaView.emptyTitle(this.mediaMode);
   }
 
-  private refreshLibraryIntelligence(): void {
-    const summary = this.libraryIntelligence.summarize(this.games, this.mediaMode);
-    this.ownedGames = summary.ownedGames;
-    this.playingGames = summary.playingGames;
-    this.remainingHours = summary.remainingHours;
-    this.shortGameCount = summary.shortGameCount;
-    this.abandonedGameCount = summary.abandonedGameCount;
-    this.nextBestGame = summary.nextBestGame;
+  private invalidateCollection(): void {
+    this.cache.invalidate('library:collection:' + this.mediaMode.id);
+    this.refreshStats.update(value => value + 1);
   }
 
   // Only the three labels used by the inline "finish-pick" section remain

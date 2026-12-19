@@ -152,6 +152,43 @@ public sealed class ApiPipelineIntegrationTests(LuminaPathWebApplicationFactory 
     }
 
     [Fact]
+    public async Task CollectionAndReleaseAlerts_OnlyReturnTheCallersTopLevelEntries()
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        var users = services.GetRequiredService<UserManager<LuminaUser>>();
+        var email = $"alerts-{Guid.NewGuid():N}@example.com";
+        var user = new LuminaUser { UserName = email, Email = email };
+        Assert.True((await users.CreateAsync(user)).Succeeded);
+        var db = services.GetRequiredService<LuminaPathDbContext>();
+        var today = DateTime.UtcNow.Date;
+        var prefix = Guid.NewGuid().ToString("N");
+        void Add(string title, int days, int hours = 0, string? owner = null, int? parent = null)
+        {
+            db.MyGames.Add(new MyGame
+            {
+                LuminaUserId = owner ?? user.Id, TimeSpend = hours,
+                Game = new Game { Name = prefix + title, ReleaseDate = today.AddDays(days), Playtime = 10, ParentGameId = parent }
+            });
+        }
+        Add("Old", -4);
+        Add("Recent", -3);
+        Add("Started", -1, 1);
+        Add("Today", 0);
+        Add("Next", 7);
+        Add("Late", 8);
+        Add("Hidden", 1, owner: "another-user");
+        Add("Child", 1, parent: 42);
+        await db.SaveChangesAsync();
+        using var client = await AuthenticatedClientAsync(factory, services, user);
+        var stats = await client.GetFromJsonAsync<CollectionStats>("/api/library/collection/games");
+        Assert.Equal(new CollectionStats(6, 0, 59, 6, 1, 6), stats);
+        var alerts = await client.GetFromJsonAsync<ReleaseAlert[]>($"/api/library/release-alerts?today={today:O}");
+        Assert.Equal([prefix + "Recent", prefix + "Today", prefix + "Next"], alerts!.Select(a => a.Name));
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync("/api/library/collection/other")).StatusCode);
+    }
+
+    [Fact]
     public async Task BlazorLibrary_RendersPriorityBadgesAndSortingInBothViews()
     {
         await using var scope = factory.Services.CreateAsyncScope();

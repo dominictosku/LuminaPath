@@ -1,30 +1,28 @@
 import { SpyObj, createSpyObj } from 'src/app/testing/vitest-helpers';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
-import { PaginateResult } from 'src/app/core/entities/paginated-result';
-import { Game } from 'src/app/features/games/models/games.model';
-import { GameService } from 'src/app/features/games/services/game.service';
+import { LibraryQueryService } from '../../library/services/library-query.service';
 import { GamingSessionService } from 'src/app/features/planning/services/gaming-session.service';
 import { SessionScope } from 'src/app/core/auth/services/session-scope.service';
 import { NotificationsService } from './notifications.service';
 
 describe('NotificationsService', () => {
   let service: NotificationsService;
-  let gameService: SpyObj<GameService>;
+  let library: SpyObj<LibraryQueryService>;
   let sessionService: SpyObj<GamingSessionService>;
 
   beforeEach(() => {
     window.localStorage.clear();
-    gameService = createSpyObj<GameService>(['getAll']);
+    library = createSpyObj<LibraryQueryService>(['releaseAlerts']);
     sessionService = createSpyObj<GamingSessionService>(['list']);
 
-    gameService.getAll.mockReturnValue(of({ data: [] } as unknown as PaginateResult<Game>));
+    library.releaseAlerts.mockReturnValue(of([]));
     sessionService.list.mockReturnValue(of([]));
 
     TestBed.configureTestingModule({
       providers: [
         NotificationsService,
-        { provide: GameService, useValue: gameService },
+        { provide: LibraryQueryService, useValue: library },
         { provide: GamingSessionService, useValue: sessionService },
       ],
     });
@@ -40,12 +38,26 @@ describe('NotificationsService', () => {
     service.load().subscribe();
     service.load().subscribe();
 
-    expect(gameService.getAll).toHaveBeenCalledTimes(1);
+    expect(library.releaseAlerts).toHaveBeenCalledTimes(1);
     expect(sessionService.list).toHaveBeenCalledTimes(1);
 
     service.load(true).subscribe();
-    expect(gameService.getAll).toHaveBeenCalledTimes(2);
+    expect(library.releaseAlerts).toHaveBeenCalledTimes(2);
     expect(sessionService.list).toHaveBeenCalledTimes(2);
+  });
+
+  it('uses the local day for release alerts and preserves recent and upcoming links', () => {
+    library.releaseAlerts.mockImplementation(today => {
+      expect(today.getHours()).toBe(0);
+      return of([
+        { id: 4, name: 'Yesterday', releaseDate: new Date(today.getTime() - 86400000).toISOString() },
+        { id: 7, name: 'Today', releaseDate: today.toISOString() },
+      ]);
+    });
+    service.load().subscribe(items => {
+      expect(items.map(item => item.title)).toEqual(['Yesterday just released', 'Today is out today']);
+      expect(items[0].link).toBe('/library/games/4');
+    });
   });
 
   it('invalidates cached notifications on demand', () => {
@@ -53,7 +65,7 @@ describe('NotificationsService', () => {
     service.invalidate();
     service.load().subscribe();
 
-    expect(gameService.getAll).toHaveBeenCalledTimes(2);
+    expect(library.releaseAlerts).toHaveBeenCalledTimes(2);
   });
 
   it('keeps history and preferences in their original scope when the account changes', () => {

@@ -159,6 +159,47 @@ describe('MediaStore', () => {
       await previous;
       expect(store.items()).toEqual([]);
     });
+    it('retains the previous rows without caching them as a new query and cancels obsolete HTTP subscriptions', async () => {
+      facade.getAll.mockReturnValueOnce(of(pageOf([makeItem({ id: 1 })], 1, 2)));
+      await store.loadCatalog();
+      const old = new Subject<PaginateResult<MediaItem>>();
+      facade.getAll.mockReturnValueOnce(old);
+      const query = new MediaFilter();
+      query.SearchString = 'old';
+      const earlier = store.loadCatalog(query);
+      expect(old.observed).toBe(true);
+      expect(store.isLoading()).toBe(false);
+      expect(store.isRefreshing()).toBe(true);
+      expect(store.showingPrevious()).toBe(true);
+      expect(store.items()[0].id).toBe(1);
+      await store.loadNextPage(Object.assign(filterForPage(2), { SearchString: 'old' }));
+      expect(facade.getAll).toHaveBeenCalledTimes(2);
+
+      facade.getAll.mockReturnValueOnce(of(pageOf([makeItem({ id: 3 })])));
+      const latest = store.loadCatalog(Object.assign(new MediaFilter(), { SearchString: 'fresh' }));
+      expect(old.observed).toBe(false);
+      await Promise.all([earlier, latest]);
+      expect(store.showingPrevious()).toBe(false);
+      expect(store.items()[0].id).toBe(3);
+      store.clear();
+      facade.getAll.mockReturnValueOnce(throwError(() => new Error('offline')));
+      await store.loadCatalog(query);
+      expect(store.items()).toEqual([]);
+    });
+
+    it('never retains catalog results when switching to personal library filters', async () => {
+      facade.getAll.mockReturnValueOnce(of(pageOf([makeItem()])));
+      await store.loadCatalog();
+      const next = new Subject<PaginateResult<MediaItem>>();
+      facade.getAll.mockReturnValueOnce(next);
+      const request = store.loadCatalog(Object.assign(new MediaFilter(), { Ownership: 'mine' }));
+      expect(store.items()).toEqual([]);
+      expect(store.isLoading()).toBe(true);
+      store.clear();
+      expect(next.observed).toBe(false);
+      await request;
+    });
+
     it('keeps newer search results when an older request finishes last', async () => {
       const old = new Subject<PaginateResult<MediaItem>>();
       const fresh = new Subject<PaginateResult<MediaItem>>();
@@ -240,6 +281,51 @@ describe('MediaStore', () => {
   });
 
   describe('loadNextPage', () => {
+    it('joins a pending prefetch and only publishes it on demand', async () => {
+      const second = new Subject<PaginateResult<MediaItem>>();
+      facade.getAll.mockReturnValueOnce(of(pageOf([makeItem()], 1, 2))).mockReturnValueOnce(second);
+      await store.loadCatalog();
+      store.prefetchNextPage(filterForPage(2));
+      store.prefetchNextPage(filterForPage(2));
+      expect(store.isLoading()).toBe(false);
+      expect(store.page()).toBe(1);
+      const more = store.loadNextPage(filterForPage(2));
+      second.next(pageOf([makeItem({ id: 2 })], 2, 2));
+      await more;
+      expect(store.items().map(item => item.id)).toEqual([1, 2]);
+      expect(facade.getAll).toHaveBeenCalledTimes(2);
+    });
+
+    it('silently retries a failed speculative fetch on demand', async () => {
+      facade.getAll.mockReturnValueOnce(of(pageOf([makeItem()], 1, 2)))
+        .mockReturnValueOnce(throwError(() => new Error('offline')))
+        .mockReturnValueOnce(of(pageOf([makeItem({ id: 2 })], 2, 2)));
+      await store.loadCatalog();
+      store.prefetchNextPage(filterForPage(2));
+      await store.loadNextPage(filterForPage(2));
+      expect(store.page()).toBe(2);
+      expect(store.error()).toBeNull();
+      expect(facade.getAll).toHaveBeenCalledTimes(3);
+    });
+
+    it('cancels speculative requests on filter and account changes', async () => {
+      const old = new Subject<PaginateResult<MediaItem>>();
+      const next = new Subject<PaginateResult<MediaItem>>();
+      const page = of(pageOf([makeItem()], 1, 2));
+      facade.getAll.mockReturnValueOnce(page).mockReturnValueOnce(old)
+        .mockReturnValueOnce(page).mockReturnValueOnce(next);
+      await store.loadCatalog();
+      store.prefetchNextPage(filterForPage(2));
+      expect(old.observed).toBe(true);
+      await store.loadCatalog(Object.assign(new MediaFilter(), { SearchString: 'new' }));
+      expect(old.observed).toBe(false);
+      store.prefetchNextPage(Object.assign(filterForPage(2), { SearchString: 'new' }));
+      expect(next.observed).toBe(true);
+      TestBed.inject(SessionScope).close();
+      expect(next.observed).toBe(false);
+      expect(store.items()).toEqual([]);
+    });
+
     it('appends new entities to the cache', async () => {
       facade.getAll.mockReturnValue(of(pageOf([makeItem({ id: 1 })], 1, 2)));
       await store.loadCatalog();

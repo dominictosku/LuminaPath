@@ -5287,6 +5287,84 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/library/collection/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    kind: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["CollectionStats"];
+                        "application/json": components["schemas"]["CollectionStats"];
+                        "text/json": components["schemas"]["CollectionStats"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/library/release-alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    today?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ReleaseAlert"][];
+                        "application/json": components["schemas"]["ReleaseAlert"][];
+                        "text/json": components["schemas"]["ReleaseAlert"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/library/game-options": {
         parameters: {
             query?: never;
@@ -5488,6 +5566,20 @@ export interface components {
         ChatRequestMessage: {
             role?: string;
             content?: string;
+        };
+        CollectionStats: {
+            /** Format: int32 */
+            total: number | string;
+            /** Format: int32 */
+            active: number | string;
+            /** Format: double */
+            remainingHours: null | number | string;
+            /** Format: int32 */
+            short: number | string;
+            /** Format: int32 */
+            stalled: number | string;
+            /** Format: int32 */
+            finishable: number | string;
         };
         DirectMessageDto: {
             /** Format: int32 */
@@ -6594,6 +6686,13 @@ export interface components {
         RegisterRequest: {
             email: string;
             password: string;
+        };
+        ReleaseAlert: {
+            /** Format: int32 */
+            id: number | string;
+            name: string;
+            /** Format: date-time */
+            releaseDate: string;
         };
         ResendConfirmationEmailRequest: {
             email: string;

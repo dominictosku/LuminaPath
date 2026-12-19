@@ -2,9 +2,14 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { map } from 'rxjs';
 import type { ApiSchemas } from 'src/app/shared/api/api-schema.types';
+import { MediaMode } from 'src/app/shared/services/media-mode.service';
 import { ApiEndpointService } from 'src/app/shared/services/api-endpoint.service';
 
 export type LibrarySummary = { total: number; completed: number; active: number };
+export type CollectionStats = {
+  total: number; active: number; remainingHours: number | null;
+  short: number; stalled: number; finishable: number;
+};
 export type CalendarRelease = { id: number; name: string; releaseDate: string };
 
 @Injectable({ providedIn: 'root' })
@@ -17,6 +22,23 @@ export class LibraryQueryService {
       .pipe(map(row => ({
         total: Number(row.total), completed: Number(row.completed), active: Number(row.active),
       })));
+  }
+
+  collection(kind: MediaMode) {
+    return this.http.get<ApiSchemas['CollectionStats']>(this.api.url(`library/collection/${kind}`), { withCredentials: true })
+      .pipe(map((row): CollectionStats => ({
+        total: Number(row.total), active: Number(row.active),
+        remainingHours: row.remainingHours == null ? null : Number(row.remainingHours),
+        short: Number(row.short), stalled: Number(row.stalled), finishable: Number(row.finishable),
+      })));
+  }
+
+  releaseAlerts(today: Date) {
+    return this.http.get<ApiSchemas['ReleaseAlert'][]>(this.api.url('library/release-alerts'), {
+      withCredentials: true, params: { today: today.toISOString() },
+    }).pipe(map(rows => rows.map((row): CalendarRelease => ({
+      id: Number(row.id), name: row.name, releaseDate: row.releaseDate,
+    }))));
   }
 
   gameOptions(search = '') {

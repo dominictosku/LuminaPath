@@ -1,4 +1,4 @@
-import { computed, effect, inject, untracked } from '@angular/core';
+import { computed, DestroyRef, effect, inject, untracked } from '@angular/core';
 import { signalStore, withComputed, withHooks, withMethods, withState, patchState } from '@ngrx/signals';
 import {
   setAllEntities,
@@ -8,7 +8,7 @@ import {
   upsertEntities,
   withEntities,
 } from '@ngrx/signals/entities';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, Subject, takeUntil } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { SessionScope } from 'src/app/core/auth/services/session-scope.service';
 import { MediaFilter } from 'src/app/core/entities/media-filter';
@@ -44,6 +44,9 @@ interface CatalogSnapshot {
 interface MediaListState {
   loadedKind: MediaKind | null;
   isLoading: boolean;
+  isRefreshing: boolean;
+  showingPrevious: boolean;
+  collectionRevision: number;
   isMutating: boolean;
   error: string | null;
   page: number;
@@ -54,6 +57,9 @@ interface MediaListState {
 const initialMediaState: MediaListState = {
   loadedKind: null,
   isLoading: false,
+  isRefreshing: false,
+  showingPrevious: false,
+  collectionRevision: 0,
   isMutating: false,
   error: null,
   page: 0,
@@ -82,7 +88,27 @@ export const MediaStore = signalStore(
       sessionRevision++;
       clear();
     });
+    // While filters refresh, the visible rows still belong to the previous
+    // snapshot. Never append to it or save it under the requested key.
     let activeQuery: string | null = null;
+    let visibleQuery: string | null = null;
+    const cancelRead = new Subject<void>();
+    const cancelAhead = new Subject<void>();
+    const fetchPage = (filter?: MediaFilter, stop = cancelRead) =>
+      firstValueFrom(facade.getAll(filter).pipe(takeUntil(stop)), { defaultValue: null });
+    let ahead: { index: number; request: ReturnType<typeof fetchPage> } | null = null;
+
+    function discardAhead(): void {
+      ahead = null;
+      cancelAhead.next();
+    }
+
+    function cancelPending(): void {
+      ++requestRevision;
+      cancelRead.next();
+      discardAhead();
+    }
+    inject(DestroyRef).onDestroy(cancelPending);
     let activeOwnership = 'all';
     const queryKey = (kind: MediaKind, filter = new MediaFilter()) =>
       `library:query:${kind}:${JSON.stringify({ ...filter, Paging: { ...filter.Paging, PageIndex: 1 } })}`;
@@ -91,7 +117,11 @@ export const MediaStore = signalStore(
 
     /** Library mutations affect both the dashboard's library count + featured
      *  items and the statistic page's owned-item derivations. Expire both. */
-    const invalidateDerivedCaches = () => cache.invalidate(/^(home|statistic):/);
+    function invalidateDerivedCaches(): void {
+      discardAhead();
+      cache.invalidate(/^(home|statistic|library:collection):/);
+      patchState(store, state => ({ collectionRevision: state.collectionRevision + 1 }));
+    }
 
     /** Cache key for the persisted list of items for a given media kind.
      *  Lives in RequestCache → IndexedDB so the list paints from cache on
@@ -100,8 +130,8 @@ export const MediaStore = signalStore(
 
     function ensureKind(kind: MediaKind): void {
       if (store.loadedKind() === kind) return;
-      ++requestRevision;
-      activeQuery = null;
+      cancelPending();
+      activeQuery = visibleQuery = null;
       // Hydrate from cache so cross-page detail navigation (and offline
       // deep-links into /library/<kind>/:id) finds items via findById
       // without waiting for a network refetch.
@@ -131,17 +161,23 @@ export const MediaStore = signalStore(
       const kind = store.loadedKind();
       if (!kind) return;
       cache.set(listCacheKey(kind), store.entities());
-      if (activeQuery && store.page() > 0) {
-        cache.set<CatalogSnapshot>(activeQuery, {
+      if (visibleQuery && store.page() > 0) {
+        cache.set<CatalogSnapshot>(visibleQuery, {
           items: store.entities(), page: store.page(), totalPages: store.totalPages(), totalCount: store.totalCount(),
         });
       }
     }
 
     function clear(): void {
-      ++requestRevision;
-      activeQuery = null;
+      cancelPending();
+      activeQuery = visibleQuery = null;
       patchState(store, setAllEntities<MediaItem>([]), { ...initialMediaState });
+    }
+
+    function canAppend(filter: MediaFilter): boolean {
+      return store.hasMorePages() && !store.isLoading() && !store.isRefreshing()
+        && activeQuery === visibleQuery && activeQuery === queryKey(mediaMode.mode().id, filter)
+        && filter.Paging.PageIndex === store.page() + 1;
     }
 
     const extractError = (error: unknown) => extractErrorMessage(error, 'Operation failed.');
@@ -164,22 +200,29 @@ export const MediaStore = signalStore(
         ensureKind(kind);
         const key = queryKey(kind, filter);
         const cached = cache.get<CatalogSnapshot>(key);
-        const hasCurrent = activeQuery === key && store.page() > 0;
+        const ownership = filter?.Ownership ?? 'all';
+        const hasCurrent = visibleQuery === key && store.page() > 0;
         const hadCached = hasCurrent || !!cached;
-        const revision = ++requestRevision;
+        const retain = !hadCached && !!visibleQuery && activeOwnership === ownership && store.entities().length > 0;
+        cancelPending();
+        const revision = requestRevision;
         activeQuery = key;
-        activeOwnership = filter?.Ownership ?? 'all';
-        if (!hasCurrent) {
+        activeOwnership = ownership;
+        if (!hasCurrent && !retain) {
+          visibleQuery = cached ? key : null;
           patchState(store, setAllEntities<MediaItem>(cached?.items ?? []), {
             page: cached?.page ?? 0, totalPages: cached?.totalPages ?? 0, totalCount: cached?.totalCount ?? null,
           });
         }
-        patchState(store, { isLoading: !hadCached, error: null });
+        patchState(store, {
+          isLoading: !hadCached && !retain, isRefreshing: hadCached || retain, showingPrevious: retain, error: null,
+        });
         try {
-          const page = await firstValueFrom(facade.getAll(filter));
-          if (!isCurrentRequest(revision, kind)) return;
+          const page = await fetchPage(filter);
+          if (!page || !isCurrentRequest(revision, kind)) return;
+          visibleQuery = key;
           patchState(store, setAllEntities<MediaItem>(page.data ?? []), {
-            isLoading: false,
+            isLoading: false, isRefreshing: false, showingPrevious: false,
             page: page.pageIndex ?? 1,
             totalPages: page.totalPages ?? 1,
             totalCount: page.totalCount ?? null,
@@ -187,23 +230,38 @@ export const MediaStore = signalStore(
           persistCurrentList();
         } catch {
           if (!isCurrentRequest(revision, kind)) return;
+          activeQuery = visibleQuery;
           patchState(store, {
-            isLoading: false,
+            isLoading: false, isRefreshing: false,
             error: hadCached ? null : `${mode.label} could not be loaded.`,
           });
         }
+      },
+
+      /** One speculative page per query. Never publish it until infinite scroll asks. */
+      prefetchNextPage(filter: MediaFilter): void {
+        if (ahead || !canAppend(filter)) return;
+        const request = fetchPage(filter, cancelAhead).catch(() => {
+          if (ahead?.request === request) ahead = null;
+          return null;
+        });
+        ahead = { index: filter.Paging.PageIndex, request };
       },
 
       /** Append only if this response still belongs to the current query. */
       async loadNextPage(filter: MediaFilter): Promise<void> {
         const mode = mediaMode.mode();
         const kind = mode.id;
-        if (!store.hasMorePages() || store.isLoading() || activeQuery !== queryKey(kind, filter)) return;
+        if (!canAppend(filter)) return;
         const revision = ++requestRevision;
+        const pending = ahead;
+        ahead = null;
         patchState(store, { isLoading: true, error: null });
         try {
-          const page = await firstValueFrom(facade.getAll(filter));
+          const warmed = pending?.index === filter.Paging.PageIndex ? await pending.request : null;
           if (!isCurrentRequest(revision, kind)) return;
+          const page = warmed ?? await fetchPage(filter);
+          if (!page || !isCurrentRequest(revision, kind)) return;
           patchState(store, upsertEntities<MediaItem>(page.data ?? []), {
             isLoading: false,
             page: page.pageIndex ?? store.page() + 1,
@@ -287,6 +345,7 @@ export const MediaStore = signalStore(
       /** Upsert a MediaItem. Crossing media kinds clears the cache first. */
       upsertItem(item: MediaItem): void {
         ensureKind(item.kind);
+        discardAhead();
         patchState(store, upsertEntity<MediaItem>(item));
         persistCurrentList();
       },
@@ -298,7 +357,7 @@ export const MediaStore = signalStore(
         if (!kind || store.loadedKind() === kind) {
           // A detail or release edit can move a title across filtered pages.
           if (store.entityMap()[mediaId]?.libraryEntry?.priority !== entry?.priority) {
-            activeQuery = null;
+            activeQuery = visibleQuery = null;
           }
           patchEntry(mediaId, { libraryEntry: entry });
         }
@@ -309,6 +368,7 @@ export const MediaStore = signalStore(
       removeItem(mediaId: number): void {
         const item = store.entityMap()[mediaId];
         if (!item) return;
+        invalidateDerivedCaches();
         const total = store.totalCount();
         const counted = activeOwnership === 'mine' ? !!item.libraryEntry
           : activeOwnership === 'catalog' ? !item.libraryEntry : true;

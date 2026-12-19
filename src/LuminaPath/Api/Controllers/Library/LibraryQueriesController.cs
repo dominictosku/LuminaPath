@@ -20,6 +20,22 @@ public sealed class LibraryQueriesController(LibraryQueryService queries, UserMa
         return Ok(await queries.SummaryAsync(id, token));
     }
 
+    [HttpGet("collection/{kind}")]
+    public async Task<ActionResult<CollectionStats>> Collection(string kind, CancellationToken token)
+    {
+        if (!TryGetCurrentUserId(out var id)) return LoginRequired();
+        if (kind is not ("games" or "movies" or "series" or "animes")) return BadRequest("Unknown media type.");
+        return Ok(await queries.CollectionAsync(id, kind, token));
+    }
+
+    [HttpGet("release-alerts")]
+    public async Task<ActionResult<List<ReleaseAlert>>> ReleaseAlerts(DateTimeOffset today, CancellationToken token)
+    {
+        if (!TryGetCurrentUserId(out var id)) return LoginRequired();
+        if (today.UtcDateTime.Year is < 2 or > 9998) return BadRequest("Provide the start of the local day.");
+        return Ok(await queries.ReleaseAlertsAsync(id, today.UtcDateTime, token));
+    }
+
     [HttpGet("game-options")]
     public async Task<ActionResult<List<LibraryGameOption>>> GameOptions(string? search, CancellationToken token)
     {
