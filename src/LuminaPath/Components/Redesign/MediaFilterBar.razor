@@ -1,5 +1,5 @@
 <div class="browse-controls">
-    <MediaTypeTabs SelectedKind="@SelectedKind"
+    <MediaTypeTabs SelectedKind="@Filter.Kind"
                    SelectedKindChanged="@OnKindChanged"
                    AriaLabel="@TabsAriaLabel"
                    Counts="@TabCounts" />
@@ -9,14 +9,14 @@
                type="search"
                placeholder="@SearchPlaceholder"
                aria-label="@SearchPlaceholder"
-               value="@SearchQuery"
+               value="@Filter.Search"
                @oninput="HandleSearchInput" />
 
-        @if (ShowStatusFilter)
+        @if (IsLibrary)
         {
             <select class="select"
                     aria-label="Filter by status"
-                    value="@SelectedStatus"
+                    value="@Filter.Status"
                     @onchange="HandleStatusChange">
                 <option value="all">All statuses</option>
                 <option value="playing">Playing</option>
@@ -30,12 +30,12 @@
 
         <select class="select"
                 aria-label="Sort media"
-                value="@SelectedSort"
+                value="@Filter.Sort"
                 @onchange="HandleSortChange">
             <option value="recent">Recently added</option>
             <option value="title">Title A–Z</option>
             <option value="rating">Highest rated</option>
-            @if (PrioritiesChanged.HasDelegate)
+            @if (IsLibrary)
             {
                 <option value="priority-asc">Priority: highest first</option>
                 <option value="priority-desc">Priority: lowest first</option>
@@ -96,7 +96,7 @@
             <input class="input"
                    type="text"
                    placeholder="e.g. RPG, Sci-Fi, Fantasy"
-                   value="@GenreFilter"
+                   value="@Filter.Genre"
                    @oninput="HandleGenreInput" />
         </label>
         <label class="field-label">
@@ -104,7 +104,7 @@
             <input class="input"
                    type="text"
                    placeholder="e.g. Steam, PSN, Netflix"
-                   value="@SourceFilter"
+                   value="@Filter.Source"
                    @oninput="HandleSourceInput" />
         </label>
         <label class="field-label">
@@ -114,7 +114,7 @@
                    min="1970"
                    max="2035"
                    placeholder="Any"
-                   value="@FromYear"
+                   value="@Filter.FromYear"
                    @onchange="HandleFromYearChange" />
         </label>
         <label class="field-label">
@@ -124,27 +124,27 @@
                    min="1970"
                    max="2035"
                    placeholder="Any"
-                   value="@ToYear"
+                   value="@Filter.ToYear"
                    @onchange="HandleToYearChange" />
         </label>
-        @if (PrioritiesChanged.HasDelegate)
+        @if (IsLibrary)
         {
             <fieldset class="priority-filter">
                 <legend>Priority</legend>
                 @foreach (var level in MediaPriority.Options)
                 {
                     <label>
-                        <input type="checkbox" checked="@Priorities.Contains(level)" @onchange="() => TogglePriority(level)" />
+                        <input type="checkbox" checked="@Filter.Priorities.Contains(level)" @onchange="() => TogglePriority(level)" />
                         <MediaPriorityBadge Value="level" />
                     </label>
                 }
             </fieldset>
         }
-        @if (ShowOwnershipFilter)
+        @if (!IsLibrary)
         {
             <label class="field-label">
                 Ownership
-                <select class="select" value="@OwnershipFilter" @onchange="HandleOwnershipChange">
+                <select class="select" value="@Filter.Ownership" @onchange="HandleOwnershipChange">
                     <option value="all">All catalog items</option>
                     <option value="mine">In my library</option>
                     <option value="unowned">Not in my library</option>
@@ -158,155 +158,47 @@
 }
 
 @code {
-    [Parameter] public string SelectedKind { get; set; } = "all";
-    [Parameter] public EventCallback<string> SelectedKindChanged { get; set; }
-
-    [Parameter] public string SearchQuery { get; set; } = string.Empty;
-    [Parameter] public EventCallback<string> SearchQueryChanged { get; set; }
-
-    [Parameter] public string SelectedStatus { get; set; } = "all";
-    [Parameter] public EventCallback<string> SelectedStatusChanged { get; set; }
-
-    [Parameter] public int[] Priorities { get; set; } = [];
-    [Parameter] public EventCallback<int[]> PrioritiesChanged { get; set; }
-
-    [Parameter] public string SelectedSort { get; set; } = "recent";
-    [Parameter] public EventCallback<string> SelectedSortChanged { get; set; }
-
-    [Parameter] public string GenreFilter { get; set; } = string.Empty;
-    [Parameter] public EventCallback<string> GenreFilterChanged { get; set; }
-
-    [Parameter] public string SourceFilter { get; set; } = string.Empty;
-    [Parameter] public EventCallback<string> SourceFilterChanged { get; set; }
-
-    [Parameter] public int? FromYear { get; set; }
-    [Parameter] public EventCallback<int?> FromYearChanged { get; set; }
-
-    [Parameter] public int? ToYear { get; set; }
-    [Parameter] public EventCallback<int?> ToYearChanged { get; set; }
-
-    [Parameter] public string OwnershipFilter { get; set; } = "all";
-    [Parameter] public EventCallback<string> OwnershipFilterChanged { get; set; }
-
+    [Parameter, EditorRequired] public MediaBrowseFilter Filter { get; set; } = default!;
+    [Parameter] public EventCallback<MediaBrowseFilter> FilterChanged { get; set; }
+    [Parameter] public bool IsLibrary { get; set; }
     [Parameter] public string ViewMode { get; set; } = "grid";
     [Parameter] public EventCallback<string> ViewModeChanged { get; set; }
     [Parameter] public bool ShowViewModeToggle { get; set; } = true;
-
-    [Parameter] public bool ShowStatusFilter { get; set; } = true;
     [Parameter] public bool ShowHoursSort { get; set; } = true;
-    [Parameter] public bool ShowOwnershipFilter { get; set; }
     [Parameter] public bool EnableAdvancedFilters { get; set; } = true;
     [Parameter] public string SearchPlaceholder { get; set; } = "Filter titles, genres, platforms…";
     [Parameter] public string TabsAriaLabel { get; set; } = "Media type filter";
     [Parameter] public IReadOnlyDictionary<string, int>? TabCounts { get; set; }
-    [Parameter] public EventCallback OnFiltersUpdated { get; set; }
 
     private bool _showAdvanced;
 
     private bool HasActiveAdvancedFilters =>
-        !string.IsNullOrWhiteSpace(GenreFilter)
-        || !string.IsNullOrWhiteSpace(SourceFilter)
-        || Priorities.Length > 0
-        || FromYear.HasValue
-        || ToYear.HasValue
-        || (!string.IsNullOrWhiteSpace(OwnershipFilter) && OwnershipFilter != "all");
+        !string.IsNullOrWhiteSpace(Filter.Genre) || !string.IsNullOrWhiteSpace(Filter.Source)
+        || Filter.Priorities.Length > 0 || Filter.FromYear.HasValue || Filter.ToYear.HasValue
+        || Filter.Ownership != "all";
 
     private void ToggleAdvanced() => _showAdvanced = !_showAdvanced;
+    private Task SetViewMode(string mode) => ViewMode == mode ? Task.CompletedTask : ViewModeChanged.InvokeAsync(mode);
+    private Task OnKindChanged(string kind) => FilterChanged.InvokeAsync(Filter with { Kind = kind });
+    private Task HandleSearchInput(ChangeEventArgs e) => FilterChanged.InvokeAsync(Filter with { Search = e.Value?.ToString() ?? "" });
+    private Task HandleStatusChange(ChangeEventArgs e) => FilterChanged.InvokeAsync(Filter with { Status = e.Value?.ToString() ?? "all" });
+    private Task HandleSortChange(ChangeEventArgs e) => FilterChanged.InvokeAsync(Filter with { Sort = e.Value?.ToString() ?? "recent" });
+    private Task HandleGenreInput(ChangeEventArgs e) => FilterChanged.InvokeAsync(Filter with { Genre = e.Value?.ToString() ?? "" });
+    private Task HandleSourceInput(ChangeEventArgs e) => FilterChanged.InvokeAsync(Filter with { Source = e.Value?.ToString() ?? "" });
+    private Task HandleOwnershipChange(ChangeEventArgs e) => FilterChanged.InvokeAsync(Filter with { Ownership = e.Value?.ToString() ?? "all" });
+    private Task HandleFromYearChange(ChangeEventArgs e) => FilterChanged.InvokeAsync(Filter with { FromYear = Year(e) });
+    private Task HandleToYearChange(ChangeEventArgs e) => FilterChanged.InvokeAsync(Filter with { ToYear = Year(e) });
+    private static int? Year(ChangeEventArgs e) => int.TryParse(e.Value?.ToString(), out var year) ? year : null;
 
-    private async Task OnKindChanged(string kind)
+    private Task TogglePriority(int level)
     {
-        SelectedKind = kind;
-        await SelectedKindChanged.InvokeAsync(kind);
-        await OnFiltersUpdated.InvokeAsync();
+        int[] next = Filter.Priorities.Contains(level)
+            ? Filter.Priorities.Where(p => p != level).ToArray() : [.. Filter.Priorities, level];
+        return FilterChanged.InvokeAsync(Filter with { Priorities = next });
     }
 
-    private async Task HandleSearchInput(ChangeEventArgs e)
+    private Task ClearAdvancedFilters() => FilterChanged.InvokeAsync(Filter with
     {
-        SearchQuery = e.Value?.ToString() ?? string.Empty;
-        await SearchQueryChanged.InvokeAsync(SearchQuery);
-        await OnFiltersUpdated.InvokeAsync();
-    }
-
-    private async Task HandleStatusChange(ChangeEventArgs e)
-    {
-        SelectedStatus = e.Value?.ToString() ?? "all";
-        await SelectedStatusChanged.InvokeAsync(SelectedStatus);
-        await OnFiltersUpdated.InvokeAsync();
-    }
-
-    private async Task HandleSortChange(ChangeEventArgs e)
-    {
-        SelectedSort = e.Value?.ToString() ?? "recent";
-        await SelectedSortChanged.InvokeAsync(SelectedSort);
-        await OnFiltersUpdated.InvokeAsync();
-    }
-
-    private async Task HandleGenreInput(ChangeEventArgs e)
-    {
-        GenreFilter = e.Value?.ToString() ?? string.Empty;
-        await GenreFilterChanged.InvokeAsync(GenreFilter);
-        await OnFiltersUpdated.InvokeAsync();
-    }
-
-    private async Task HandleSourceInput(ChangeEventArgs e)
-    {
-        SourceFilter = e.Value?.ToString() ?? string.Empty;
-        await SourceFilterChanged.InvokeAsync(SourceFilter);
-        await OnFiltersUpdated.InvokeAsync();
-    }
-
-    private async Task HandleFromYearChange(ChangeEventArgs e)
-    {
-        FromYear = int.TryParse(e.Value?.ToString(), out var yr) ? yr : null;
-        await FromYearChanged.InvokeAsync(FromYear);
-        await OnFiltersUpdated.InvokeAsync();
-    }
-
-    private async Task HandleToYearChange(ChangeEventArgs e)
-    {
-        ToYear = int.TryParse(e.Value?.ToString(), out var yr) ? yr : null;
-        await ToYearChanged.InvokeAsync(ToYear);
-        await OnFiltersUpdated.InvokeAsync();
-    }
-
-    private async Task HandleOwnershipChange(ChangeEventArgs e)
-    {
-        OwnershipFilter = e.Value?.ToString() ?? "all";
-        await OwnershipFilterChanged.InvokeAsync(OwnershipFilter);
-        await OnFiltersUpdated.InvokeAsync();
-    }
-
-    private async Task TogglePriority(int level)
-    {
-        int[] next = Priorities.Contains(level) ? Priorities.Where(p => p != level).ToArray() : [.. Priorities, level];
-        await PrioritiesChanged.InvokeAsync(next);
-        await OnFiltersUpdated.InvokeAsync();
-    }
-
-    private async Task ClearAdvancedFilters()
-    {
-        await PrioritiesChanged.InvokeAsync([]);
-        GenreFilter = string.Empty;
-        SourceFilter = string.Empty;
-        FromYear = null;
-        ToYear = null;
-        OwnershipFilter = "all";
-        await GenreFilterChanged.InvokeAsync(GenreFilter);
-        await SourceFilterChanged.InvokeAsync(SourceFilter);
-        await FromYearChanged.InvokeAsync(FromYear);
-        await ToYearChanged.InvokeAsync(ToYear);
-        await OwnershipFilterChanged.InvokeAsync(OwnershipFilter);
-        await OnFiltersUpdated.InvokeAsync();
-    }
-
-    private async Task SetViewMode(string mode)
-    {
-        if (ViewMode == mode)
-        {
-            return;
-        }
-
-        ViewMode = mode;
-        await ViewModeChanged.InvokeAsync(mode);
-    }
+        Priorities = [], Genre = "", Source = "", FromYear = null, ToYear = null, Ownership = "all"
+    });
 }

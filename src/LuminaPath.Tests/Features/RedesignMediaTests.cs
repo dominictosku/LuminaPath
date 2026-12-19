@@ -200,29 +200,18 @@ public class RedesignMediaTests
         Assert.Contains("HandleDeleteImageAsync", source);
     }
 
-    [Fact]
-    public void LibraryPage_SupportsTableViewToggleAndRendersMediaTable()
+    [Theory]
+    [InlineData("Library.razor", "true")]
+    [InlineData("Catalog.razor", "false")]
+    public void MediaPage_UsesSharedBrowserWithTableView(string page, string library)
     {
-        var source = ReadServerSource("Features", "Media", "Library.razor");
-
+        var route = ReadServerSource("Features", "Media", page);
+        Assert.Contains($"<MediaBrowser IsLibrary=\"{library}\"", route);
+        var source = ReadServerSource("Features", "Media", "MediaBrowser.razor");
         Assert.Contains("ViewMode=\"@_viewMode\"", source);
         Assert.Contains("ViewModeChanged=\"HandleViewModeChanged\"", source);
         Assert.Contains("<MediaTable", source);
-        Assert.Contains("IsLibrary=\"true\"", source);
-        Assert.Contains("QueryView", source);
-        Assert.Contains("_viewMode == \"table\"", source);
-    }
-
-    [Fact]
-    public void CatalogPage_SupportsTableViewToggleAndRendersMediaTable()
-    {
-        var source = ReadServerSource("Features", "Media", "Catalog.razor");
-
-        Assert.Contains("ViewMode=\"@_viewMode\"", source);
-        Assert.Contains("ViewModeChanged=\"HandleViewModeChanged\"", source);
-        Assert.Contains("<MediaTable", source);
-        Assert.Contains("IsLibrary=\"false\"", source);
-        Assert.Contains("QueryView", source);
+        Assert.Contains("IsLibrary=\"IsLibrary\"", source);
         Assert.Contains("_viewMode == \"table\"", source);
     }
 

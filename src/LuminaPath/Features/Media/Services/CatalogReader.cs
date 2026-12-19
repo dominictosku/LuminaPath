@@ -1,111 +1,158 @@
+using LuminaPath.Core.Enums;
+using LuminaPath.Core.Models;
 using LuminaPath.Features.Media.Models;
 using LuminaPath.Infrastructure;
 using Microsoft.EntityFrameworkCore;
+using Episodic = LuminaPath.Core.Models.Base.EpisodicMedia;
+using Title = LuminaPath.Core.Models.Base.Media;
+using Show = LuminaPath.Core.Models.Series;
 
 namespace LuminaPath.Features.Media.Services;
 
-public sealed record CatalogFilter(string Kind, string Ownership, int? FromYear, int? ToYear,
-    string Search, string Genre, string Source, string Sort);
-
-public sealed record CatalogPage(List<UnifiedMediaItem> Items, MediaPage Pagination, Dictionary<string, int> Counts);
-
-public sealed class CatalogReader(IDbContextFactory<LuminaPathDbContext> factory)
+public sealed class CatalogReader(IDbContextFactory<LuminaPathDbContext> factory) : ICatalogReader
 {
-    public async Task<CatalogPage> ReadAsync(string? owner, CatalogFilter filter, int page)
+    public async Task<MediaResults> ReadAsync(string? owner, MediaBrowseFilter filter, int page,
+        CancellationToken token = default, IReadOnlyDictionary<string, int>? counts = null, int? total = null)
     {
-        await using var db = await factory.CreateDbContextAsync();
-        var titles = db.Games.Where(g => g.ParentGameId == null)
-            .Select(g => new { g.Id, g.Name, g.ReleaseDate, Kind = "game", Mine = g.MyGames!.Any(x => x.LuminaUserId == owner) })
-            .Concat(db.Movies.Select(m => new { m.Id, m.Name, m.ReleaseDate, Kind = "movie", Mine = m.MyMovies!.Any(x => x.LuminaUserId == owner) }))
-            .Concat(db.Series.Where(s => s.ParentSeriesId == null)
-                .Select(s => new { s.Id, s.Name, s.ReleaseDate, Kind = "series", Mine = s.MySeries!.Any(x => x.LuminaUserId == owner) }))
-            .Concat(db.Animes.Where(a => a.ParentAnimeId == null)
-                .Select(a => new { a.Id, a.Name, a.ReleaseDate, Kind = "anime", Mine = a.MyAnimes!.Any(x => x.LuminaUserId == owner) }));
-        var counts = await titles.GroupBy(t => t.Kind).Select(g => new { Kind = g.Key, Total = g.Count() })
-            .ToDictionaryAsync(g => g.Kind, g => g.Total);
-        counts["all"] = counts.Values.Sum();
-        foreach (var kind in new[] { "game", "movie", "series", "anime" }) counts.TryAdd(kind, 0);
+        await using var db = await factory.CreateDbContextAsync(token);
+        var titles = db.Set<Title>().AsNoTracking().Where(t =>
+            (t is Game && ((Game)t).ParentGameId == null) || t is Movie
+            || (t is Show && ((Show)t).ParentSeriesId == null)
+            || (t is Anime && ((Anime)t).ParentAnimeId == null));
 
-        if (filter.Kind != "all") titles = titles.Where(t => t.Kind == filter.Kind);
-        if (filter.Ownership == "mine") titles = titles.Where(t => t.Mine);
-        if (filter.Ownership == "unowned") titles = titles.Where(t => !t.Mine);
-        if (filter.FromYear is int from) titles = titles.Where(t => t.ReleaseDate!.Value.Year >= from);
-        if (filter.ToYear is int to) titles = titles.Where(t => t.ReleaseDate!.Value.Year <= to);
-
-        // Display platform names, calculated hours and genre substrings need the
-        // same formatting as the cards. Apply those filters before slicing.
-        var advanced = filter.Sort is "rating" or "hours" || !string.IsNullOrWhiteSpace(filter.Search)
-            || !string.IsNullOrWhiteSpace(filter.Genre) || !string.IsNullOrWhiteSpace(filter.Source);
-        var ordered = filter.Sort switch
+        if (counts is null)
         {
-            "title" => titles.OrderBy(t => t.Name).ThenBy(t => t.Id),
-            "release" => titles.OrderBy(t => t.ReleaseDate == null).ThenByDescending(t => t.ReleaseDate).ThenBy(t => t.Name).ThenBy(t => t.Id),
-            _ => titles.OrderBy(t => t.ReleaseDate == null).ThenByDescending(t => t.ReleaseDate).ThenByDescending(t => t.Id)
+            var tabs = await titles.GroupBy(t => t is Game ? "game" : t is Movie ? "movie" : t is Show ? "series" : "anime")
+                .Select(g => new { Kind = g.Key, Total = g.Count() })
+                .ToDictionaryAsync(g => g.Kind, g => g.Total, token);
+            tabs["all"] = tabs.Values.Sum();
+            foreach (var kind in new[] { "game", "movie", "series", "anime" }) tabs.TryAdd(kind, 0);
+            counts = tabs;
+        }
+
+        titles = filter.Kind switch
+        {
+            "game" => titles.Where(t => t is Game),
+            "movie" => titles.Where(t => t is Movie),
+            "series" => titles.Where(t => t is Show),
+            "anime" => titles.Where(t => t is Anime),
+            _ => titles
         };
-        MediaPage? pagination = null;
-        var keys = ordered.Select(t => t.Id);
-        if (!advanced)
+        if (filter.Ownership is "mine" or "unowned")
         {
-            pagination = new MediaPage(page, await titles.CountAsync());
-            keys = keys.Skip(pagination.Offset).Take(MediaPage.Size);
+            var mine = filter.Ownership == "mine";
+            titles = titles.Where(t => mine == (
+                (t is Game && ((Game)t).MyGames!.Any(x => x.LuminaUserId == owner))
+                || (t is Movie && ((Movie)t).MyMovies!.Any(x => x.LuminaUserId == owner))
+                || (t is Show && ((Show)t).MySeries!.Any(x => x.LuminaUserId == owner))
+                || (t is Anime && ((Anime)t).MyAnimes!.Any(x => x.LuminaUserId == owner))));
         }
-        var ids = await keys.ToArrayAsync();
-        var rows = new List<UnifiedMediaItem>();
-        var games = await db.Games.AsNoTracking().Where(g => ids.Contains(g.Id)).Include(g => g.Image)
-            .Include(g => g.MyGames!.Where(x => x.LuminaUserId == owner)).ThenInclude(x => x.MyGameInfo).ToListAsync();
-        rows.AddRange(games.Select(g => UnifiedMediaItem.FromGame(g)));
-        var movies = await db.Movies.AsNoTracking().Where(m => ids.Contains(m.Id)).Include(m => m.Image)
-            .Include(m => m.MyMovies!.Where(x => x.LuminaUserId == owner)).ToListAsync();
-        rows.AddRange(movies.Select(m => UnifiedMediaItem.FromMovie(m)));
-        var series = await db.Series.AsNoTracking().Where(s => ids.Contains(s.Id)).Include(s => s.Image)
-            .Include(s => s.MySeries!.Where(x => x.LuminaUserId == owner)).ToListAsync();
-        rows.AddRange(series.Select(s => UnifiedMediaItem.FromSeries(s)));
-        var anime = await db.Animes.AsNoTracking().Where(a => ids.Contains(a.Id)).Include(a => a.Image)
-            .Include(a => a.MyAnimes!.Where(x => x.LuminaUserId == owner)).ToListAsync();
-        rows.AddRange(anime.Select(a => UnifiedMediaItem.FromAnime(a)));
+        if (filter.FromYear is int from) titles = titles.Where(t => t.ReleaseDate.HasValue && t.ReleaseDate.Value.Year >= from);
+        if (filter.ToYear is int to) titles = titles.Where(t => t.ReleaseDate.HasValue && t.ReleaseDate.Value.Year <= to);
 
-        if (pagination is not null)
+        if (filter.HasText && db.Database.IsNpgsql())
         {
-            var lookup = rows.ToDictionary(row => row.MediaId);
-            return new CatalogPage(ids.Where(lookup.ContainsKey).Select(id => lookup[id]).ToList(), pagination, counts);
-        }
-        IEnumerable<UnifiedMediaItem> query = rows;
-        if (!string.IsNullOrWhiteSpace(filter.Search))
-        {
-            var q = filter.Search.Trim();
-            query = query.Where(i =>
-                i.Title.Contains(q, StringComparison.OrdinalIgnoreCase)
-                || (i.Description?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false)
-                || i.Platform.Contains(q, StringComparison.OrdinalIgnoreCase)
-                || i.Source.Contains(q, StringComparison.OrdinalIgnoreCase)
-                || i.Genres.Any(g => g.Contains(q, StringComparison.OrdinalIgnoreCase)));
+            if (!string.IsNullOrWhiteSpace(filter.Search)) titles = MatchText(titles, filter.Search.Trim(), search: true);
+            if (!string.IsNullOrWhiteSpace(filter.Source)) titles = MatchText(titles, filter.Source.Trim(), search: false);
+            if (!string.IsNullOrWhiteSpace(filter.Genre))
+            {
+                var genre = Pattern(filter.Genre.Trim());
+                titles = titles.Where(t => t.Genres.Any(g => EF.Functions.ILike(g, genre, "\\")));
+            }
         }
 
-        if (!string.IsNullOrWhiteSpace(filter.Genre))
+        var ordered = Order(titles, filter.Sort, owner);
+        // The EF InMemory test provider cannot translate ILike or array searches.
+        if (filter.HasText && !db.Database.IsNpgsql())
         {
-            var gf = filter.Genre.Trim();
-            query = query.Where(i => i.Genres.Any(g => g.Contains(gf, StringComparison.OrdinalIgnoreCase)));
+            var matches = filter.MatchText(await LoadAsync(ordered, owner, filter.Kind, token), includeDescription: true).ToList();
+            var slice = new MediaPage(page, matches.Count);
+            return new MediaResults(matches.GetRange(slice.Offset, slice.Length), slice, counts);
         }
 
-        if (!string.IsNullOrWhiteSpace(filter.Source))
-        {
-            var sf = filter.Source.Trim();
-            query = query.Where(i =>
-                i.Source.Contains(sf, StringComparison.OrdinalIgnoreCase)
-                || i.Platform.Contains(sf, StringComparison.OrdinalIgnoreCase));
-        }
+        if (filter.Ownership == "all" && !filter.HasText && filter.FromYear is null && filter.ToYear is null)
+            total = counts[filter.Kind];
+        var pagination = new MediaPage(page, total ?? await titles.CountAsync(token));
+        var items = pagination.Length == 0 ? [] :
+            await LoadAsync(ordered.Skip(pagination.Offset).Take(MediaPage.Size), owner, filter.Kind, token);
+        return new MediaResults(items, pagination, counts);
+    }
 
-        var sorted = filter.Sort switch
-        {
-            "title" => query.OrderBy(i => i.Title),
-            "rating" => query.OrderByDescending(i => i.Rating ?? 0).ThenBy(i => i.Title),
-            "hours" => query.OrderByDescending(i => i.TotalHours).ThenByDescending(i => i.EstimatedHours).ThenBy(i => i.Title),
-            "release" => query.OrderByDescending(i => i.ReleaseDate).ThenBy(i => i.Title),
-            _ => query.OrderByDescending(i => i.ReleaseDate).ThenByDescending(i => i.MediaId)
-        };
+    private static string Pattern(string term) => "%" + term.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
 
-        var matches = sorted.ThenBy(i => i.MediaId).ToList();
-        pagination = new MediaPage(page, matches.Count);
-        return new CatalogPage(matches.GetRange(pagination.Offset, pagination.Length), pagination, counts);
+    // Match the display defaults and the flags enum labels used by UnifiedMediaItem.
+    private static IQueryable<Title> MatchText(IQueryable<Title> titles, string term, bool search)
+    {
+        var pattern = Pattern(term);
+        var platforms = Enumerable.Range(1, (int)Enum.GetValues<Platforms>().Aggregate((a, b) => a | b))
+            .Select(value => (Platforms)value)
+            .Where(value => value.ToString().Contains(term, StringComparison.OrdinalIgnoreCase)).ToArray();
+        bool Matches(string value) => value.Contains(term, StringComparison.OrdinalIgnoreCase);
+        var lumina = Matches("Lumina");
+        var pc = Matches("PC");
+        var cinema = Matches("Cinema");
+        var streaming = Matches("Streaming");
+        var anime = Matches("Crunchyroll");
+        return titles.Where(t =>
+            (search && (EF.Functions.ILike(t.Name, pattern, "\\")
+                || (t.Description != null && EF.Functions.ILike(t.Description, pattern, "\\"))
+                || t.Genres.Any(g => EF.Functions.ILike(g, pattern, "\\"))))
+            || EF.Functions.ILike(t.Source, pattern, "\\")
+            || (t is Game && platforms.Contains(((Game)t).Platforms))
+            || (string.IsNullOrWhiteSpace(t.Source) && (
+                (t is Game && (lumina || (pc && ((Game)t).Platforms == default)))
+                || (t is Movie && cinema) || (t is Show && streaming) || (t is Anime && anime))));
+    }
+
+    private static IOrderedQueryable<Title> Order(IQueryable<Title> titles, string sort, string? owner) => sort switch
+    {
+        "title" => titles.OrderBy(t => t.Name).ThenBy(t => t.Id),
+        "release" => titles.OrderBy(t => t.ReleaseDate == null).ThenByDescending(t => t.ReleaseDate).ThenBy(t => t.Name).ThenBy(t => t.Id),
+        "rating" => titles.OrderByDescending(t =>
+            (t is Game ? ((Game)t).MyGames!.Where(x => x.LuminaUserId == owner).Select(x => x.Rating).FirstOrDefault()
+            : t is Movie ? ((Movie)t).MyMovies!.Where(x => x.LuminaUserId == owner).Select(x => x.Rating).FirstOrDefault()
+            : t is Show ? ((Show)t).MySeries!.Where(x => x.LuminaUserId == owner).Select(x => x.Rating).FirstOrDefault()
+            : ((Anime)t).MyAnimes!.Where(x => x.LuminaUserId == owner).Select(x => x.Rating).FirstOrDefault()) ?? 0)
+            .ThenBy(t => t.Name).ThenBy(t => t.Id),
+        // Compare tenths of an hour, including tracked time and episode/movie fallbacks.
+        "hours" => titles.OrderByDescending(t => Math.Round(10 * (
+            t is Game ? ((Game)t).MyGames!.Where(x => x.LuminaUserId == owner)
+                .Select(x => Math.Max(0, x.TimeSpend ?? 0) + (x.MyGameInfo == null ? 0 : Math.Max(0, x.MyGameInfo.TrackedHours))).FirstOrDefault()
+            : t is Movie ? ((Movie)t).MyMovies!.Where(x => x.LuminaUserId == owner)
+                .Select(x => Math.Max(0, x.TimeSpend ?? (x.CurrentWatchTimeMinutes ?? 0) / 60d)).FirstOrDefault()
+            : t is Show ? ((Show)t).MySeries!.Where(x => x.LuminaUserId == owner)
+                .Select(x => Math.Max(0, x.TimeSpend ?? (x.CurrentEpisode ?? 0) * (((Show)t).ExpectedWatchTimePerEpisodeMinutes ?? 0) / 60d)).FirstOrDefault()
+            : ((Anime)t).MyAnimes!.Where(x => x.LuminaUserId == owner)
+                .Select(x => Math.Max(0, x.TimeSpend ?? (x.CurrentEpisode ?? 0) * (((Anime)t).ExpectedWatchTimePerEpisodeMinutes ?? 0) / 60d)).FirstOrDefault())))
+            .ThenByDescending(t => Math.Round(10 * Math.Max(0, t is Game ? ((Game)t).Playtime ?? 0
+                : t is Movie ? (((Movie)t).ExpectedWatchTimeMinutes ?? 0) / 60d
+                : (((Episodic)t).EpisodeCount ?? 0) * (((Episodic)t).ExpectedWatchTimePerEpisodeMinutes ?? 0) / 60d)))
+            .ThenBy(t => t.Name).ThenBy(t => t.Id),
+        _ => titles.OrderBy(t => t.ReleaseDate == null).ThenByDescending(t => t.ReleaseDate).ThenByDescending(t => t.Id)
+    };
+
+    private static async Task<List<UnifiedMediaItem>> LoadAsync(IQueryable<Title> page, string? owner, string kind, CancellationToken token)
+    {
+        // All types share the Media table. Each filtered collection has at most
+        // one entry for this owner, so the joins do not multiply rows.
+        page = page.AsSingleQuery().Include(t => t.Image);
+        if (kind is "all" or "game")
+            page = page.Include(t => ((Game)t).MyGames!.Where(x => x.LuminaUserId == owner)).ThenInclude(x => x.MyGameInfo);
+        if (kind is "all" or "movie")
+            page = page.Include(t => ((Movie)t).MyMovies!.Where(x => x.LuminaUserId == owner));
+        if (kind is "all" or "series")
+            page = page.Include(t => ((Show)t).MySeries!.Where(x => x.LuminaUserId == owner));
+        if (kind is "all" or "anime")
+            page = page.Include(t => ((Anime)t).MyAnimes!.Where(x => x.LuminaUserId == owner));
+
+        var rows = await page.ToListAsync(token);
+        return rows.Select(t => t switch
+        {
+            Game game => UnifiedMediaItem.FromGame(game),
+            Movie movie => UnifiedMediaItem.FromMovie(movie),
+            Show show => UnifiedMediaItem.FromSeries(show),
+            Anime anime => UnifiedMediaItem.FromAnime(anime),
+            _ => throw new InvalidOperationException("Unknown media type.")
+        }).ToList();
     }
 }

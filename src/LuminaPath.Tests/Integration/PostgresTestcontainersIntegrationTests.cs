@@ -3,10 +3,13 @@ using LuminaPath.Core.Enums;
 using LuminaPath.Core.Interfaces;
 using LuminaPath.Core.Mapping;
 using LuminaPath.Core.Models;
+using LuminaPath.Features.Media.Models;
+using LuminaPath.Features.Media.Services;
 using LuminaPath.Infrastructure;
 using LuminaPath.Infrastructure.Services.Application.BackgroundJobs;
 using LuminaPath.Infrastructure.Services.ModelServices;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
@@ -184,8 +187,8 @@ public sealed class PostgresTestcontainersIntegrationTests : IAsyncLifetime
         Assert.Empty(await service.OptionsAsync("other", null, default));
         Assert.Single(await service.OptionsAsync("owner", "GAME 100", default));
         Assert.Single(await service.ReleasesAsync(today, today.AddDays(1), default));
-        var reader = new LuminaPath.Features.Media.Services.CatalogReader(factory);
-        var filter = new LuminaPath.Features.Media.Services.CatalogFilter("all", "mine", null, null, "", "", "", "recent");
+        var reader = new CatalogReader(factory);
+        var filter = new MediaBrowseFilter { Ownership = "mine" };
         var last = await reader.ReadAsync("owner", filter, 3);
         Assert.Equal(5, last.Items.Count);
         Assert.Equal(101, last.Pagination.Total);
@@ -196,6 +199,81 @@ public sealed class PostgresTestcontainersIntegrationTests : IAsyncLifetime
         Assert.Equal(last.Items.Select(i => i.MediaId), beyondLast.Items.Select(i => i.MediaId));
         Assert.Empty((await reader.ReadAsync("other", filter, 1)).Items);
         Assert.Single((await reader.ReadAsync("owner", filter with { Search = "Game 100" }, 1)).Items);
+
+        var commands = 0;
+        var measured = new DbContextOptionsBuilder<LuminaPathDbContext>(_options!)
+            .LogTo(_ => commands++, [RelationalEventId.CommandExecuted]).Options;
+        using var cache = new CatalogPageCache(new CatalogReader(new TestDbContextFactory(measured)),
+            "owner", NullLogger.Instance, TimeProvider.System);
+        var all = new MediaBrowseFilter();
+        var first = await cache.ReadAsync(all, 1);
+        Assert.Equal(2, commands); // Tab totals and one page of full cards.
+        await cache.PrefetchAsync(first.Pagination);
+        Assert.Equal(3, commands);
+        var next = await cache.ReadAsync(all, 2);
+        Assert.Empty(first.Items.Select(i => i.MediaId).Intersect(next.Items.Select(i => i.MediaId)));
+        Assert.Same(first, await cache.ReadAsync(all, 1));
+        Assert.Equal(3, commands); // Both navigations were served from memory.
+        await cache.ReadAsync(all, 3);
+        Assert.Equal(4, commands); // Direct jump reuses totals.
+    }
+
+    [PostgresFact]
+    public async Task CatalogReader_FiltersMixedMediaAndOrdersByTheCurrentUsersDisplayedValues()
+    {
+        await using (var db = new LuminaPathDbContext(_options!))
+        {
+            foreach (var id in new[] { "owner", "other" })
+                db.Users.Add(new LuminaPath.Infrastructure.Identity.LuminaUser { Id = id, UserName = id });
+            var game = new Game
+            {
+                Name = "Quest", Description = "100%_complete", Genres = ["Action RPG"],
+                Platforms = Platforms.Playstation5 | Platforms.PC, Source = "Steam",
+                Dlcs = [new Game { Name = "Bonus" }]
+            };
+            db.MyGames.Add(new MyGame
+            {
+                Game = game, LuminaUserId = "owner", TimeSpend = 1, Rating = 5,
+                MyGameInfo = new LuminaPath.Core.Models.ThirdParty.MyGameInfo { TrackedHours = 3 }
+            });
+            db.MyGames.Add(new MyGame { Game = game, LuminaUserId = "other", TimeSpend = 50, Rating = 10 });
+            db.MyMovies.Add(new MyMovie
+            {
+                Movie = new Movie { Name = "Film", Source = "" }, LuminaUserId = "owner",
+                CurrentWatchTimeMinutes = 90, Rating = 9
+            });
+            db.MySeries.Add(new MySeries
+            {
+                Series = new Series { Name = "Show", ExpectedWatchTimePerEpisodeMinutes = 60, EpisodeCount = 6 },
+                CurrentEpisode = 3, LuminaUserId = "owner", Rating = 7
+            });
+            db.MyAnimes.Add(new MyAnime
+            {
+                Anime = new Anime { Name = "Anime", ExpectedWatchTimePerEpisodeMinutes = 30, EpisodeCount = 7 },
+                CurrentEpisode = 4, LuminaUserId = "owner", Rating = 8
+            });
+            db.Movies.Add(new Movie { Name = "100abcXcomplete" });
+            await db.SaveChangesAsync();
+        }
+
+        var reader = new CatalogReader(new TestDbContextFactory(_options!));
+        var mine = new MediaBrowseFilter { Ownership = "mine" };
+        var page = await reader.ReadAsync("owner", mine with { Sort = "hours" }, 1);
+        Assert.Equal(5, page.Counts["all"]);
+        Assert.Equal(1, page.Counts["game"]);
+        Assert.Equal([4d, 3d, 2d, 1.5d], page.Items.Select(i => i.TotalHours));
+        var ratings = await reader.ReadAsync("owner", mine with { Sort = "rating" }, 1);
+        Assert.Equal([9, 8, 7, 5], ratings.Items.Select(i => (int)i.Rating!));
+        var other = await reader.ReadAsync("other", mine, 1);
+        Assert.Equal(50, Assert.Single(other.Items).TotalHours);
+        var free = await reader.ReadAsync("owner", mine with { Ownership = "unowned" }, 1);
+        Assert.Equal("100abcXcomplete", Assert.Single(free.Items).Title);
+        var search = new MediaBrowseFilter { Search = "100%_COMPLETE" };
+        Assert.Equal("Quest", Assert.Single((await reader.ReadAsync("owner", search, 1)).Items).Title);
+        var filters = mine with { Kind = "game", Search = "steam", Source = "station5", Genre = "rpg" };
+        Assert.Equal("Quest", Assert.Single((await reader.ReadAsync("owner", filters, 1)).Items).Title);
+        var movie = await reader.ReadAsync("owner", mine with { Source = "cinema" }, 1);
+        Assert.Equal("Film", Assert.Single(movie.Items).Title);
     }
 
     [PostgresFact]

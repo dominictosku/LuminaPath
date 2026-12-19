@@ -40,14 +40,14 @@ namespace LuminaPath.Infrastructure.Services.ModelServices.Base
             return await QueryDefaultIncludes(query).ToListAsync();
         }
 
-        public async Task<List<TEntity>> GetMyMedia(string UserId, Expression<Func<TEntity, bool>>? filter = null)
+        public async Task<List<TEntity>> GetMyMedia(string UserId, Expression<Func<TEntity, bool>>? filter = null, CancellationToken cancellationToken = default)
         {
-            await using var context = await GetDbContextAsync();
+            await using var context = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
             IQueryable<TEntity> entities = GetEntities(context).AsNoTracking();
             entities = entities.Where(g => g.LuminaUserId == UserId);
             entities = QueryDefaultIncludes(entities);
             entities = PrepareEntity(entities, filter, DefaultOrderBy);
-            return await entities.ToListAsync();
+            return await entities.ToListAsync(cancellationToken);
         }
 
         public virtual async Task<PaginatedList<TEntity>> GetAllPaginated(

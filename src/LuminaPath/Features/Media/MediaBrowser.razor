@@ -1,0 +1,149 @@
+@using LuminaPath.Infrastructure.Services
+@using LuminaPath.Features.Media.Services
+@inherits UnifiedMediaPageBase
+@implements IDisposable
+@inject ExcelService ExcelService
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+@inject ICatalogReader Reader
+@inject ILogger<MediaBrowser> Logger
+
+<section class="view active" aria-busy="@(_loading ? "true" : "false")">
+    <PageIntro Title="@(IsLibrary ? "Library" : "Discover")">
+        @if (IsLibrary)
+        {
+            <div class="intro-actions">
+                <button class="btn btn-ghost" type="button" @onclick="ExportLibraryAsync" disabled="@_exporting">
+                    ↓ @(_exporting ? "Exporting…" : "Export library")
+                </button>
+                <button class="btn btn-primary" type="button" @onclick="@(() => OpenCreateLibraryEntryDialogAsync(_filter.Kind))">
+                    + Add @KindLabel
+                </button>
+            </div>
+        }
+        else if (CanUserEdit)
+        {
+            <div class="intro-actions">
+                <button class="btn btn-primary" type="button" @onclick="@(() => OpenCreateCatalogEntryDialogAsync(_filter.Kind))">
+                    + Create @KindLabel
+                </button>
+            </div>
+        }
+    </PageIntro>
+
+    <MediaFilterBar IsLibrary="IsLibrary" Filter="_filter" FilterChanged="ChangeFilterAsync"
+                    ViewMode="@_viewMode" ViewModeChanged="HandleViewModeChanged"
+                    SearchPlaceholder="@(IsLibrary ? "Filter titles, genres, platforms…" : "Search catalog…")"
+                    TabsAriaLabel="@($"{Label} media type")" TabCounts="_results?.Counts" />
+
+    @if (_library is not null && _results?.Pagination.Total > 0)
+    {
+        <details class="library-summary">
+            <summary>Library summary</summary>
+            <section class="stats" aria-label="Library summary">
+                <div class="stat">
+                    <span>Matching titles</span>
+                    <strong>@_results.Pagination.Total</strong>
+                    <small class="up">@_library.Active active right now</small>
+                </div>
+                <div class="stat">
+                    <span>Manual time logged</span>
+                    <strong>@($"{_library.ManualHours}h")</strong>
+                    <small>Personal sessions &amp; episodes</small>
+                </div>
+                <div class="stat">
+                    <span>Imported playtime</span>
+                    <strong>@($"{_library.TrackedHours}h")</strong>
+                    <small class="up">Steam &amp; PlayStation sync</small>
+                </div>
+                <div class="stat">
+                    <span>Completed stories</span>
+                    <strong>@_library.Completed</strong>
+                    <small>Finished in this view</small>
+                </div>
+            </section>
+        </details>
+    }
+
+    @if (_failed)
+    {
+        <div role="alert">
+            Couldn’t load these titles.
+            <button type="button" class="btn btn-ghost" @onclick="RetryAsync">Try again</button>
+        </div>
+    }
+    @if (_results is null)
+    {
+        @if (_loading)
+        {
+            <div class="empty-state">
+                <strong>@(IsLibrary ? "Loading your library…" : "Loading catalog…")</strong>
+                <span>@(IsLibrary ? "Fetching your games, movies, series, and anime." : "Fetching available titles.")</span>
+            </div>
+        }
+    }
+    else
+    {
+        <MediaPager Page="_results.Pagination" PageChanged="ChangePageAsync" Busy="_loading" Label="@($"{Label} pages")" />
+
+        @if (_results.Items.Count == 0)
+        {
+            <div class="empty-state">
+                <strong>@(_results.Counts["all"] > 0 ? "No titles match your filters" :
+                    IsLibrary ? "Your library is empty" : "The catalog is empty")</strong>
+                @if (IsLibrary)
+                {
+                    <p style="margin:6px 0 14px">Add a title to start tracking your library or adjust your filters.</p>
+                    <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+                        <button class="btn btn-primary" type="button" @onclick="@(() => OpenCreateLibraryEntryDialogAsync(_filter.Kind))">
+                            + Add @KindLabel
+                        </button>
+                        <a class="btn btn-ghost" href="catalog">Explore catalog →</a>
+                    </div>
+                }
+                else
+                {
+                    <p style="margin:6px 0 14px">Try switching media tabs or broadening your search.</p>
+                    @if (CanUserEdit)
+                    {
+                        <button class="btn btn-primary" type="button" @onclick="@(() => OpenCreateCatalogEntryDialogAsync(_filter.Kind))">
+                            + Create @KindLabel
+                        </button>
+                    }
+                }
+            </div>
+        }
+        else if (_viewMode == "table")
+        {
+            <MediaTable Items="_results.Items" IsLibrary="IsLibrary" CanUserEdit="CanUserEdit"
+                        OnSelect="OpenDetail" OnAddToLibrary="HandleAddToLibraryAsync" />
+        }
+        else
+        {
+            <div class="browse-grid">
+                @foreach (var item in _results.Items)
+                {
+                    <MediaCard Item="item" OnSelect="OpenDetail" />
+                }
+            </div>
+        }
+
+        <MediaPager Page="_results.Pagination" PageChanged="ChangePageAsync" Busy="_loading" Label="@($"{Label} pages")" Bottom="true" />
+    }
+</section>
+
+<MediaDetailDialog Item="@ActiveDetailItem"
+                   IsAuthenticated="@(!string.IsNullOrWhiteSpace(UserId))"
+                   CanUserEdit="@CanUserEdit"
+                   Busy="@IsDetailBusy"
+                   OnClose="CloseDetail"
+                   OnAddToLibrary="HandleAddToLibraryAsync"
+                   OnRemoveFromLibrary="HandleRemoveFromLibraryAsync"
+                   OnUpdateGameStatus="HandleUpdateGameStatusAsync"
+                   OnUpdateMediaStatus="HandleUpdateMediaStatusAsync"
+                   OnUpdateRating="HandleUpdateRatingAsync"
+                   OnLogSession="HandleLogSessionAsync"
+                   OnEditLibraryEntry="OpenEditLibraryEntryDialogAsync"
+                   OnEditCatalogEntry="OpenEditCatalogEntryDialogAsync"
+                   OnDeleteCatalogEntry="HandleDeleteCatalogEntryAsync"
+                   OnRefreshMetadata="HandleRefreshGameMetadataAsync" />

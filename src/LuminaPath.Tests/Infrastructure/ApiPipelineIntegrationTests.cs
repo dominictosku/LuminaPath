@@ -139,6 +139,15 @@ public sealed class ApiPipelineIntegrationTests(LuminaPathWebApplicationFactory 
             Assert.Equal(1, table.Split("media-table-row").Length - 1);
             Assert.Contains($"{prefix}-001", table);
             Assert.DoesNotContain("pagination-bar", table);
+
+            var movies = await client.GetStringAsync($"/{route}?type=movies&q={prefix}");
+            Assert.Contains("No titles match your filters", movies);
+            Assert.DoesNotContain("media-card tilt", movies);
+            var legacy = route == "library" ? "MyGames" : "Games";
+            var games = await client.GetStringAsync($"/Media/{legacy}?q={prefix}-001");
+            Assert.Contains($"{prefix}-001", games);
+            Assert.Contains("aria-pressed=\"true\"", games);
+            Assert.Contains(route == "library" ? "Filter by status" : "Search catalog", games);
         }
     }
 
