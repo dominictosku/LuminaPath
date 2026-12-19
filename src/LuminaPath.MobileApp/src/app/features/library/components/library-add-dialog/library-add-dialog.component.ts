@@ -48,12 +48,20 @@ export class LibraryAddDialogComponent {
   private readonly modal = viewChild(IonModal);
   readonly details = output<MediaItem>();
 
-  async openDetails(): Promise<void> {
-    const game = this.selectedGame();
-    if (!game || this.isSaving()) return;
-    const dismissed = await this.modal()?.dismiss();
-    if (dismissed) this.details.emit(game);
+  openDetails(): void {
+    if (!this.selectedGame() || this.isSaving()) return;
+    void this.modal()?.dismiss(undefined, 'details');
   }
+
+  onDidDismiss(event: CustomEvent<{ role?: string }>): void {
+    if (event.target !== event.currentTarget) return;
+    const game = this.selectedGame();
+    // A normal dismissal clears the edit URL. Switching to details owns
+    // that navigation itself, so only emit one of the two actions.
+    if (event.detail.role === 'details' && game) this.details.emit(game);
+    else this.dismiss.emit();
+  }
+
   readonly dismiss = output<void>();
   readonly canDismiss = () => !this.isSaving();
   readonly submitted = output<void>();

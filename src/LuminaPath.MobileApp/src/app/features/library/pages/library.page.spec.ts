@@ -623,6 +623,21 @@ describe('LibraryPage', () => {
     expect(component.isAddDialogOpen).toBe(false);
   });
 
+  it('replaces a tracking link with details in one navigation', async () => {
+    await configure(of(pageOf([])));
+    const game = makeGame({ id: 42, libraryEntry: makeEntry({ id: 8 }) });
+    mediaLibrary.get.mockReturnValue(of(game));
+    fixture.detectChanges();
+    queryParams.next(convertToParamMap({ mediaKind: 'games', editMediaId: '42' }));
+    await flushMicrotasks();
+    component.openDetails(game);
+    expect(component.isAddDialogOpen).toBe(false);
+    expect(component.selectedGame).toBeNull();
+    expect(router.navigate).toHaveBeenCalledExactlyOnceWith(['/library'], {
+      queryParams: { mediaKind: 'games', mediaId: 42, editMediaId: null }, queryParamsHandling: 'merge', replaceUrl: true,
+    });
+  });
+
   it('ignores a tracking response after browser Back', async () => {
     await configure(of(pageOf([])));
     const response = new Subject<MediaItem>();
@@ -644,7 +659,7 @@ describe('LibraryPage', () => {
     const calls = mediaLibrary.getAll.mock.calls.length;
     component.openDetails(makeGame({ id: 42, name: 'Hades' }));
     expect(router.navigate).toHaveBeenCalledWith(['/library'], {
-      queryParams: { mediaKind: 'games', mediaId: 42 }, queryParamsHandling: 'merge',
+      queryParams: { mediaKind: 'games', mediaId: 42, editMediaId: null }, queryParamsHandling: 'merge', replaceUrl: false,
     });
     queryParams.next(convertToParamMap({ mediaKind: 'games', mediaId: '42' }));
     fixture.detectChanges();
@@ -665,7 +680,7 @@ describe('LibraryPage', () => {
     component.onDetailModalDismiss();
     expect(component.activeDetail()).toBeNull();
     expect(router.navigate).toHaveBeenCalledWith(['/library'], {
-      queryParams: { mediaKind: null, mediaId: null }, queryParamsHandling: 'merge', replaceUrl: true,
+      queryParams: { mediaKind: null, mediaId: null, editMediaId: null }, queryParamsHandling: 'merge', replaceUrl: true,
     });
   });
 
@@ -676,7 +691,9 @@ describe('LibraryPage', () => {
     const outer = document.createElement('div');
     const editor = document.createElement('div');
     outer.append(editor);
+    outer.addEventListener('willDismiss', event => component.onDetailModalWillDismiss(event));
     outer.addEventListener('didDismiss', event => component.onDetailModalDismiss(event));
+    editor.dispatchEvent(new Event('willDismiss', { bubbles: true }));
     editor.dispatchEvent(new Event('didDismiss', { bubbles: true }));
     expect(component.activeDetail()).toEqual({ kind: 'games', id: 42 });
     expect(component.isDetailOpen()).toBe(true);

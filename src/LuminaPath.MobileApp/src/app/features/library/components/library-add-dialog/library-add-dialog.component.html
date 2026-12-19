@@ -1,4 +1,4 @@
-<ion-modal class="add-game-modal" [isOpen]="isOpen()" [canDismiss]="canDismiss" (didDismiss)="dismiss.emit()" aria-label="Library entry">
+<ion-modal class="add-game-modal" [isOpen]="isOpen()" [canDismiss]="canDismiss" (didDismiss)="onDidDismiss($event)" aria-label="Library entry">
   <ng-template>
     @if (selectedGame(); as game) {
       <form class="media-dialog" #editorForm="ngForm" (ngSubmit)="editorForm.valid && !isSaving() && submitted.emit()">

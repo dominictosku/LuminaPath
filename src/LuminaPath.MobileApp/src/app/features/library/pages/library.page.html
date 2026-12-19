@@ -312,6 +312,7 @@
   class="media-detail-modal"
   [isOpen]="isDetailOpen()"
   [canDismiss]="true"
+  (willDismiss)="onDetailModalWillDismiss($event)"
   (didDismiss)="onDetailModalDismiss($event)"
   aria-label="Media details">
   <ng-template>

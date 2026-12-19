@@ -247,6 +247,50 @@ test.describe('LuminaPath smoke E2E', () => {
     expect(summaries).toBe(1);
   });
 
+  async function mockOwnedGame(page: Page) {
+    const owned = { ...game, myGames: { id: 8, status: 1, gameId: 1 } };
+    await page.route('**/api/games?*', route => route.fulfill({ json: mediaPage([owned]) }));
+    await page.route('**/api/games/1', route => route.fulfill({ json: owned }));
+    await page.route('**/api/gamingsessions/forecast/8', route => route.fulfill({ status: 204 }));
+    await page.route('**/api/mygames/8/achievements', route => route.fulfill({ json: [] }));
+  }
+
+  for (const viaLink of [false, true]) {
+    test('opens full details from ' + (viaLink ? 'a tracking link' : 'the Library editor'), async ({ page }) => {
+      await mockOwnedGame(page);
+      await page.goto(viaLink ? '/library?mediaKind=games&editMediaId=1' : '/library');
+      const details = page.locator('app-my-game-details');
+      for (let i = 0; i < 2; i++) {
+        if (!viaLink || i) await page.getByRole('button', { name: 'Edit tracking for Star Trail' }).click();
+        await page.getByRole('button', { name: 'Full details' }).click();
+        await expect(page).toHaveURL('/library?mediaKind=games&mediaId=1');
+        await expect(details.locator('ion-title').first()).toHaveText('Star Trail');
+        await expect(page.locator('ion-modal.add-game-modal.show-modal')).toHaveCount(0);
+        if (i === 0) await details.getByRole('button', { name: 'Close', exact: true }).click();
+        else await page.keyboard.press('Escape');
+        await expect(details).toHaveCount(0);
+        await expect(page).toHaveURL('/library');
+      }
+    });
+  }
+
+  test('keeps full details open when returning during the close animation', async ({ page }) => {
+    await mockOwnedGame(page);
+    await page.goto('/library');
+    await page.getByRole('button', { name: 'Open Star Trail' }).click();
+    const details = page.locator('app-my-game-details');
+    await expect(details.locator('ion-title').first()).toHaveText('Star Trail');
+    await page.evaluate(() => new Promise<void>(resolve => {
+      document.addEventListener('ionModalWillDismiss', () => history.forward(), { once: true });
+      document.addEventListener('ionModalDidDismiss', () => resolve(), { once: true });
+      history.back();
+    }));
+    await expect(details.locator('ion-title').first()).toHaveText('Star Trail');
+    await expect(page).toHaveURL('/library?mediaKind=games&mediaId=1');
+    await details.getByRole('button', { name: 'Close', exact: true }).click({ timeout: 4000 });
+    await expect(details).toHaveCount(0);
+  });
+
   test('adds and updates a library entry', async ({ page }) => {
     let entry: Record<string, unknown> | null = null;
     await page.route('**/api/games?*', route => route.fulfill({ json: mediaPage([{ ...game, myGames: entry }]) }));

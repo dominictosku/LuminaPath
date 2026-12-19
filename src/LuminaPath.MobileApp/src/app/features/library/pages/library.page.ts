@@ -337,8 +337,10 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
       const kind = params.get('mediaKind');
       const id = Number(params.get('mediaId'));
       const editId = Number(params.get('editMediaId'));
-      if (kind && Number.isInteger(editId) && editId > 0) {
-        void this.openTrackingEditor(kind, editId);
+      const mode = this.mediaOptions.find((option) => option.id === kind);
+      const hasDetail = Number.isInteger(id) && id > 0;
+      if (mode && !hasDetail && Number.isInteger(editId) && editId > 0) {
+        void this.openTrackingEditor(mode, editId);
       } else {
         ++this.editRevision;
         if (this.routeEditorOpen) {
@@ -347,8 +349,7 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
           this.selectedGame = null;
         }
       }
-      const mode = this.mediaOptions.find((option) => option.id === kind);
-      if (mode && Number.isInteger(id) && id > 0) {
+      if (mode && hasDetail) {
         this.mediaModeService.select(mode.id);
         this.activeDetail.set({ kind: mode.id, id });
         this.isDetailOpen.set(true);
@@ -633,9 +634,7 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
     void this.router.navigate(['/discover']);
   }
 
-  private async openTrackingEditor(kind: string, id: number): Promise<void> {
-    const mode = this.mediaOptions.find((option) => option.id === kind);
-    if (!mode) return;
+  private async openTrackingEditor(mode: MediaModeOption, id: number): Promise<void> {
     const revision = ++this.editRevision;
     this.routeEditorOpen = true;
     this.mediaModeService.select(mode.id);
@@ -673,9 +672,12 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
 
   openDetails(game: MediaItem): void {
     if (this.isAdding(game)) return;
+    this.isAddDialogOpen = false;
+    this.selectedGame = null;
     void this.router.navigate([this.isDiscover ? '/discover' : '/library'], {
-      queryParams: { mediaKind: game.kind, mediaId: game.id },
+      queryParams: { mediaKind: game.kind, mediaId: game.id, editMediaId: null },
       queryParamsHandling: 'merge',
+      replaceUrl: this.route?.snapshot.queryParamMap.has('editMediaId'),
     });
   }
 
@@ -684,20 +686,22 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
     this.clearDetailRoute();
   }
 
-  onDetailModalDismiss(event?: Event): void {
+  onDetailModalWillDismiss(event: Event): void {
     // Ionic overlay events bubble. Dismissing the nested catalog editor
     // must never dismiss its parent detail overlay or reset the URL.
+    if (event.target !== event.currentTarget || !this.isDetailOpen()) return;
+    this.closeDetails();
+  }
+
+  onDetailModalDismiss(event?: Event): void {
     if (event && event.target !== event.currentTarget) return;
-    this.isDetailOpen.set(false);
-    this.activeDetail.set(null);
-    if (this.route?.snapshot.queryParamMap.has('mediaId')) {
-      this.clearDetailRoute();
-    }
+    // A newer navigation can reopen details during the exit animation.
+    if (!this.isDetailOpen()) this.activeDetail.set(null);
   }
 
   private clearDetailRoute(): void {
     void this.router.navigate([this.isDiscover ? '/discover' : '/library'], {
-      queryParams: { mediaKind: null, mediaId: null },
+      queryParams: { mediaKind: null, mediaId: null, editMediaId: null },
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });
