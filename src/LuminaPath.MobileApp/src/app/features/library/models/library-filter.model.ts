@@ -1,4 +1,4 @@
-export type ViewMode = 'grid' | 'list';
+export type ViewMode = 'grid' | 'list' | 'table';
 export type OwnershipFilter = 'all' | 'mine' | 'catalog';
 export type ReleaseDateFilter = 'all' | 'released' | 'upcoming' | 'this-year' | 'last-year' | 'custom';
 export type SortMode = 'title' | 'priority-asc' | 'priority-desc' | 'release-desc' | 'release-asc' | 'rating-desc' | 'remaining-asc' | 'recently-added' | 'best-finish' | 'tracked-desc';

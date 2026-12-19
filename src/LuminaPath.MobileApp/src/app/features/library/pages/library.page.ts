@@ -42,6 +42,7 @@ import { MediaLibraryForm } from '../models/media-library-form.model';
 import { MediaLibraryViewService } from '../services/media-library-view.service';
 import { GameStatus } from '../models/library-status.model';
 import { LibraryCardComponent } from '../components/library-card/library-card.component';
+import { LibraryTableComponent } from '../components/library-table/library-table.component';
 import { LibraryListRowComponent } from '../components/library-list-row/library-list-row.component';
 import { LibraryHeroComponent } from '../components/library-hero/library-hero.component';
 import { LibraryToolbarComponent } from '../components/library-toolbar/library-toolbar.component';
@@ -66,10 +67,12 @@ import {
 } from '../models/library-filter.model';
 import { LibraryFilterPresetService } from '../services/library-filter-preset.service';
 import { buildPageFilter } from '../domain/library-filter.helpers';
-import { LIBRARY_LIST_ROW_HEIGHT, LIBRARY_LIST_ROW_STRIDE } from '../domain/library-virtual-list';
+import { LIBRARY_LIST_ROW_STRIDE } from '../domain/library-virtual-list';
 import { LibraryVirtualScroll } from '../services/library-virtual-scroll';
 import { LibraryBulkActions } from '../services/library-bulk-actions';
 import { LibraryCatalogCreator } from '../services/library-catalog-creator';
+
+const LIBRARY_LAYOUT_KEY = 'luminapath.library.layout';
 
 export interface ActiveMediaDetail {
   kind: 'games' | 'movies' | 'series' | 'animes';
@@ -95,6 +98,7 @@ export interface ActiveMediaDetail {
     IonSkeletonText,
     LibraryCardComponent,
     LibraryListRowComponent,
+    LibraryTableComponent,
     LibraryHeroComponent,
     LibraryToolbarComponent,
     LibraryAddDialogComponent,
@@ -149,14 +153,30 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
   smartFilter: SmartFilter = 'none';
   presetName = '';
   savedPresets: LibraryFilterPreset[] = [];
-  totalGames = 0;
   ownedGames = 0;
   playingGames = 0;
   remainingHours: number | null = null;
   shortGameCount = 0;
   abandonedGameCount = 0;
   nextBestGame: MediaItem | null = null;
-  viewMode: ViewMode = 'grid';
+  private readonly layout = signal<ViewMode>(this.initialLayout());
+  get viewMode(): ViewMode { return this.layout(); }
+  set viewMode(value: ViewMode) {
+    this.layout.set(value);
+    if (!this.isDiscover) {
+      try { localStorage.setItem(LIBRARY_LAYOUT_KEY, value); } catch { /* Storage may be disabled. */ }
+    }
+  }
+
+  private initialLayout(): ViewMode {
+    if (this.isDiscover) return 'grid';
+    try {
+      const saved = localStorage.getItem(LIBRARY_LAYOUT_KEY);
+      if (saved === 'list' || saved === 'table') return saved;
+    } catch { /* Use the default layout. */ }
+    return 'grid';
+  }
+
   isLoading = true;
   isLoadingMore = false;
   exportState: 'idle' | 'working' = 'idle';
@@ -179,22 +199,16 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
 
   private readonly pageSize = 24;
 
-  // ----- Virtual list (single-column "list" view only) -----------------------
-  // Grid view keeps the original DOM-for-everything render path because its
-  // density (2-4 columns) means item-count is naturally lower for the same
-  // scroll length. List view is where huge libraries (~500+ rows) cause real
-  // jank, so it's where we virtualise. The windowing math/state lives in
-  // LibraryVirtualScroll; this component owns the DOM wiring it needs.
-  /** Exposed for the template's `[style.top.px]` math. */
+  // The list and table share the same viewport, with different row heights.
   protected readonly listRowStride = LIBRARY_LIST_ROW_STRIDE;
-  protected readonly listRowHeight = LIBRARY_LIST_ROW_HEIGHT;
-  protected readonly scroll = new LibraryVirtualScroll(this.filteredGames);
+  protected readonly scroll = new LibraryVirtualScroll(this.filteredGames, () => this.viewMode === 'table');
 
   private readonly contentRef = viewChild<IonContent>(IonContent);
   private readonly listAnchorRef = viewChild<ElementRef<HTMLElement>>('listAnchor');
 
   private readonly handleResize = () => {
     this.scroll.syncViewportHeight();
+    void this.measureListAnchor();
     this.cdr.markForCheck();
   };
 
@@ -254,8 +268,8 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
     // — can shift its Y between empty/non-empty states).
     effect(() => {
       const anchor = this.listAnchorRef();
-      const _ = this.filteredGames();
-      void _;
+      this.filteredGames();
+      void this.bulk.selectionMode;
       if (anchor) {
         // Defer to the next microtask so the DOM is committed before we
         // read offsetTop / getBoundingClientRect.
@@ -345,6 +359,7 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
       if (!scrollEl) return;
       const anchorRect = anchor.getBoundingClientRect();
       const scrollRect = scrollEl.getBoundingClientRect();
+      this.scroll.onScroll(scrollEl.scrollTop);
       this.scroll.setOffsetTop(anchorRect.top - scrollRect.top + scrollEl.scrollTop);
     } catch {
       // getScrollElement can reject pre-hydration in tests — non-fatal,
@@ -415,7 +430,9 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
     this.refreshLibraryIntelligence();
     this.filteredGames.set(this.ownershipFilter === 'mine'
       ? this.games.filter((item) => item.libraryEntry != null) : this.games);
-    this.bulk.prune();
+    // Prune on data changes only. Reading selection in the store effect would
+    // re-run it every time pruning replaces the selected ID set.
+    untracked(() => this.bulk.prune());
   }
 
   clearFilters(apply = true) {
@@ -682,8 +699,14 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
     return this.mediaView.statusOptions(this.mediaMode);
   }
 
+  get resultCount(): number | null {
+    // Older offline snapshots lack a total. Only infer it for a complete list.
+    return this.mediaStore.totalCount() ?? (this.hasMorePages || !this.currentPage ? null : this.filteredGames().length);
+  }
+
   get resultTitle(): string {
-    return this.mediaView.resultTitle(this.filteredGames().length, this.mediaMode);
+    const count = this.resultCount;
+    return count === null ? this.mediaMode.label : this.mediaView.resultTitle(count, this.mediaMode);
   }
 
   get emptyTitle(): string {
@@ -692,7 +715,6 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
 
   private refreshLibraryIntelligence(): void {
     const summary = this.libraryIntelligence.summarize(this.games, this.mediaMode);
-    this.totalGames = summary.totalGames;
     this.ownedGames = summary.ownedGames;
     this.playingGames = summary.playingGames;
     this.remainingHours = summary.remainingHours;

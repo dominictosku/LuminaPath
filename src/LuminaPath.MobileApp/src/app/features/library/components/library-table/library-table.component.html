@@ -1,0 +1,58 @@
+@let mode = mediaMode();
+@let rows = window();
+@let games = view.isGamesMode(mode);
+<div class="table-scroll" role="region" tabindex="0" [attr.aria-label]="mode.label + ' in your library'">
+  <table [attr.aria-label]="mode.label" [attr.aria-rowcount]="1 + rows.totalHeight / rowHeight"
+         [style.--row-height.px]="rowHeight">
+    <thead>
+      <tr aria-rowindex="1">
+        <th scope="col" class="title">Title</th>
+        <th scope="col">Status</th>
+        <th scope="col">Priority</th>
+        <th scope="col">{{ games ? 'Playtime' : 'Progress' }}</th>
+        <th scope="col">Rating</th>
+        @if (games) { <th scope="col">Platform</th> }
+        <th scope="col">Released</th>
+        <th scope="col" class="action">{{ bulk.selectionMode ? 'Select' : 'Edit' }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      @if (rows.start > 0) {
+        <tr class="spacer" aria-hidden="true"><td [attr.colspan]="games ? 8 : 7" [style.height.px]="rows.start * rowHeight"></td></tr>
+      }
+      @for (item of items(); track item.id; let i = $index) {
+        @let selected = bulk.isSelected(item);
+        <tr [class.selected]="selected" [attr.aria-rowindex]="rows.start + i + 2">
+          <th scope="row" class="title">
+            <button type="button" class="open" [disabled]="savingId() === item.id"
+              [attr.aria-label]="(bulk.selectionMode ? (selected ? 'Deselect ' : 'Select ') : 'Open details for ') + item.name"
+              (click)="bulk.selectionMode ? bulk.toggleItemSelection(item) : details.emit(item)">
+              <img [src]="imageFor(item.image)" alt="" loading="lazy" decoding="async" />
+              <span><strong>{{ item.name }}</strong><small>{{ item.genre }}</small></span>
+            </button>
+          </th>
+          <td>{{ view.statusLabel(item, mode) }}</td>
+          <td><app-media-priority-badge [value]="item.libraryEntry?.priority" /></td>
+          <td>{{ view.isEpisodeMode(mode) ? view.episodeLabel(item, mode) : view.playedLabel(item, mode) }}</td>
+          <td>{{ item.libraryEntry?.rating ? item.libraryEntry?.rating + '/10' : '—' }}</td>
+          @if (games) { <td>{{ view.platformLabel(item.platforms) }}</td> }
+          <td>{{ view.releaseLabel(item) }}</td>
+          <td class="action">
+            @if (bulk.selectionMode) {
+              <input type="checkbox" [checked]="selected" [attr.aria-label]="'Select ' + item.name"
+                     (change)="bulk.toggleItemSelection(item)" />
+            } @else {
+              <button type="button" class="edit" [disabled]="savingId() === item.id"
+                      [attr.aria-label]="'Edit tracking for ' + item.name" (click)="edit.emit(item)">
+                <ion-icon name="create-outline" aria-hidden="true" />
+              </button>
+            }
+          </td>
+        </tr>
+      }
+      @if (rows.end * rowHeight < rows.totalHeight) {
+        <tr class="spacer" aria-hidden="true"><td [attr.colspan]="games ? 8 : 7" [style.height.px]="rows.totalHeight - rows.end * rowHeight"></td></tr>
+      }
+    </tbody>
+  </table>
+</div>

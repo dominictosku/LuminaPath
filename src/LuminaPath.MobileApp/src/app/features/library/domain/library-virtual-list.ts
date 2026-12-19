@@ -1,3 +1,4 @@
+export const LIBRARY_TABLE_ROW_HEIGHT = 72;
 export const LIBRARY_LIST_ROW_HEIGHT = 96;
 export const LIBRARY_LIST_ROW_GAP = 10;
 export const LIBRARY_LIST_ROW_STRIDE = LIBRARY_LIST_ROW_HEIGHT + LIBRARY_LIST_ROW_GAP;
@@ -15,14 +16,14 @@ export type LibraryListWindowInput = {
   scrollTop: number;
   viewportHeight: number;
   offsetTop: number;
+  table?: boolean;
 };
 
 export function computeLibraryListWindow(input: LibraryListWindowInput): LibraryListWindow {
   const total = input.totalItems;
-  const totalHeight =
-    total === 0
-      ? 0
-      : total * LIBRARY_LIST_ROW_HEIGHT + (total - 1) * LIBRARY_LIST_ROW_GAP;
+  const stride = input.table ? LIBRARY_TABLE_ROW_HEIGHT : LIBRARY_LIST_ROW_STRIDE;
+  const gap = input.table ? 0 : LIBRARY_LIST_ROW_GAP;
+  const totalHeight = Math.max(0, total * stride - gap);
 
   if (total === 0) {
     return { start: 0, end: 0, totalHeight };
@@ -40,11 +41,11 @@ export function computeLibraryListWindow(input: LibraryListWindowInput): Library
   const endY = startY + input.viewportHeight;
   const start = Math.max(
     0,
-    Math.floor(startY / LIBRARY_LIST_ROW_STRIDE) - LIBRARY_LIST_BUFFER_ROWS,
+    Math.floor(startY / stride) - LIBRARY_LIST_BUFFER_ROWS,
   );
   const end = Math.min(
     total,
-    Math.ceil(endY / LIBRARY_LIST_ROW_STRIDE) + LIBRARY_LIST_BUFFER_ROWS,
+    Math.ceil(endY / stride) + LIBRARY_LIST_BUFFER_ROWS,
   );
 
   return { start, end, totalHeight };

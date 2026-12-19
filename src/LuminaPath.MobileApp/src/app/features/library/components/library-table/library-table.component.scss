@@ -1,0 +1,65 @@
+:host { display: block; }
+.table-scroll {
+  overflow-x: auto;
+  border-radius: var(--app-panel-radius);
+  border: 1px solid var(--collection-line);
+  background: var(--collection-surface);
+}
+table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  white-space: nowrap;
+  color: var(--collection-text);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+th, td { padding: 0 14px; text-align: left; }
+thead th {
+  height: 44px;
+  font-weight: 650;
+  font-size: 12px;
+  color: var(--collection-muted);
+  background: var(--app-field);
+}
+tbody tr:not(.spacer) > * {
+  height: var(--row-height);
+  border-top: 1px solid var(--collection-line);
+}
+.spacer td { padding: 0; }
+tbody tr:hover, .selected { background: var(--app-theme-accent-soft); }
+button {
+  display: flex;
+  align-items: center;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+}
+.open { gap: 12px; text-align: left; width: 100%; min-height: 48px; }
+.open img { width: 34px; height: 48px; object-fit: cover; border-radius: 5px; }
+.open span { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; width: clamp(140px, 18vw, 300px); }
+.open strong, .open small { overflow: hidden; text-overflow: ellipsis; }
+.open strong { font-weight: 650; font-size: 14px; }
+.open small { color: var(--collection-muted); font-weight: 400; font-size: 12px; }
+.action { width: 64px; text-align: center; padding: 0 10px; }
+.edit { justify-content: center; width: 44px; height: 44px; color: var(--collection-muted); font-size: 18px; }
+button:hover, button:focus-visible { color: var(--collection-accent); }
+input { height: 20px; width: 20px; accent-color: var(--collection-accent); cursor: pointer; }
+:focus-visible { outline: 2px solid var(--collection-accent); outline-offset: -2px; }
+@media (max-width: 600px) {
+  th, td { padding: 0 10px; }
+  .open { gap: 8px; }
+  th:nth-child(2), th:nth-child(3) { min-width: 84px; }
+  .open span { width: clamp(88px, 27vw, 140px); }
+  .action { padding: 0 4px; width: 52px; }
+  .title, .action { position: sticky; z-index: 1; }
+  .title { left: 0; box-shadow: 1px 0 var(--collection-line); }
+  .action { right: 0; box-shadow: -1px 0 var(--collection-line); }
+  tbody :is(.title, .action) { background: var(--collection-surface); }
+  tbody tr:is(:hover, .selected) :is(.title, .action) {
+    background: color-mix(in srgb, var(--collection-accent) 10%, var(--collection-surface));
+  }
+  .open img { width: 28px; height: 40px; }
+}

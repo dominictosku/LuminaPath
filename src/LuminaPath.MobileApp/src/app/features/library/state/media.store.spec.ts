@@ -42,6 +42,7 @@ function pageOf(items: MediaItem[], pageIndex = 1, totalPages = 1): PaginateResu
   result.data = items;
   result.pageIndex = pageIndex;
   result.totalPages = totalPages;
+  result.totalCount = items.length;
   return result;
 }
 
@@ -85,6 +86,42 @@ describe('MediaStore', () => {
       expect(store.totalPages()).toBe(3);
       expect(store.isLoading()).toBe(false);
       expect(store.loadedKind()).toBe('games');
+    });
+
+    it('keeps server totals per query through appends, removals and offline restoration', async () => {
+      const mine = new MediaFilter();
+      mine.Ownership = 'mine';
+      const owned = makeItem({ id: 1, libraryEntry: makeEntry() });
+      facade.getAll.mockReturnValue(of({ ...pageOf([owned], 1, 3), totalCount: 53 }));
+      await store.loadCatalog(mine);
+      expect(store.totalCount()).toBe(53);
+      mine.Paging.PageIndex = 2;
+      facade.getAll.mockReturnValue(of({ ...pageOf([{ ...owned, id: 2 }], 2, 3), totalCount: 54 }));
+      await store.loadNextPage(mine);
+      expect(store.totalCount()).toBe(54);
+      facade.removeFromLibrary.mockReturnValue(of(void 0));
+      await store.removeFromLibrary(100, 1);
+      expect(store.totalCount()).toBe(53);
+
+      facade.getAll.mockReturnValue(of(pageOf([])));
+      await store.loadCatalog();
+      expect(store.totalCount()).toBe(0);
+      store.clear();
+      expect(store.totalCount()).toBeNull();
+      facade.getAll.mockReturnValue(throwError(() => new Error('offline')));
+      mine.Paging.PageIndex = 1;
+      await store.loadCatalog(mine);
+      expect(store.totalCount()).toBe(53);
+      expect(store.page()).toBe(2);
+    });
+
+    it('keeps the catalog total stable when ownership changes', async () => {
+      facade.getAll.mockReturnValue(of({ ...pageOf([makeItem()]), totalCount: 100 }));
+      await store.loadCatalog();
+      store.setLibraryEntry(1, makeEntry());
+      expect(store.totalCount()).toBe(100);
+      store.removeItem(1);
+      expect(store.totalCount()).toBe(99);
     });
 
     it('replaces entities on a subsequent call', async () => {

@@ -115,6 +115,63 @@ test.describe('LuminaPath smoke E2E', () => {
     await expect(page.locator('.metric').filter({ hasText: 'Library' }).locator('strong')).toHaveText('101');
   });
 
+  test('keeps the full library count across layouts and infinite scroll', async ({ page }) => {
+    const games = Array.from({ length: 53 }, (_, index) => ({
+      ...game, id: index + 1, name: 'Star Trail ' + (index + 1), genre: 'Adventure', releaseDate: '2025-04-01',
+      myGames: { id: index + 1, status: 2, priority: 2, rating: 8, timeSpend: 12 },
+    }));
+    const requests: number[] = [];
+    await page.route('**/api/games?*', route => {
+      const params = new URL(route.request().url()).searchParams;
+      const index = Number(params.get('paging.pageIndex'));
+      const size = Number(params.get('paging.count'));
+      if (params.get('ownership') !== 'mine') return route.fallback();
+      requests.push(index);
+      const results = games.filter(item => item.name.includes(params.get('searchString') ?? ''));
+      return route.fulfill({ json: {
+        data: results.slice((index - 1) * size, index * size), pageIndex: index,
+        totalCount: results.length, totalPages: Math.ceil(results.length / size),
+      } });
+    });
+    await page.goto('/library');
+    const heading = page.locator('.results-heading h2');
+    await expect(heading).toHaveText('53 games in your library · 24 loaded');
+    const layouts = page.getByRole('group', { name: 'Library layout' });
+    const table = page.getByRole('table', { name: 'Games' });
+    await layouts.getByRole('button', { name: 'Table' }).click();
+    await expect(table.getByRole('columnheader', { name: 'Priority' })).toBeVisible();
+    await expect(table.getByRole('button', { name: 'Edit tracking for Star Trail 1', exact: true })).toBeVisible();
+    await expect(table.getByText('8/10').first()).toBeVisible();
+    await expect(table.getByRole('row').nth(1)).toHaveCSS('height', '72px');
+    await page.getByRole('button', { name: 'Select', exact: true }).click();
+    await table.getByRole('checkbox', { name: 'Select Star Trail 1', exact: true }).check();
+    await layouts.getByRole('button', { name: 'Grid' }).click();
+    await expect(page.locator('app-library-card')).toHaveCount(24);
+    await layouts.getByRole('button', { name: 'Table' }).click();
+    await expect(table.getByRole('checkbox', { name: 'Select Star Trail 1', exact: true })).toBeChecked();
+    await page.getByRole('button', { name: 'Done', exact: true }).click();
+    expect(requests).toEqual([1]);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(table).toBeVisible();
+    await expect(table.getByRole('button', { name: 'Edit tracking for Star Trail 1', exact: true })).toBeInViewport();
+    const content = page.locator('ion-content.library-shell');
+    const scrollToBottom = () => content.evaluate(el => (el as HTMLElement & { scrollToBottom(ms: number): Promise<void> }).scrollToBottom(0));
+    await scrollToBottom();
+    await expect(heading).toHaveText('53 games in your library · 48 loaded');
+    await scrollToBottom();
+    await expect(heading).toHaveText('53 games in your library');
+    await scrollToBottom();
+    await expect(table.getByText('Star Trail 53', { exact: true })).toBeInViewport();
+    expect(requests).toEqual([1, 2, 3]);
+    await page.getByRole('searchbox', { name: 'Search titles' }).fill('Trail 53');
+    await expect(heading).toHaveText('1 game matching your filters');
+    await expect(table.getByText('Star Trail 53', { exact: true })).toBeVisible();
+    await page.reload();
+    await expect(layouts.getByRole('button', { name: 'Table' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(table).toBeVisible();
+  });
+
   test('adds and updates a library entry', async ({ page }) => {
     let entry: Record<string, unknown> | null = null;
     await page.route('**/api/games?*', route => route.fulfill({ json: mediaPage([{ ...game, myGames: entry }]) }));
@@ -145,7 +202,7 @@ test.describe('LuminaPath smoke E2E', () => {
     });
     await priority.getByText('Unset').click();
     await filtered;
-    await page.getByRole('combobox', { name: 'View', exact: true }).selectOption('list');
+    await page.getByRole('group', { name: 'Library layout' }).getByRole('button', { name: 'List' }).click();
     await expect(page.locator('app-library-list-row app-media-priority-badge')).toHaveText('4 · Low');
   });
 

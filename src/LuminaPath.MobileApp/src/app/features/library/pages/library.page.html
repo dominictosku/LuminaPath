@@ -53,7 +53,17 @@
     }
     <details class="collection-summary">
       <summary>Collection summary</summary>
-      <div><span><strong>{{ totalGames }}</strong> loaded titles</span><span><strong>{{ ownedGames }}</strong> in your library</span><span><strong>{{ playingGames }}</strong> in progress</span><span>Remaining · <strong>{{ remainingHours === null ? 'Estimate unavailable' : remainingHours + 'h' }}</strong></span></div>
+      <div>
+        @if (!isDiscover && resultCount !== null) {
+          <span><strong>{{ resultCount }}</strong> {{ hasActiveFilters ? 'matching titles' : 'in your library' }}</span>
+        }
+        <span><strong>{{ filteredGames().length }}</strong> {{ filteredGames().length === 1 ? 'title' : 'titles' }} loaded</span>
+        @if (isDiscover) {
+          <span><strong>{{ ownedGames }}</strong> owned among loaded titles</span>
+        }
+        <span><strong>{{ playingGames }}</strong> in progress among loaded titles</span>
+        <span>Remaining for loaded titles · <strong>{{ remainingHours === null ? 'Estimate unavailable' : remainingHours + 'h' }}</strong></span>
+      </div>
     </details>
 
     </app-library-toolbar>
@@ -88,7 +98,7 @@
     }
 
     @if (isLoading) {
-      <section class="loading-grid">
+      <section [class]="viewMode === 'grid' ? 'loading-grid' : 'loading-rows'" aria-busy="true">
         @for (item of [1, 2, 3, 4, 5, 6]; track item) {
           <article>
             <ion-skeleton-text animated></ion-skeleton-text>
@@ -100,7 +110,12 @@
     @if (!isLoading) {
       <section class="results-heading">
         <div>
-          <h2>{{ resultTitle }} {{ isDiscover ? 'to explore' : 'in your library' }}</h2>
+          <h2 aria-live="polite">
+            {{ resultTitle }} {{ hasActiveFilters ? 'matching your filters' : isDiscover ? 'to explore' : 'in your library' }}
+            @if (resultCount === null || filteredGames().length < resultCount) {
+              <span class="loaded-count">· {{ filteredGames().length }} loaded</span>
+            }
+          </h2>
         </div>
         <div class="results-heading__actions">
           @if (creator.canCreate) {
@@ -187,6 +202,18 @@
             (selectionChange)="bulk.toggleItemSelection($event)">
           </app-library-card>
         }
+      </section>
+    }
+
+    @if (!isLoading && viewMode === 'table' && filteredGames().length) {
+      <section #listAnchor class="table-anchor">
+        <app-library-table
+          [items]="scroll.visibleItems()"
+          [window]="scroll.window()"
+          [mediaMode]="mediaMode"
+          [savingId]="selectedGame && isAdding(selectedGame) ? selectedGame.id : null"
+          (details)="openDetails($event)"
+          (edit)="openGameListDialog($event)" />
       </section>
     }
 

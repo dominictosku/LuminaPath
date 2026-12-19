@@ -20,6 +20,10 @@ import {
   providedIn: 'root',
 })
 export class MediaLibraryViewService {
+  private readonly releaseDateFormat = new Intl.DateTimeFormat('en', {
+    month: 'short', day: 'numeric', year: 'numeric',
+  });
+
   readonly gameStatusOptions: MediaStatusOption[] = [
     { label: 'On hold', value: GameStatus.OnHold },
     { label: 'Planned', value: GameStatus.Planned },
@@ -91,11 +95,7 @@ export class MediaLibraryViewService {
       return 'No date';
     }
 
-    return new Intl.DateTimeFormat('en', {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-    }).format(date);
+    return this.releaseDateFormat.format(date);
   }
 
   progressOf(item: MediaItem, mode: MediaModeOption): number {

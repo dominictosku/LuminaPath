@@ -4,7 +4,7 @@ import { MediaItem } from '../models/media-item.model';
 import { computeLibraryListWindow } from '../domain/library-virtual-list';
 
 /**
- * Windowing state for the single-column list view: it tracks scroll position,
+ * Windowing state for the compact list and table views: it tracks scroll position,
  * viewport height, and the list's offset inside the scroll container, and
  * derives the slice of items to render (plus the spacer height).
  *
@@ -26,13 +26,15 @@ export class LibraryVirtualScroll {
       scrollTop: this.scrollTop(),
       viewportHeight: this.viewportHeight(),
       offsetTop: this.offsetTop(),
+      table: this.table(),
     }),
+    { equal: (a, b) => a.start === b.start && a.end === b.end && a.totalHeight === b.totalHeight },
   );
 
   /** The items inside the current window — the only rows actually rendered. */
   readonly visibleItems = computed(() => this.items().slice(this.window().start, this.window().end));
 
-  constructor(private readonly items: Signal<MediaItem[]>) {}
+  constructor(private readonly items: Signal<MediaItem[]>, private readonly table: () => boolean = () => false) {}
 
   onScroll(scrollTop: number | undefined): void {
     if (typeof scrollTop === 'number') {

@@ -38,3 +38,40 @@ button:disabled { opacity: .45; cursor: default; }
   .advanced-filters { margin-top: 4px; }
   summary { min-height: 44px; align-content: center; }
 }
+
+.layout-switch {
+  display: flex;
+  padding: 3px;
+  border-radius: 10px;
+  border: 1px solid var(--collection-line);
+  background: var(--app-field);
+  button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    flex: 1;
+    min-height: 36px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 7px;
+    color: var(--collection-muted);
+    background: transparent;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  button:hover { color: var(--collection-text); }
+  button[aria-pressed='true'] {
+    background: var(--app-theme-accent-soft);
+    box-shadow: inset 0 0 0 1px var(--app-theme-accent-border);
+    color: var(--collection-text);
+    ion-icon, svg { color: var(--collection-accent); }
+  }
+  svg, ion-icon { width: 16px; height: 16px; flex-shrink: 0; }
+}
+@media (max-width: 600px) {
+  .layout-switch { grid-column: 1 / -1; }
+  .layout-switch button { padding: 0 4px; min-height: 44px; }
+}

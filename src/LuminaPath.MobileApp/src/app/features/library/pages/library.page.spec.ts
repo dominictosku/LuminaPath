@@ -55,6 +55,7 @@ function pageOf(games: MediaItem[], pageIndex = 1, totalPages = 1): PaginateResu
   result.data = games;
   result.pageIndex = pageIndex;
   result.totalPages = totalPages;
+  result.totalCount = games.length;
   return result;
 }
 
@@ -163,6 +164,27 @@ describe('LibraryPage', () => {
     expect(component.filteredGames().length).toBe(2);
     expect(component.isLoading).toBe(false);
     expect(component.errorMessage).toBe('');
+  });
+
+  it('uses the full query count and changes layouts without reloading titles', async () => {
+    const games = [makeGame({ id: 1, libraryEntry: makeEntry() })];
+    await configure(of({ ...pageOf(games, 1, 5), totalCount: 101 }));
+    fixture.detectChanges();
+    await flushMicrotasks();
+    TestBed.flushEffects();
+    expect(component.resultTitle).toBe('101 games');
+    component.viewMode = 'table';
+    expect(component.filteredGames()).toHaveLength(1);
+    expect(mediaLibrary.getAll).toHaveBeenCalledTimes(1);
+    expect(localStorage.getItem('luminapath.library.layout')).toBe('table');
+
+    component.searchTerm = 'specific';
+    mediaLibrary.getAll.mockReturnValue(of(pageOf(games)));
+    component.applyFilters();
+    await flushMicrotasks();
+    TestBed.flushEffects();
+    expect(component.resultTitle).toBe('1 game');
+    expect(component.viewMode).toBe('table');
   });
 
   it('loads and appends the next page when infinite scroll fires', async () => {

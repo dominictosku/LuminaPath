@@ -38,3 +38,8 @@ app-library-hero, app-library-toolbar { display: block; min-width: 0; }
 @media (max-width: 600px) { .results-heading { flex-wrap: wrap; gap: 8px; } .results-heading__actions { gap: 0; } }
 
 @media (max-width: 600px) { .library-page { gap: 14px; } }
+
+.table-anchor { min-width: 0; }
+.loaded-count { font-weight: 400; white-space: nowrap; }
+
+.loading-rows ion-skeleton-text { height: 64px; margin: 0 0 8px; border-radius: 8px; }

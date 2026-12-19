@@ -38,6 +38,7 @@ interface CatalogSnapshot {
   items: MediaItem[];
   page: number;
   totalPages: number;
+  totalCount: number | null;
 }
 
 interface MediaListState {
@@ -47,6 +48,7 @@ interface MediaListState {
   error: string | null;
   page: number;
   totalPages: number;
+  totalCount: number | null;
 }
 
 const initialMediaState: MediaListState = {
@@ -56,6 +58,7 @@ const initialMediaState: MediaListState = {
   error: null,
   page: 0,
   totalPages: 0,
+  totalCount: null,
 };
 
 export const MediaStore = signalStore(
@@ -80,6 +83,7 @@ export const MediaStore = signalStore(
       clear();
     });
     let activeQuery: string | null = null;
+    let activeOwnership = 'all';
     const queryKey = (kind: MediaKind, filter = new MediaFilter()) =>
       `library:query:${kind}:${JSON.stringify({ ...filter, Paging: { ...filter.Paging, PageIndex: 1 } })}`;
     const isCurrentRequest = (revision: number, kind: MediaKind) =>
@@ -108,8 +112,15 @@ export const MediaStore = signalStore(
       });
     }
 
-    function patchEntry(mediaId: number, changes: Partial<MediaItem>): void {
-      patchState(store, updateEntity<MediaItem>({ id: mediaId, changes }));
+    function patchEntry(mediaId: number, changes: Pick<MediaItem, 'libraryEntry'>): void {
+      const previous = store.entityMap()[mediaId];
+      if (!previous) return;
+      const change = Number(!!changes.libraryEntry) - Number(!!previous.libraryEntry);
+      const delta = activeOwnership === 'mine' ? change : activeOwnership === 'catalog' ? -change : 0;
+      const total = store.totalCount();
+      patchState(store, updateEntity<MediaItem>({ id: mediaId, changes }), {
+        totalCount: total === null ? null : Math.max(0, total + delta),
+      });
       persistCurrentList();
     }
 
@@ -122,7 +133,7 @@ export const MediaStore = signalStore(
       cache.set(listCacheKey(kind), store.entities());
       if (activeQuery && store.page() > 0) {
         cache.set<CatalogSnapshot>(activeQuery, {
-          items: store.entities(), page: store.page(), totalPages: store.totalPages(),
+          items: store.entities(), page: store.page(), totalPages: store.totalPages(), totalCount: store.totalCount(),
         });
       }
     }
@@ -157,9 +168,10 @@ export const MediaStore = signalStore(
         const hadCached = hasCurrent || !!cached;
         const revision = ++requestRevision;
         activeQuery = key;
+        activeOwnership = filter?.Ownership ?? 'all';
         if (!hasCurrent) {
           patchState(store, setAllEntities<MediaItem>(cached?.items ?? []), {
-            page: cached?.page ?? 0, totalPages: cached?.totalPages ?? 0,
+            page: cached?.page ?? 0, totalPages: cached?.totalPages ?? 0, totalCount: cached?.totalCount ?? null,
           });
         }
         patchState(store, { isLoading: !hadCached, error: null });
@@ -170,6 +182,7 @@ export const MediaStore = signalStore(
             isLoading: false,
             page: page.pageIndex ?? 1,
             totalPages: page.totalPages ?? 1,
+            totalCount: page.totalCount ?? null,
           });
           persistCurrentList();
         } catch {
@@ -195,6 +208,7 @@ export const MediaStore = signalStore(
             isLoading: false,
             page: page.pageIndex ?? store.page() + 1,
             totalPages: page.totalPages ?? store.totalPages(),
+            totalCount: page.totalCount ?? store.totalCount(),
           });
           persistCurrentList();
         } catch {
@@ -293,7 +307,14 @@ export const MediaStore = signalStore(
 
       /** Drop a cached item entirely. */
       removeItem(mediaId: number): void {
-        patchState(store, removeEntity(mediaId));
+        const item = store.entityMap()[mediaId];
+        if (!item) return;
+        const total = store.totalCount();
+        const counted = activeOwnership === 'mine' ? !!item.libraryEntry
+          : activeOwnership === 'catalog' ? !item.libraryEntry : true;
+        patchState(store, removeEntity(mediaId), {
+          totalCount: total !== null && counted ? Math.max(0, total - 1) : total,
+        });
         persistCurrentList();
       },
 
