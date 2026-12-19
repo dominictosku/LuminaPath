@@ -235,6 +235,118 @@ namespace Test.Services
             Assert.Equal("001:11", unlock.SourceAchievementId);
         }
 
+        [Fact]
+        public async Task TrophySync_OverlapsDownloadsAndReportsOnlyCommittedLibraryGames()
+        {
+            var options = CreateOptions();
+            var fourStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var active = 0;
+            var requests = 0;
+            var (sync, user) = await CreateTrophySync(options, 6, async (uri, token) =>
+            {
+                if (uri.AbsolutePath.EndsWith("/trophyTitles", StringComparison.Ordinal))
+                {
+                    var titles = Enumerable.Range(1, 7)
+                        .Select(i => new { npCommunicationId = $"set-{i}", trophyTitleName = $"Game {i}" })
+                        .ToList();
+                    titles.Add(titles[0]); // Duplicate page entry.
+                    titles.Add(new { npCommunicationId = "bonus", trophyTitleName = "Game 1" });
+                    return Json(new { trophyTitles = titles });
+                }
+
+                Interlocked.Increment(ref requests);
+                var concurrent = Interlocked.Increment(ref active);
+                Assert.InRange(concurrent, 1, 4);
+                if (concurrent == 4) fourStarted.TrySetResult();
+                await fourStarted.Task.WaitAsync(TimeSpan.FromSeconds(5), token);
+                Interlocked.Decrement(ref active);
+                return TrophyResponse(uri, uri.AbsolutePath.Contains("/bonus/", StringComparison.Ordinal) ? 2 : 1);
+            });
+
+            var progress = new List<PsnTrophyProgress>();
+            var result = await sync.SyncPsnAsync(user, onProgress: async update =>
+            {
+                await using var db = new LuminaPathDbContext(options);
+                var savedGames = await db.UserGameAchievements
+                    .Select(unlock => unlock.GameAchievement!.GameId).Distinct().CountAsync();
+                Assert.Equal(savedGames, update.CompletedGames);
+                progress.Add(update);
+            });
+
+            Assert.Equal(Enumerable.Range(0, 7).Select(i => new PsnTrophyProgress(i, 6)), progress);
+            Assert.Equal(6, result.GamesScanned);
+            Assert.Equal(7, result.UnlocksAdded);
+            Assert.Equal(14, requests);
+        }
+
+        [Fact]
+        public Task TrophySync_LaterFailurePreservesSavedGameAndRetryDoesNotDuplicateUnlocks()
+            => VerifyInterruptedTrophySyncAsync(CreateOptions());
+
+        internal static async Task VerifyInterruptedTrophySyncAsync(DbContextOptions<LuminaPathDbContext> options)
+        {
+            var saved = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var fail = true;
+            var (sync, user) = await CreateTrophySync(options, 2, async (uri, token) =>
+            {
+                if (uri.AbsolutePath.EndsWith("/trophyTitles", StringComparison.Ordinal))
+                    return Json(new { trophyTitles = new[] {
+                        new { npCommunicationId = "first", trophyTitleName = "Game 1" },
+                        new { npCommunicationId = "second", trophyTitleName = "Game 2" }
+                    } });
+
+                if (fail && uri.AbsolutePath.Contains("/second/", StringComparison.Ordinal)
+                         && uri.AbsolutePath.Contains("/users/", StringComparison.Ordinal))
+                {
+                    await saved.Task.WaitAsync(TimeSpan.FromSeconds(5), token);
+                    return new HttpResponseMessage(HttpStatusCode.TooManyRequests);
+                }
+                return TrophyResponse(uri);
+            });
+
+            var progress = new List<PsnTrophyProgress>();
+            var error = await Assert.ThrowsAsync<PsnRequestException>(() => sync.SyncPsnAsync(user, onProgress: update =>
+            {
+                progress.Add(update);
+                if (update.CompletedGames == 1) saved.TrySetResult();
+                return Task.CompletedTask;
+            }));
+            Assert.Equal(HttpStatusCode.TooManyRequests, error.StatusCode);
+            Assert.Equal([new PsnTrophyProgress(0, 2), new PsnTrophyProgress(1, 2)], progress);
+            await using var db = new LuminaPathDbContext(options);
+            Assert.Equal("Game 1", await db.GameAchievements.Select(a => a.Game!.Name).SingleAsync());
+            Assert.Single(await db.UserGameAchievements.ToListAsync());
+
+            fail = false;
+            var retry = await sync.SyncPsnAsync(user);
+            Assert.Equal(1, retry.UnlocksAdded);
+            Assert.Equal(2, await db.UserGameAchievements.CountAsync());
+        }
+
+        private static async Task<(AchievementSyncService, LuminaUser)> CreateTrophySync(
+            DbContextOptions<LuminaPathDbContext> options, int games,
+            Func<Uri, CancellationToken, Task<HttpResponseMessage>> respond)
+        {
+            var user = new LuminaUser { Id = "owner", LuminaUserInfo = new() { PSNAccountId = "account" } };
+            var factory = new TestDbContextFactory(options);
+            var settings = new ApplicationSettingsService(factory);
+            await settings.SavePsnBearerTokenAsync("token");
+            await using var db = factory.CreateDbContext();
+            db.Users.Add(user);
+            for (var i = 1; i <= games; i++)
+                db.MyGames.Add(new MyGame { Game = new Game { Name = $"Game {i}" }, LuminaUserId = user.Id });
+            await db.SaveChangesAsync();
+
+            var client = CreateService(options, respond);
+            return (new AchievementSyncService(factory, Mock.Of<ISteamAchievementClient>(), client, settings,
+                Mock.Of<ILogger<AchievementSyncService>>()), user);
+        }
+
+        private static HttpResponseMessage TrophyResponse(Uri uri, int trophyId = 1) =>
+            uri.AbsolutePath.Contains("/users/", StringComparison.Ordinal)
+                ? Json(new { trophies = new[] { new { trophyId, earned = true } } })
+                : Json(new { trophies = new[] { new { trophyId, trophyName = $"Success {trophyId}" } } });
+
         private static HttpResponseMessage Json(object body) => new(HttpStatusCode.OK) { Content = JsonContent.Create(body) };
 
         private static DbContextOptions<LuminaPathDbContext> CreateOptions()
@@ -245,6 +357,9 @@ namespace Test.Services
         }
 
         private static PSNService CreateService(DbContextOptions<LuminaPathDbContext> options, Func<Uri, HttpResponseMessage>? respond = null)
+            => CreateService(options, (uri, _) => Task.FromResult(respond!(uri)));
+
+        private static PSNService CreateService(DbContextOptions<LuminaPathDbContext> options, Func<Uri, CancellationToken, Task<HttpResponseMessage>> respond)
         {
             var dbContextFactory = new TestDbContextFactory(options);
             return new PSNService(
@@ -254,13 +369,13 @@ namespace Test.Services
                 new Mock<ILogger<PSNService>>().Object);
         }
 
-        private sealed class Handler(Func<Uri, HttpResponseMessage>? respond) : HttpMessageHandler
+        private sealed class Handler(Func<Uri, CancellationToken, Task<HttpResponseMessage>> respond) : HttpMessageHandler
         {
             protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
             {
                 token.ThrowIfCancellationRequested();
                 Assert.Equal("Bearer token", request.Headers.Authorization?.ToString());
-                return Task.FromResult(respond!(request.RequestUri!));
+                return respond(request.RequestUri!, token);
             }
         }
     }

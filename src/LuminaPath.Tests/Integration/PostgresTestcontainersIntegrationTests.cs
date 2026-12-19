@@ -73,6 +73,10 @@ public sealed class PostgresTestcontainersIntegrationTests : IAsyncLifetime
     }
 
     [PostgresFact]
+    public Task PsnTrophySync_CommitsEachGameAndRetriesWithoutDuplicateUnlocks()
+        => Test.Services.PsnImportServiceTests.VerifyInterruptedTrophySyncAsync(_options!);
+
+    [PostgresFact]
     public async Task Migrations_EpisodicMediaTph_AndCompositeMediaNameIndex_WorkOnRealPostgres()
     {
         await using (var db = new LuminaPathDbContext(_options!))

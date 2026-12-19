@@ -10,3 +10,5 @@ public sealed class AchievementSyncResult
 
     public int TotalDefinitionsTouched => DefinitionsAdded + DefinitionsUpdated;
 }
+
+public sealed record PsnTrophyProgress(int CompletedGames, int TotalGames);

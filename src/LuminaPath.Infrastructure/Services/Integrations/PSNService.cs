@@ -215,25 +215,25 @@ namespace LuminaPath.Infrastructure.Services.ThirdParty
             return GetJsonAsync<TrophyProfileData>(apiUrl, bearerToken, token);
         }
 
-        public Task<TrophyData> GetUserTrophyTitles(string accountId, string bearerToken)
+        public Task<TrophyData> GetUserTrophyTitles(string accountId, string bearerToken, CancellationToken token = default)
         {
             var url = $"{_options.ApiBaseUrl.TrimEnd('/')}/trophy/v1/users/{Uri.EscapeDataString(accountId)}/trophyTitles";
             return ReadPagesAsync<TrophyData, TrophyTitle>(
-                offset => GetJsonAsync<TrophyData>($"{url}?offset={offset}", bearerToken), page => page.TrophyTitles);
+                offset => GetJsonAsync<TrophyData>($"{url}?offset={offset}", bearerToken, token), page => page.TrophyTitles);
         }
 
-        public Task<TitleTrophyData> GetTitleTrophies(string npCommunicationId, string bearerToken, string? npServiceName = null)
+        public Task<TitleTrophyData> GetTitleTrophies(string npCommunicationId, string bearerToken, string? npServiceName = null, CancellationToken token = default)
         {
             var url = $"{_options.ApiBaseUrl.TrimEnd('/')}/trophy/v1/npCommunicationIds/{Uri.EscapeDataString(npCommunicationId)}/trophyGroups/all/trophies";
             return ReadPagesAsync<TitleTrophyData, TitleTrophy>(
-                offset => GetJsonAsync<TitleTrophyData>(TrophyPageUrl(url, npServiceName, offset), bearerToken), page => page.Trophies);
+                offset => GetJsonAsync<TitleTrophyData>(TrophyPageUrl(url, npServiceName, offset), bearerToken, token), page => page.Trophies);
         }
 
-        public Task<UserTrophyData> GetUserTrophiesEarnedForTitle(string accountId, string npCommunicationId, string bearerToken, string? npServiceName = null)
+        public Task<UserTrophyData> GetUserTrophiesEarnedForTitle(string accountId, string npCommunicationId, string bearerToken, string? npServiceName = null, CancellationToken token = default)
         {
             var url = $"{_options.ApiBaseUrl.TrimEnd('/')}/trophy/v1/users/{Uri.EscapeDataString(accountId)}/npCommunicationIds/{Uri.EscapeDataString(npCommunicationId)}/trophyGroups/all/trophies";
             return ReadPagesAsync<UserTrophyData, UserTrophy>(
-                offset => GetJsonAsync<UserTrophyData>(TrophyPageUrl(url, npServiceName, offset), bearerToken), page => page.Trophies);
+                offset => GetJsonAsync<UserTrophyData>(TrophyPageUrl(url, npServiceName, offset), bearerToken, token), page => page.Trophies);
         }
 
         private static string TrophyPageUrl(string url, string? service, int offset) =>

@@ -52,6 +52,10 @@ Import your PlayStation games, playtime, and trophies:
 - Configured using standard Sony PSN endpoints.
 - Allows tracking PSN playtime alongside manual entries.
 
+On the Blazor **Import** page, select **Sync Trophies** after linking your profile and importing your games.
+The progress bar counts matched library games. Each game is saved as soon as all its trophy sets are ready.
+If the sync stops, completed games stay saved. Run **Sync Trophies** again to recheck the library and add any missing unlocks.
+
 ---
 
 ## Game Metadata Catalogs

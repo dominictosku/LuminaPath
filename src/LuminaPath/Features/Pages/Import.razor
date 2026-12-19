@@ -63,12 +63,12 @@
 					</div>
 
 					<div class="psn-search">
-						<MudTextField @bind-Value="psnOnlineId" Immediate="true" Disabled="@(psnBusy || psnAchievementSyncing)"
+						<MudTextField @bind-Value="psnOnlineId" Immediate="true" Disabled="@PsnOperationRunning"
 									   Placeholder="PSN online ID"
 									   Variant="MudBlazor.Variant.Outlined"
 									   Margin="Margin.Dense"
 									   Class="psn-search__input" />
-						<MudButton OnClick="ImportProfile" Disabled="@(psnBusy || psnAchievementSyncing || string.IsNullOrWhiteSpace(psnOnlineId))"
+						<MudButton OnClick="ImportProfile" Disabled="@(PsnOperationRunning || string.IsNullOrWhiteSpace(psnOnlineId))"
 								   Variant="MudBlazor.Variant.Filled"
 								   Color="Color.Primary"
 								   StartIcon="@Icons.Material.Filled.ManageSearch">
@@ -112,7 +112,7 @@
 							<MudText Typo="Typo.body2">Check your PSN play history before adding the shown games to your LuminaPath library.</MudText>
 						</div>
 						<div class="psn-panel__actions">
-							<MudButton OnClick="ImportGames" Disabled="@(psnBusy || !PsnLinked)"
+							<MudButton OnClick="ImportGames" Disabled="@(PsnOperationRunning || !PsnLinked)"
 									   Variant="MudBlazor.Variant.Outlined"
 									   Color="Color.Primary"
 									   StartIcon="@Icons.Material.Filled.Sync">
@@ -129,17 +129,42 @@
 									   Variant="MudBlazor.Variant.Outlined"
 									   Color="Color.Secondary"
 									   StartIcon="@Icons.Material.Filled.EmojiEvents"
-									   Disabled="@(psnBusy || psnAchievementSyncing || !PsnLinked)">
+									   Disabled="@(PsnOperationRunning || !PsnLinked)">
 								Sync Trophies
 							</MudButton>
 						</div>
 					</div>
 
-					@if (psnBusy || psnAchievementSyncing)
+					@if (psnAchievementSyncing && trophyProgress is { } progress)
 					{
+						<div class="trophy-progress">
+							<div class="trophy-progress__label">
+								<span>Syncing PSN trophies</span>
+								<strong>@progress.CompletedGames of @progress.TotalGames games complete</strong>
+							</div>
+							<MudProgressLinear Value="@progress.CompletedGames" Max="@progress.TotalGames"
+											   Color="Color.Secondary" Rounded="true" aria-label="PSN games completed" />
+						</div>
+					}
+					else if (PsnOperationRunning)
+					{
+						@if (psnAchievementSyncing)
+						{
+							<MudText Typo="Typo.body2" Class="mb-2">Matching PSN trophy lists to your library…</MudText>
+						}
 						<MudProgressLinear Indeterminate="true" Color="Color.Secondary" Class="steam-progress" />
 					}
-					@if (psnAchievementSyncResult is { Warnings.Count: 0 })
+					@if (trophySyncError is not null)
+					{
+						<MudAlert Severity="Severity.Warning" Variant="MudBlazor.Variant.Outlined" Class="steam-alert">
+							@trophySyncError
+							@if (trophyProgress is { } stopped)
+							{
+								<div>Sync stopped after @stopped.CompletedGames of @stopped.TotalGames games. Completed games are saved.</div>
+							}
+						</MudAlert>
+					}
+					else if (psnAchievementSyncResult is { Warnings.Count: 0 })
 					{
 						<MudAlert Severity="Severity.Success" Variant="MudBlazor.Variant.Outlined" Class="steam-alert">
 							PSN trophies synced for @psnAchievementSyncResult.GamesScanned games.

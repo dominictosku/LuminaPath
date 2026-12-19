@@ -275,6 +275,17 @@
     white-space: nowrap;
 }
 
+.trophy-progress__label {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    margin-bottom: 8px;
+    font-size: .875rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.trophy-progress,
 .steam-alert,
 .steam-progress {
     margin-bottom: 14px;

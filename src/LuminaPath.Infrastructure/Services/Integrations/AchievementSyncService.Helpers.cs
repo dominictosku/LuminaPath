@@ -1,6 +1,5 @@
 using System.Text.RegularExpressions;
 using LuminaPath.Core.Enums;
-using LuminaPath.Core.Extensions;
 using LuminaPath.Core.Models;
 using static LuminaPath.Core.Entities.PSN.PSNTrophy;
 
@@ -10,10 +9,12 @@ public sealed partial class AchievementSyncService
 {
     private static readonly Regex NonWordRegex = new(@"[^\p{L}\p{N}]+", RegexOptions.Compiled);
 
-    private static Game? MatchPsnGame(IEnumerable<Game> games, TrophyTitle title)
+    private sealed record PsnGame(int Id, string NormalizedName, Platforms Platforms, string? PsnId);
+
+    private static PsnGame? MatchPsnGame(
+        ILookup<string, PsnGame> byId, ILookup<string, PsnGame> byName, TrophyTitle title)
     {
-        var byCommunicationId = games.FirstOrDefault(game =>
-            string.Equals(game.ExternalIds.GetExternalId(ExternalMediaProvider.Psn), title.NpCommunicationId, StringComparison.OrdinalIgnoreCase));
+        var byCommunicationId = byId[title.NpCommunicationId].FirstOrDefault();
         if (byCommunicationId is not null)
         {
             return byCommunicationId;
@@ -29,11 +30,10 @@ public sealed partial class AchievementSyncService
             "PS5" => Platforms.Playstation5,
             _ => (Platforms)0
         };
-        var matches = games.Where(game =>
-        {
-            var name = Normalize(game.Name);
-            return name == normalizedTitle || name == normalizedTitle + " ps4" || name == normalizedTitle + " ps5";
-        }).ToList();
+        var matches = byName[normalizedTitle]
+            .Concat(byName[normalizedTitle + " ps4"])
+            .Concat(byName[normalizedTitle + " ps5"])
+            .ToList();
         if (platform != 0)
         {
             var compatible = matches.Where(game => game.Platforms.HasFlag(platform)).ToList();

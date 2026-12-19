@@ -18,12 +18,15 @@ public partial class Import
     bool psnBusy;
     bool PsnLinked => !string.IsNullOrWhiteSpace(model.PSNAccountId)
         && string.Equals(psnOnlineId.Trim(), model.PSNOnlineId, StringComparison.OrdinalIgnoreCase);
-    bool CanImportPsn => !psnBusy && PsnLinked && ImportedGameCount > 0;
+    bool PsnOperationRunning => psnBusy || psnAchievementSyncing;
+    bool CanImportPsn => !PsnOperationRunning && PsnLinked && ImportedGameCount > 0;
     LuminaUserInfo model = new();
     SteamLibraryPreview? steamPreview;
     SteamImportResult? steamImportResult;
     AchievementSyncResult? steamAchievementSyncResult;
     AchievementSyncResult? psnAchievementSyncResult;
+    PsnTrophyProgress? trophyProgress;
+    string? trophySyncError;
     GameImportPreviewResult? psnPreview;
     readonly Dictionary<MyGameDto, GameImportPreviewItem> psnActions = new();
     ExcelService.LibraryExcelImportResult? _excelResult;
@@ -94,10 +97,12 @@ public partial class Import
 
     async Task ImportProfile()
     {
-        if (User is null || psnBusy || string.IsNullOrWhiteSpace(psnOnlineId)) return;
+        if (User is null || PsnOperationRunning || string.IsNullOrWhiteSpace(psnOnlineId)) return;
         psnBusy = true;
         ClearPsnPreview();
         psnAchievementSyncResult = null;
+        trophyProgress = null;
+        trophySyncError = null;
         try
         {
             var bearer = await applicationSettingsService.GetPsnBearerTokenAsync();
@@ -156,7 +161,7 @@ public partial class Import
 
     async Task ImportGames()
     {
-        if (User is null || psnBusy || !PsnLinked) return;
+        if (User is null || PsnOperationRunning || !PsnLinked) return;
         psnBusy = true;
         ClearPsnPreview();
         try
@@ -311,9 +316,16 @@ public partial class Import
         }
     }
 
+    Task ReportTrophyProgress(PsnTrophyProgress progress) => InvokeAsync(() =>
+    {
+        trophyProgress = progress;
+        StateHasChanged();
+    });
+
     async Task SyncPsnAchievements()
     {
-        if (User is null || string.IsNullOrWhiteSpace(model.PSNAccountId))
+        if (PsnOperationRunning) return;
+        if (User is null || !PsnLinked)
         {
             Snackbar.Add("Please import your PSN profile first", Severity.Info);
             return;
@@ -321,10 +333,12 @@ public partial class Import
 
         psnAchievementSyncing = true;
         psnAchievementSyncResult = null;
+        trophyProgress = null;
+        trophySyncError = null;
 
         try
         {
-            psnAchievementSyncResult = await achievementSyncService.SyncPsnAsync(User, CancellationToken.None);
+            psnAchievementSyncResult = await achievementSyncService.SyncPsnAsync(User, onProgress: ReportTrophyProgress);
             foreach (var warning in psnAchievementSyncResult.Warnings)
             {
                 Snackbar.Add(warning, Severity.Warning);
@@ -337,12 +351,12 @@ public partial class Import
         }
         catch (PsnRequestException ex)
         {
-            Snackbar.Add(ex.Message, Severity.Warning);
+            trophySyncError = ex.Message;
         }
         catch (Exception ex)
         {
             Logger.LogError(ex, "PSN trophy sync failed for account {AccountId}", model.PSNAccountId);
-            Snackbar.Add("PSN trophy sync failed", Severity.Error);
+            trophySyncError = "PSN trophy sync failed. Please try again later.";
         }
         finally
         {
