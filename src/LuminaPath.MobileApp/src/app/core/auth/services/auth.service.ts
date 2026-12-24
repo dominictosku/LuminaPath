@@ -141,7 +141,7 @@ export class AuthService {
     );
   }
 
-  login(credentials: Credentials): Observable<LoginResult> {
+  login(credentials: Credentials, keepSignedIn = false): Observable<LoginResult> {
     return defer(() => {
       if (this.logoutPending()) {
         return throwError(() => new Error('Finish signing out before signing in again.'));
@@ -149,7 +149,7 @@ export class AuthService {
 
       this.clearSession();
       return this.http.post<IdentityLoginResponse | null>(
-        `${this.apiEndpoint.url('login')}?useCookies=true&useSessionCookies=true`,
+        `${this.apiEndpoint.url('login')}?useCookies=true&useSessionCookies=${!keepSignedIn}`,
         this.toLoginPayload(credentials), { withCredentials: true },
       ).pipe(
         timeout(AUTH_REQUEST_TIMEOUT_MS),

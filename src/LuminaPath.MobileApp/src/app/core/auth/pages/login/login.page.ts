@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 
 import { FormsModule } from '@angular/forms';
+import { Capacitor } from '@capacitor/core';
 import { IonContent, NavController } from '@ionic/angular/standalone';
 import { Credentials } from 'src/app/core/auth/models/user.model';
 import { AuthService } from '../../services/auth.service';
@@ -21,7 +22,9 @@ export class LoginPage implements OnInit {
   private apiEndpoint = inject(ApiEndpointService);
   private readonly cdr = inject(ChangeDetectorRef);
 
-  credentials = new Credentials()
+  credentials = new Credentials();
+  readonly isAndroid = Capacitor.getPlatform() === 'android';
+  keepSignedIn = false;
   twoFactorRequired = false;
   twoFactorCode = '';
   recoveryCode = '';
@@ -53,7 +56,8 @@ export class LoginPage implements OnInit {
     this.cdr.markForCheck();
 
     try {
-      const result = await firstValueFrom(this.authService.login(this.createLoginPayload()));
+      const persistent = this.isAndroid && this.keepSignedIn && !this.useRecoveryCode;
+      const result = await firstValueFrom(this.authService.login(this.createLoginPayload(), persistent));
       if (result.requiresTwoFactor) {
         this.twoFactorRequired = true;
         this.twoFactorCode = '';
@@ -184,6 +188,7 @@ export class LoginPage implements OnInit {
 
   private clearSensitiveFields() {
     this.credentials.password = '';
+    this.keepSignedIn = false;
     this.twoFactorRequired = false;
     this.twoFactorCode = '';
     this.recoveryCode = '';

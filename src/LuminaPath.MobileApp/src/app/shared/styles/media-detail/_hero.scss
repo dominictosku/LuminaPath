@@ -164,6 +164,8 @@
 
 .details-page {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
   gap: 20px;
   max-width: 1080px;
   margin: 0 auto;
@@ -214,13 +216,13 @@
   position: relative;
   z-index: 1;
   display: grid;
-  grid-template-columns: 160px 1fr;
+  grid-template-columns: 160px minmax(0, 1fr);
   gap: 24px;
   align-items: stretch;
   padding: 24px;
 
   @media (max-width: 640px) {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 16px;
     padding: 16px;
   }
@@ -370,12 +372,9 @@
 
   strong {
     margin-top: 3px;
-    overflow: hidden;
     color: var(--text);
     font-size: 13px;
     font-weight: 600;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 }
 

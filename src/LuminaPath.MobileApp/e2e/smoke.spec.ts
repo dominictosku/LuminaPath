@@ -247,13 +247,57 @@ test.describe('LuminaPath smoke E2E', () => {
     expect(summaries).toBe(1);
   });
 
-  async function mockOwnedGame(page: Page) {
-    const owned = { ...game, myGames: { id: 8, status: 1, gameId: 1 } };
+  async function mockOwnedGame(page: Page, status = 1) {
+    const owned = { ...game, myGames: { id: 8, status, gameId: 1 } };
     await page.route('**/api/games?*', route => route.fulfill({ json: mediaPage([owned]) }));
     await page.route('**/api/games/1', route => route.fulfill({ json: owned }));
     await page.route('**/api/gamingsessions/forecast/8', route => route.fulfill({ status: 204 }));
     await page.route('**/api/mygames/8/achievements', route => route.fulfill({ json: [] }));
   }
+
+  test('fits movie, anime and series details on narrow phones', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 740 });
+    const name = 'AReallyLongTitleWithoutSpacesThatNeedsToWrap';
+    for (const kind of ['movies', 'animes', 'series']) {
+      await page.route(`**/api/${kind}/1`, route => route.fulfill({ json: { id: 1, name, episodeCount: 12 } }));
+      await page.goto(`/library?mediaKind=${kind}&mediaId=1`);
+      const details = page.locator('.details-page');
+      await expect(details.locator('h1')).toHaveText(name);
+      await expect.poll(() => details.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
+      expect(await details.locator('.hero-card').evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
+    }
+  });
+
+  test('fits game details, tabs and session controls on narrow phones', async ({ page }) => {
+    await page.setViewportSize({ width: 384, height: 832 });
+    await mockOwnedGame(page, 4);
+    await page.route('**/api/gamingsessions/forecast/8', route => route.fulfill({
+      json: { playedHours: 20, remainingHours: 0, weeklyHours: 2, scheduledHours: 0, upcomingSessionCount: 0 },
+    }));
+    await page.goto('/library?mediaKind=games&mediaId=1');
+    const details = page.locator('app-my-game-details .details-page');
+    await expect(details.locator('.forecast-panel')).toBeVisible();
+    await expect(details.locator('.quick-action').filter({ hasText: 'Completion card' })).toBeVisible();
+    const tabs = details.locator('app-detail-tabs ion-label');
+    await expect(tabs).toHaveCount(5);
+    for (const width of [384, 430, 320]) {
+      await page.setViewportSize({ width, height: 832 });
+      await expect.poll(() => details.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
+      expect(await tabs.evaluateAll(labels => labels.filter(el => el.scrollWidth > el.clientWidth)
+        .map(el => el.textContent))).toEqual([]);
+    }
+    await page.route('**/api/quests/for-game/8', route => route.fulfill({ json: [] }));
+    await page.route('**/api/media-videos?*', route => route.fulfill({ json: [] }));
+    await page.route('**/api/games/1/news', route => route.fulfill({ json: [] }));
+    for (const [tab, panel] of [
+      ['Sessions', 'app-game-sessions'], ['Gallery', 'app-media-videos'],
+      ['Progress', 'app-game-quests'], ['News', 'app-game-news'],
+    ]) {
+      await details.locator('app-detail-tabs ion-segment-button').filter({ hasText: tab }).click();
+      await expect(details.locator(panel)).toBeVisible();
+      await expect.poll(() => details.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
+    }
+  });
 
   for (const viaLink of [false, true]) {
     test('opens full details from ' + (viaLink ? 'a tracking link' : 'the Library editor'), async ({ page }) => {

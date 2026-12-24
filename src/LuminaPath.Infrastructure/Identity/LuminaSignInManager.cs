@@ -45,6 +45,12 @@ public sealed class LuminaSignInManager : SignInManager<LuminaUser>
         _auditLog = auditLog;
     }
 
+    // MapIdentityApi passes isPersistent as rememberClient too. A persistent
+    // app session must not exempt the next sign-in from two-factor checks.
+    public override Task<SignInResult> TwoFactorAuthenticatorSignInAsync(
+        string code, bool isPersistent, bool rememberClient)
+        => base.TwoFactorAuthenticatorSignInAsync(code, isPersistent, rememberClient: false);
+
     public override async Task<bool> CanSignInAsync(LuminaUser user)
     {
         // Always defer to the base check first — that handles

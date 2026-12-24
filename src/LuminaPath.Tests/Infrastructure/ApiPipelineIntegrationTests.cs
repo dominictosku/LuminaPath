@@ -25,6 +25,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using Microsoft.Net.Http.Headers;
 using Moq;
 
 namespace LuminaPath.Tests.Infrastructure;
@@ -102,6 +103,43 @@ public sealed class ApiPipelineIntegrationTests(LuminaPathWebApplicationFactory 
         var json = await response.Content.ReadAsStringAsync();
         using var document = JsonDocument.Parse(json);
         Assert.Equal("Healthy", document.RootElement.GetProperty("status").GetString());
+    }
+
+    [Fact]
+    public async Task PersistentLogin_RestoresSessionWithoutTrustingDeviceForTwoFactor()
+    {
+        // Use a built-in provider that can issue a test code without an authenticator app.
+        await using var app = factory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+            services.Configure<IdentityOptions>(options =>
+                options.Tokens.AuthenticatorTokenProvider = TokenOptions.DefaultEmailProvider)));
+        await using var scope = app.Services.CreateAsyncScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<LuminaUser>>();
+        var email = $"mobile-{Guid.NewGuid():N}@example.com";
+        const string password = "Test-password1!";
+        var user = new LuminaUser { UserName = email, Email = email, EmailConfirmed = true };
+        Assert.True((await users.CreateAsync(user, password)).Succeeded);
+        Assert.True((await users.SetTwoFactorEnabledAsync(user, true)).Succeeded);
+        var twoFactorCode = await users.GenerateTwoFactorTokenAsync(user, TokenOptions.DefaultEmailProvider);
+
+        var options = new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") };
+        using var client = app.CreateClient(options);
+        client.DefaultRequestHeaders.Add(ApiClientHeaderMiddleware.HeaderName, ApiClientHeaderMiddleware.HeaderValue);
+        const string loginUrl = "/api/login?useCookies=true&useSessionCookies=false";
+        using var login = await client.PostAsJsonAsync(loginUrl, new { email, password, twoFactorCode });
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        var cookies = SetCookieHeaderValue.ParseList(login.Headers.GetValues("Set-Cookie").ToList());
+        var persistent = Assert.Single(cookies, cookie => cookie.Expires > DateTimeOffset.UtcNow);
+        Assert.True(persistent.HttpOnly);
+
+        using var reopened = app.CreateClient(options);
+        reopened.DefaultRequestHeaders.Add("Cookie", $"{persistent.Name}={persistent.Value}");
+        using var info = await reopened.GetAsync("/api/manage/info");
+        Assert.Equal(HttpStatusCode.OK, info.StatusCode);
+        using var logout = await client.PostAsJsonAsync("/api/logout", new { });
+        Assert.Equal(HttpStatusCode.OK, logout.StatusCode);
+        using var nextLogin = await client.PostAsJsonAsync(loginUrl, new { email, password });
+        Assert.Equal(HttpStatusCode.Unauthorized, nextLogin.StatusCode);
+        Assert.Contains("RequiresTwoFactor", await nextLogin.Content.ReadAsStringAsync());
     }
 
     [Fact]

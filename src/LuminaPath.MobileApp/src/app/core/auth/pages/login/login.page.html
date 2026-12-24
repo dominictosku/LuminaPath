@@ -58,6 +58,12 @@
                 />
             </div>
           </div>
+          @if (isAndroid) {
+            <label class="field-label keep-signed-in">
+              <input type="checkbox" name="keepSignedIn" [(ngModel)]="keepSignedIn" [disabled]="isSubmitting" />
+              Keep me signed in on this device
+            </label>
+          }
         } @else {
           <div class="two-factor-panel">
             <div class="two-factor-icon">
@@ -92,6 +98,9 @@
           } @else {
             <div class="field-group">
               <label class="field-label" for="recoveryCode">Recovery code</label>
+              @if (keepSignedIn) {
+                <p class="field-help">Recovery codes sign you in for this session only.</p>
+              }
               <div class="field-wrap">
                 <svg class="field-icon" viewBox="0 0 20 20" fill="currentColor">
                   <path fill-rule="evenodd" d="M4.5 2.75A2.75 2.75 0 001.75 5.5v9A2.75 2.75 0 004.5 17.25h11a2.75 2.75 0 002.75-2.75v-9A2.75 2.75 0 0015.5 2.75h-11zM4 7a.75.75 0 01.75-.75h10.5a.75.75 0 010 1.5H4.75A.75.75 0 014 7zm.75 3.25a.75.75 0 000 1.5h6.5a.75.75 0 000-1.5h-6.5z" clip-rule="evenodd"/>

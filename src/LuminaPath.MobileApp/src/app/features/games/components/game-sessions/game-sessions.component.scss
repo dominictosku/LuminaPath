@@ -263,6 +263,10 @@
 
   .session-forecast-card__metrics {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    span {
+      white-space: normal;
+    }
   }
 
   .sessions-header {
@@ -276,5 +280,12 @@
 
   .session-range-filter {
     width: 100%;
+
+    ion-segment-button {
+      min-width: 0;
+      --padding-start: 4px;
+      --padding-end: 4px;
+      text-transform: none;
+    }
   }
 }

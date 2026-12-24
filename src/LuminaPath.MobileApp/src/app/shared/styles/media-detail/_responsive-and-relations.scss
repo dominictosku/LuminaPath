@@ -1,6 +1,6 @@
 @media (max-width: 560px) {
-  .hero-inner {
-    grid-template-columns: 1fr;
+  .section-header {
+    flex-wrap: wrap;
   }
 
   .cover-wrap,

@@ -120,6 +120,14 @@ describe('AuthService', () => {
     expect(service.isAuthenticated()).toBe(false);
   });
 
+  it('requests a persistent Identity cookie only when opted in', async () => {
+    const login = firstValueFrom(service.login(createCredentials(), true));
+    const request = httpMock.expectOne('/api/login?useCookies=true&useSessionCookies=false');
+    expect(request.request.withCredentials).toBe(true);
+    request.flush(null);
+    expect((await login).authenticated).toBe(true);
+  });
+
   it('deduplicates concurrent isLoggedIn checks and caches verified sessions', async () => {
     const results: boolean[] = [];
 

@@ -2,6 +2,7 @@ import { SpyObj, createSpyObj } from 'src/app/testing/vitest-helpers';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { provideRouter, Router } from '@angular/router';
+import { Capacitor } from '@capacitor/core';
 import { of, throwError } from 'rxjs';
 
 import { Credentials } from '../../models/user.model';
@@ -50,8 +51,34 @@ describe('LoginPage', () => {
     fixture.detectChanges();
   });
 
-  it('should create', () => {
-    expect(component).toBeTruthy();
+  it('keeps web sign-in session-only', async () => {
+    expect(fixture.nativeElement.querySelector('[name="keepSignedIn"]')).toBeNull();
+    component.credentials.email = 'user@example.com';
+    component.credentials.password = 'Secret123!';
+    await component.login();
+    expect(authService.login.mock.lastCall![1]).toBe(false);
+  });
+
+  it('keeps the Android opt-in through the authenticator challenge', async () => {
+    const platform = vi.spyOn(Capacitor, 'getPlatform').mockReturnValue('android');
+    const android = TestBed.createComponent(LoginPage);
+    platform.mockRestore();
+    android.detectChanges();
+    await android.whenStable();
+    const checkbox: HTMLInputElement = android.nativeElement.querySelector('[name="keepSignedIn"]');
+    expect(checkbox.checked).toBe(false);
+    checkbox.click();
+    const login = android.componentInstance;
+    login.credentials.email = 'user@example.com';
+    login.credentials.password = 'Secret123!';
+    authService.login.mockReturnValueOnce(of(loginResult({ requiresTwoFactor: true })));
+    await login.login();
+    expect(authService.login.mock.lastCall![1]).toBe(true);
+    android.detectChanges();
+    login.twoFactorCode = '123456';
+    await login.login();
+    expect(authService.login.mock.lastCall![1]).toBe(true);
+    expect(login.keepSignedIn).toBe(false);
   });
 
   it('keeps the user on the login page when 2FA is required', async () => {
