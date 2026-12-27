@@ -1,0 +1,214 @@
+<ion-content [fullscreen]="true" class="journey-shell" [scrollY]="false">
+  <main class="journey-stage" #stage>
+    <canvas #canvas class="journey-canvas"></canvas>
+
+    @if (webglUnavailable()) {
+      <section class="journey-fallback" role="status">
+        <ion-icon name="map-outline"></ion-icon>
+        <h1>Journey</h1>
+        <p>WebGL could not be initialized on this device, so the 3D LuminaPath timeline is unavailable here.</p>
+      </section>
+    } @else {
+      <!-- Top HUD -->
+      <header class="journey-hud journey-hud--top">
+        <div class="journey-brand">
+          <div class="journey-title-row">
+            <h1>Journey</h1>
+            <span class="journey-era-badge" [attr.data-era]="currentEraLabel()">
+              {{ currentEraLabel() }}
+            </span>
+          </div>
+          <div class="journey-pills" role="group" aria-label="Filter journey milestones">
+            @for (option of categoryOptions; track option.label) {
+              <button
+                type="button"
+                class="journey-pill"
+                [class.journey-pill--active]="activeCategory() === option.value"
+                [attr.aria-pressed]="activeCategory() === option.value"
+                (click)="setCategory(option.value)">
+                @if (option.color) {
+                  <span class="journey-dot" [style.background]="option.color"></span>
+                }
+                <span>{{ option.label }}</span>
+                <small>{{ categoryCount(option.value) }}</small>
+              </button>
+            }
+          </div>
+        </div>
+
+        <div class="journey-actions">
+          <div class="journey-jumps" role="group" aria-label="Jump along path">
+            <button type="button" class="journey-jump" (click)="jumpTo('start')">Past</button>
+            <button type="button" class="journey-jump journey-jump--today" (click)="jumpTo('today')">Today</button>
+            <button type="button" class="journey-jump" (click)="jumpTo('horizon')">Horizon</button>
+          </div>
+          <button
+            type="button"
+            class="journey-icon-btn"
+            [class.journey-icon-btn--active]="autoGlide()"
+            [attr.aria-pressed]="autoGlide()"
+            [title]="autoGlide() ? 'Pause glide' : 'Auto-glide along path'"
+            aria-label="Toggle auto-glide"
+            (click)="toggleAutoGlide()">
+            <ion-icon [name]="autoGlide() ? 'play-outline' : 'play-forward-outline'"></ion-icon>
+          </button>
+          <button
+            type="button"
+            class="journey-icon-btn"
+            title="Refresh journey"
+            aria-label="Refresh journey"
+            (click)="loadJourney(true)">
+            <ion-icon name="refresh-outline"></ion-icon>
+          </button>
+        </div>
+      </header>
+
+      @if (errorMessage()) {
+        <div class="journey-notice" role="alert">
+          <ion-icon name="alert-circle-outline"></ion-icon>
+          <span>{{ errorMessage() }}</span>
+          <button type="button" (click)="loadJourney(true)">Try again</button>
+        </div>
+      }
+
+      @if (isLoading() && !allMilestones().length) {
+        <div class="journey-overlay-state" role="status">
+          <ion-icon name="sparkles-outline"></ion-icon>
+          <p>Illuminating your path…</p>
+        </div>
+      } @else if (!isLoading() && !pathData().milestones.length) {
+        <div class="journey-overlay-state">
+          <ion-icon name="map-outline"></ion-icon>
+          <h2>Your path is waiting</h2>
+          <p>Complete media, finish quests, or track upcoming releases to light up beacons along your LuminaPath.</p>
+          @if (activeCategory()) {
+            <button type="button" class="journey-reset-btn" (click)="setCategory(null)">Show all milestones</button>
+          }
+        </div>
+      }
+
+      <!-- Desktop hover tooltip -->
+      @if (hoverState(); as hover) {
+        @if (selectedMilestone()?.id !== hover.milestone.id) {
+          <div
+            class="journey-tooltip"
+            [style.left.px]="hover.x"
+            [style.top.px]="hover.y"
+            aria-hidden="true">
+            <span class="journey-dot" [style.background]="hover.milestone.color"></span>
+            <strong>{{ hover.milestone.title }}</strong>
+            <small>{{ hover.milestone.date | date:'MMM d, y' }}</small>
+          </div>
+        }
+      }
+
+      <!-- Selected milestone inspector -->
+      @if (selectedMilestone(); as selected) {
+        <aside class="journey-inspector" aria-label="Selected milestone">
+          <button
+            type="button"
+            class="journey-inspector__close"
+            aria-label="Close milestone details"
+            (click)="closeInspector()">
+            <ion-icon name="close-outline"></ion-icon>
+          </button>
+
+          <div class="journey-inspector__head">
+            @if (selected.imageUrl) {
+              <img
+                class="journey-inspector__cover"
+                [src]="selected.imageUrl"
+                [alt]="selected.title"
+                loading="lazy" />
+            } @else {
+              <div class="journey-inspector__emblem" [style.--beacon-color]="selected.color">
+                <ion-icon [name]="selected.icon"></ion-icon>
+              </div>
+            }
+            <div class="journey-inspector__meta">
+              <span class="journey-inspector__eyebrow">
+                <span class="journey-dot" [style.background]="selected.color"></span>
+                {{ selected.subtitle }} · {{ selected.date | date:'MMM d, y' }}
+              </span>
+              <h2>{{ selected.title }}</h2>
+              <div class="journey-inspector__tags">
+                <span class="journey-tag">{{ selected.badge }}</span>
+                @if (selected.detailText) {
+                  <span class="journey-detail">{{ selected.detailText }}</span>
+                }
+              </div>
+            </div>
+          </div>
+
+          <div class="journey-inspector__actions">
+            <a
+              class="journey-inspector__link"
+              [routerLink]="selected.route"
+              [queryParams]="selected.queryParams">
+              <ion-icon name="open-outline"></ion-icon>
+              Open
+            </a>
+            <div class="journey-inspector__nav">
+              <button type="button" aria-label="Previous milestone" (click)="stepMilestone(-1)">
+                <ion-icon name="chevron-back-outline"></ion-icon>
+              </button>
+              <button type="button" aria-label="Next milestone" (click)="stepMilestone(1)">
+                <ion-icon name="chevron-forward-outline"></ion-icon>
+              </button>
+            </div>
+          </div>
+        </aside>
+      }
+
+      <!-- Bottom timeline scrubber -->
+      <footer class="journey-hud journey-hud--bottom">
+        <div class="journey-scrubber">
+          <div class="journey-scrubber__meta">
+            <span class="journey-scrubber__nearest">
+              @if (nearestMilestone(); as near) {
+                <span class="journey-dot" [style.background]="near.color"></span>
+                <strong>{{ near.title }}</strong>
+                <small>{{ near.date | date:'MMM d, y' }}</small>
+              } @else {
+                <span>Scroll or drag to glide along your path</span>
+              }
+            </span>
+            <div class="journey-scrubber__right">
+              <span class="journey-counts">
+                {{ pathData().pastCount }} past · {{ pathData().futureCount }} ahead
+              </span>
+              @if (pathData().milestones.length) {
+                <div class="journey-step-btns">
+                  <button type="button" aria-label="Previous milestone" (click)="stepMilestone(-1)">
+                    <ion-icon name="chevron-back-outline"></ion-icon>
+                  </button>
+                  <button type="button" aria-label="Next milestone" (click)="stepMilestone(1)">
+                    <ion-icon name="chevron-forward-outline"></ion-icon>
+                  </button>
+                </div>
+              }
+            </div>
+          </div>
+
+          <div class="journey-track-wrap">
+            <span
+              class="journey-now-marker"
+              [style.left.%]="pathData().nowT * 100"
+              title="Today"
+              aria-hidden="true">
+            </span>
+            <input
+              type="range"
+              class="journey-range"
+              min="0"
+              max="1"
+              step="0.002"
+              aria-label="Journey timeline position"
+              [value]="progress()"
+              (input)="onScrub($any($event.target).value)" />
+          </div>
+        </div>
+      </footer>
+    }
+  </main>
+</ion-content>

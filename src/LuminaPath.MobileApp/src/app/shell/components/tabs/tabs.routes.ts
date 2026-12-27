@@ -48,6 +48,12 @@ export const routes: Routes = [
           import('../../../features/quests/pages/quest-board.page').then((m) => m.QuestBoardPage),
       },
       {
+        path: 'journey',
+        data: { preload: false },
+        loadComponent: () =>
+          import('../../../features/journey/pages/journey.page').then((m) => m.JourneyPage),
+      },
+      {
         path: 'notifications',
         loadComponent: () =>
           import('../../../features/notifications/pages/notifications.page').then((m) => m.NotificationsPage),

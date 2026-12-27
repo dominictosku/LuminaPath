@@ -32,6 +32,7 @@ const ROOT_PAGES: ReadonlySet<string> = new Set([
   '/browse',
   '/discover',
   '/quests',
+  '/journey',
   '/weekly-schedule',
   '/statistic',
   '/profile',
