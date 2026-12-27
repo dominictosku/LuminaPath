@@ -55,10 +55,78 @@ app-quest-board {
 
 h1, h2, h3, p { margin: 0; letter-spacing: 0; }
 
+.quest-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
 .quest-title {
   color: var(--ink);
   font: 750 clamp(1.4rem, 3vw, 2rem)/1.2 Manrope, sans-serif;
   letter-spacing: -.03em;
+}
+
+.quest-status-strip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.quest-level-pill {
+  display: grid;
+  gap: 5px;
+  min-width: 176px;
+  padding: 7px 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.quest-level-pill__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.76rem;
+}
+
+.quest-level-pill__row strong {
+  color: var(--ink);
+  font-weight: 780;
+}
+
+.quest-level-pill__row span {
+  color: var(--muted);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.quest-level-pill ion-progress-bar {
+  height: 5px;
+}
+
+.quest-streak-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 36px;
+  padding: 0 11px;
+  border: 1px solid rgba(251, 191, 36, 0.34);
+  border-radius: 999px;
+  background: rgba(251, 191, 36, 0.14);
+  color: #fde68a;
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+.quest-streak-pill ion-icon {
+  color: #fbbf24;
+  font-size: 0.96rem;
 }
 
 .eyebrow {
@@ -212,9 +280,13 @@ input, textarea, select { min-width: 0; color: var(--ink); }
 .board-toolbar ion-segment-button {
   min-height: 54px;
   min-width: 0;
-  flex: 1 1 auto;
+  flex: 1 1 0;
   --padding-start: 4px;
   --padding-end: 4px;
+}
+.board-toolbar ion-segment-button ion-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .board-toolbar ion-segment-button ion-badge { margin-top: 3px; font-size: .64rem; }
 
@@ -442,20 +514,26 @@ input, textarea, select { min-width: 0; color: var(--ink); }
 @media (min-width: 760px) {
   .quest-page { width: min(1180px, calc(100% - 40px)); margin-inline: auto; padding-top: 24px; }
   .quest-board { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
-
+  .quest-board > :only-child { grid-column: 1 / -1; }
 }
 
 @media (max-width: 759px) {
   .quest-page { gap: 10px; }
+  .quest-level-pill { min-width: 150px; padding: 6px 10px; }
   .mode-panel ion-segment-button {
     --padding-start: 4px;
     --padding-end: 4px;
     flex: 1 1 0;
     min-width: 0;
-    font-size: .75rem;
+    font-size: .78rem;
     letter-spacing: 0;
   }
-  .board-toolbar ion-segment-button { font-size: .75rem; letter-spacing: 0; }
+  .board-toolbar ion-segment-button {
+    font-size: .72rem;
+    letter-spacing: 0;
+    --padding-start: 2px;
+    --padding-end: 2px;
+  }
   .board-toolbar ion-segment-button ion-icon { display: none; }
   .choice-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .quest-modal { padding: 16px; }

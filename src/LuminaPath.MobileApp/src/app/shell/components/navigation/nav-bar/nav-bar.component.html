@@ -198,8 +198,8 @@
                   <ion-icon name="notifications-outline"></ion-icon>
                   <span>Notifications</span>
                 </a>
-                <a [routerLink]="['/skill-tree']" (click)="closeMenus()">
-                  <ion-icon name="map-outline"></ion-icon>
+                <a [routerLink]="['/quests']" [queryParams]="{ mode: 'skills' }" (click)="closeMenus()">
+                  <ion-icon name="trophy-outline"></ion-icon>
                   <span>Skills</span>
                 </a>
               </div>

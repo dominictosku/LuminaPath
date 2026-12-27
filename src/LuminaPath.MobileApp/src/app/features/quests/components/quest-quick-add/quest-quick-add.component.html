@@ -55,6 +55,17 @@
           }
         </select>
       </label>
+      @if (folders().length) {
+        <label class="meta-chip">
+          <ion-icon name="albums-outline"></ion-icon>
+          <select [(ngModel)]="quickAddFolderId" aria-label="Folder">
+            <option [ngValue]="null">No folder</option>
+            @for (folder of folders(); track trackByFolder($index, folder)) {
+              <option [ngValue]="folder.id">{{ folder.emoji }} {{ folder.name }}</option>
+            }
+          </select>
+        </label>
+      }
       @if (library().length) {
         <label class="meta-chip">
           <ion-icon name="game-controller-outline"></ion-icon>

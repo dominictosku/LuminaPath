@@ -1,10 +1,12 @@
 <app-quest-quick-add
   [pending]="store.isCreating() || store.isLoading()"
+  [activeFilter]="store.filter()"
   [typeOptions]="typeOptions"
   [priorityOptions]="priorityOptions"
   [recurrenceOptions]="recurrenceOptions"
   [library]="store.library()"
   [skills]="store.skills()"
+  [folders]="store.folders()"
   [preset]="store.quickAddPreset()"
   [quickAddType]="store.quickAddType()"
   (quickAddTypeChange)="store.setQuickAddType($event)"

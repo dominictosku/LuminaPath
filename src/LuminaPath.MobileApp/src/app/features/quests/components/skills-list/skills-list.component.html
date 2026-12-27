@@ -7,11 +7,21 @@
       </span>
       <h2>End Goals</h2>
     </div>
-    <ion-button fill="clear" (click)="addSkill.emit()">
-      <ion-icon slot="start" name="add-outline"></ion-icon>
-      Skill
-    </ion-button>
+    <button type="button" class="skills-heading__add" (click)="addSkill.emit()">
+      <ion-icon name="add-outline"></ion-icon>
+      New skill
+    </button>
   </div>
+  @if (!skills().length) {
+    <app-empty-state
+      icon="trophy-outline"
+      title="No skills yet"
+      message="Create a mastery path to track XP and milestones alongside your quests.">
+      <div class="empty-actions">
+        <button type="button" (click)="addSkill.emit()">Create your first skill</button>
+      </div>
+    </app-empty-state>
+  } @else {
   <div class="skill-grid">
     @for (skill of skills(); track trackBySkill($index, skill)) {
       <article class="skill-card" [style.--skill-color]="skill.color">
@@ -27,7 +37,7 @@
             <button type="button" aria-label="Edit skill" (click)="editSkill.emit(skill)">
               <ion-icon name="create-outline"></ion-icon>
             </button>
-            <button type="button" aria-label="Delete skill" (click)="deleteSkill.emit(skill.id)">
+            <button type="button" aria-label="Delete skill" (click)="deleteSkill.emit(skill)">
               <ion-icon name="trash-outline"></ion-icon>
             </button>
           </div>
@@ -80,4 +90,5 @@
       </article>
     }
   </div>
+  }
 </section>

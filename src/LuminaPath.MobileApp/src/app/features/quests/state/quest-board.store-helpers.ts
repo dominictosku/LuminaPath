@@ -104,6 +104,7 @@ export function buildOptimisticQuest(
   nowIso: string,
   gameName: string | null,
   skillName: string | null,
+  folder: QuestFolder | null = null,
 ): Quest {
   return {
     id: tempId,
@@ -125,6 +126,9 @@ export function buildOptimisticQuest(
     gameName,
     skillId: payload.skillId ?? null,
     skillName,
+    folderId: payload.folderId ?? null,
+    folderName: folder?.name ?? null,
+    folderEmoji: folder?.emoji ?? null,
     subtasks: [],
   };
 }
@@ -138,6 +142,7 @@ export function buildQuestCreateInput(payload: QuestQuickAddSubmit): QuestCreate
     dueDate: payload.dueDate ?? null,
     myGameId: payload.myGameId ?? null,
     skillId: payload.skillId ?? null,
+    folderId: payload.folderId ?? null,
   };
 }
 

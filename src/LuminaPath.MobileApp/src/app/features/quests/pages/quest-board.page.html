@@ -1,6 +1,29 @@
 <ion-content [fullscreen]="true" class="quest-shell">
+  <ion-refresher slot="fixed" (ionRefresh)="refresh($any($event))">
+    <ion-refresher-content></ion-refresher-content>
+  </ion-refresher>
+
   <main class="quest-page">
-    <h1 class="quest-title">Quests</h1>
+    <header class="quest-header">
+      <h1 class="quest-title">Quests</h1>
+      @if (store.hasBoard()) {
+        <div class="quest-status-strip" aria-label="Quest progress">
+          <div class="quest-level-pill" [title]="store.xp() + ' total XP'">
+            <div class="quest-level-pill__row">
+              <strong>Lv. {{ store.stats().level }} {{ store.stats().title }}</strong>
+              <span>{{ store.stats().xpIntoLevel }}/{{ xpPerLevel }} XP</span>
+            </div>
+            <ion-progress-bar [value]="store.stats().xpProgress"></ion-progress-bar>
+          </div>
+          @if (store.currentStreakDays() > 0) {
+            <span class="quest-streak-pill" [title]="'Best streak: ' + store.longestStreakDays() + ' days'">
+              <ion-icon name="flame-outline" aria-hidden="true"></ion-icon>
+              {{ store.currentStreakDays() }}d
+            </span>
+          }
+        </div>
+      }
+    </header>
 
     @if (store.errorMessage()) {
       <div class="quest-notice" role="alert">
@@ -13,17 +36,14 @@
 
     <section class="mode-panel">
       <ion-segment [ngModel]="store.mode()" (ngModelChange)="store.setMode($event)">
-        <ion-segment-button value="overview">
-          <ion-label>Overview</ion-label>
-        </ion-segment-button>
         <ion-segment-button value="quests">
           <ion-label>Quests</ion-label>
         </ion-segment-button>
+        <ion-segment-button value="folders">
+          <ion-label>Folders</ion-label>
+        </ion-segment-button>
         <ion-segment-button value="skills">
           <ion-label>Skills</ion-label>
-        </ion-segment-button>
-        <ion-segment-button value="tree">
-          <ion-label>Skill Tree</ion-label>
         </ion-segment-button>
       </ion-segment>
     </section>
@@ -33,11 +53,10 @@
         @case ('quests') {
           <app-quest-list-view />
         }
-        @case ('overview') {
+        @case ('folders') {
           <app-quest-folders-view />
         }
-        @default {
-          <!-- Keep the deferred 3D tree mounted while switching between the two tabs. -->
+        @case ('skills') {
           <app-quest-skills-view />
         }
       }

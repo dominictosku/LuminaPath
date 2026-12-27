@@ -1,11 +1,5 @@
-import { computed, inject } from '@angular/core';
-import { patchState, signalStoreFeature, type, withComputed, withMethods } from '@ngrx/signals';
-import type { SkillTreeBranch } from 'src/app/features/skill-tree/models/skill-tree.model';
-import {
-  parseNodeId,
-  questSkillsToBranches,
-  unlockedNodeIdsFor,
-} from 'src/app/features/skill-tree/util/skill-adapter';
+import { inject } from '@angular/core';
+import { patchState, signalStoreFeature, type, withMethods } from '@ngrx/signals';
 import { startOfDay, toISODate } from 'src/app/shared/utils/date-helpers';
 
 import { SkillForm } from '../components/skill-modal/skill-modal.component';
@@ -16,16 +10,12 @@ import { nextTemporaryId, QuestBoardStateShape } from './quest-board.state';
 import { getSkillNodeState, replaceSkill } from './quest-board.store-helpers';
 
 /**
- * SignalStore feature slice encapsulating all skill-tree state derivations and
- * mutations for {@link QuestBoardStore}.
+ * SignalStore feature slice encapsulating all skills mutations for
+ * {@link QuestBoardStore}.
  */
 export function withQuestBoardSkills() {
   return signalStoreFeature(
     { state: type<QuestBoardStateShape>() },
-    withComputed((store) => ({
-      skillTreeBranches: computed<SkillTreeBranch[]>(() => questSkillsToBranches(store.skills())),
-      skillTreeUnlockedNodeIds: computed<string[]>(() => unlockedNodeIdsFor(store.skills())),
-    })),
     withMethods((store) => {
       const service = inject(QuestBoardService);
       const feedback = inject(QuestBoardFeedbackService);
@@ -106,7 +96,7 @@ export function withQuestBoardSkills() {
             return persistSkills(replaceSkill(store.skills(), skill.id, updated), name + ' updated');
           }
           const skill = { ...form, name, id: nextTemporaryId(), xp: 0, nodes: [], unlockedNodes: [] };
-          return persistSkills([...store.skills(), skill], name + ' added to your skill tree');
+          return persistSkills([...store.skills(), skill], name + ' added to your skills');
         },
 
         async deleteSkill(skillId: number): Promise<void> {
@@ -144,14 +134,6 @@ export function withQuestBoardSkills() {
             questViewMode: store.questViewMode(),
           });
           feedback.showToast(`${skill.name} quest draft ready`);
-        },
-
-        async handleSkillTreeNodeUnlocked(event: { nodeId: string }): Promise<void> {
-          const parsed = parseNodeId(event.nodeId);
-          if (!parsed) return;
-          const skill = store.skills().find((item) => item.id === parsed.skillId);
-          if (!skill) return;
-          await unlockSkillNode(skill, parsed.nodeIndex);
         },
       };
     }),

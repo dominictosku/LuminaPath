@@ -1,6 +1,6 @@
 # Quest board
 
-The quest board is the user's daily-driver list of things to do — both real-life tasks (Today / Tomorrow / Inbox) and tasks linked to a specific game or skill. It also hosts the **Skills** view (mastery cards with TRAIN / NODE actions) and the **Skill Tree** view (the 3D path visualization).
+The quest board is the user's daily-driver list of things to do — both real-life tasks (Today / Tomorrow / Inbox) and tasks linked to a specific game or skill. It also hosts the **Folders** organizer and the **Skills** view (mastery cards with TRAIN / NODE actions).
 
 A "quest" is a small unit of intent. Quests are typed (`main` / `sub` / `faction`), prioritised, can recur, can be linked to a `MyGame` or a `Skill`, can have **subtasks**, can be **tagged**, and yield **XP** on completion which feeds the user's level and any linked skill's progress.
 
@@ -13,7 +13,6 @@ A "quest" is a small unit of intent. Quests are typed (`main` / `sub` / `faction
 | Controller | [`QuestsController`](https://github.com/dominictosku/LuminaPath/blob/main/src/LuminaPath/Api/Controllers/Quests/QuestController.cs) |
 | Page | [`features/quests/pages/quest-board.page.ts`](../../src/LuminaPath.MobileApp/src/app/features/quests/pages/) |
 | Service (client) | [`features/quests/services/quest-board.service.ts`](../../src/LuminaPath.MobileApp/src/app/features/quests/services/) |
-| Skill tree component | [`features/skill-tree/`](../../src/LuminaPath.MobileApp/src/app/features/skill-tree/) (lazy-loaded) |
 
 ## Three modes
 
@@ -22,8 +21,8 @@ The page is a single component with a top-level segment switching between:
 | Mode | What you see |
 |---|---|
 | **Quests** | The flat list of quests, grouped into Today / Overdue / Upcoming / Inbox sections, with a quick-add row at the top and filter/search/tag chips. |
+| **Folders** | Folders grouped by section with drag-and-drop quest filing and folder reordering. |
 | **Skills** | Three-column grid of skill cards (icon, level, XP, TRAIN / NODE buttons, node list). Cards now use the dark-blue chrome by default and inherit the active theme accent. |
-| **Tree** | A 3D skill tree visualization (deferred lazy-load — only fetches when the viewport reaches it). |
 
 ## Routes
 
@@ -117,7 +116,6 @@ sequenceDiagram
 | Recurring quest completed | Server marks the current instance done **and** spawns the next instance with the new due date. |
 | Delete with linked subtasks | Cascades. The undo toast offers an "Undo" path within ~5s. |
 | Skill node clicked when locked | No-op (visual feedback only). User must complete the prior node first. |
-| Skill tree mode entered without viewport hit | Component is `@defer (on viewport)` — the 3D bundle (~1.3MB) only downloads when the segment is visible. |
 | Achievements unlocked off-screen | A toast surfaces from the bottom; click to dismiss. Underlying achievement list lives in the same component state. |
 
 ## Theming

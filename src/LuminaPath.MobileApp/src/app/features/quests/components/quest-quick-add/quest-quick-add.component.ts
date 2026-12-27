@@ -2,7 +2,8 @@ import { ChangeDetectionStrategy, ChangeDetectorRef, Component, effect, inject, 
 import { FormsModule } from '@angular/forms';
 import { IonButton, IonIcon } from '@ionic/angular/standalone';
 
-import { QuestPriority, QuestRecurrence, QuestSkill, QuestType } from '../../services/quest-board.service';
+import { QuestFolder, QuestPriority, QuestRecurrence, QuestSkill, QuestType } from '../../services/quest-board.service';
+import { QuestFilter } from '../../domain/quest-sections.builder';
 
 export type QuestQuickAddSubmit = {
   title: string;
@@ -12,6 +13,7 @@ export type QuestQuickAddSubmit = {
   dueDate: string | null;
   myGameId: number | null;
   skillId: number | null;
+  folderId?: number | null;
 };
 
 /** Drop-in field values pushed from the parent (e.g. "Start a quest for this
@@ -23,6 +25,7 @@ export type QuestQuickAddPreset = {
   dueDate?: string | null;
   skillId?: number | null;
   myGameId?: number | null;
+  folderId?: number | null;
   advancedOpen?: boolean;
 };
 
@@ -51,6 +54,8 @@ export class QuestQuickAddComponent {
   readonly recurrenceOptions = input<RecurrenceOption[]>([]);
   readonly library = input<LibraryGame[]>([]);
   readonly skills = input<QuestSkill[]>([]);
+  readonly folders = input<readonly QuestFolder[]>([]);
+  readonly activeFilter = input<QuestFilter>('today');
   /** Parent-driven pre-fill. Pass a new reference to apply (see type docs). */
   readonly preset = input<QuestQuickAddPreset | null>(null);
   readonly pending = input(false);
@@ -66,12 +71,23 @@ export class QuestQuickAddComponent {
   quickAddDue: string | null = null;
   quickAddGameId: number | null = null;
   quickAddSkillId: number | null = null;
+  quickAddFolderId: number | null = null;
   quickAddAdvancedOpen = false;
 
   constructor() {
+    // Keep the default due preset aligned with the active lane so newly
+    // captured quests land where the user is currently looking.
+    effect(() => {
+      const filter = this.activeFilter();
+      if (filter === 'today') this.setDuePreset('today');
+      else if (filter === 'upcoming') this.setDuePreset('tomorrow');
+      else if (filter === 'inbox') this.setDuePreset('none');
+      this.cdr.markForCheck();
+    });
+
     // Apply parent presets as they arrive. We only touch the keys the parent
     // actually specified so individual presets can target a subset (e.g. only
-    // title + skill from the skill-tree "Quest" button).
+    // title + skill from the skills "Quest" button).
     effect(() => {
       const preset = this.preset();
       if (!preset) return;
@@ -79,6 +95,7 @@ export class QuestQuickAddComponent {
       if (preset.dueDate !== undefined) this.quickAddDue = preset.dueDate;
       if (preset.skillId !== undefined) this.quickAddSkillId = preset.skillId;
       if (preset.myGameId !== undefined) this.quickAddGameId = preset.myGameId;
+      if (preset.folderId !== undefined) this.quickAddFolderId = preset.folderId;
       if (preset.advancedOpen !== undefined) this.quickAddAdvancedOpen = preset.advancedOpen;
       this.cdr.markForCheck();
     });
@@ -96,6 +113,7 @@ export class QuestQuickAddComponent {
       dueDate: this.quickAddDue || null,
       myGameId: this.quickAddGameId,
       skillId: this.quickAddSkillId,
+      folderId: this.quickAddFolderId,
     });
 
     this.quickAddTitle = '';
@@ -130,6 +148,10 @@ export class QuestQuickAddComponent {
 
   trackBySkill(_: number, skill: QuestSkill): number {
     return skill.id;
+  }
+
+  trackByFolder(_: number, folder: QuestFolder): number {
+    return folder.id;
   }
 
   private toISODate(date: Date): string {

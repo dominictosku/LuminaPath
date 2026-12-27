@@ -1,11 +1,21 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnDestroy, OnInit, ViewEncapsulation, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { IonContent, IonIcon, IonLabel, IonSegment, IonSegmentButton } from '@ionic/angular/standalone';
+import {
+  IonContent,
+  IonIcon,
+  IonLabel,
+  IonProgressBar,
+  IonRefresher,
+  IonRefresherContent,
+  IonSegment,
+  IonSegmentButton,
+} from '@ionic/angular/standalone';
 import { Subscription } from 'rxjs';
 
 import { Quest } from '../services/quest-board.service';
 import { QuestBoardFeedbackService } from '../services/quest-board-feedback.service';
+import { QUEST_XP_PER_LEVEL } from '../domain/quest-board-stats';
 import { QuestBoardStore } from '../state/quest-board.store';
 import {
   QUEST_PRIORITY_OPTIONS,
@@ -40,6 +50,9 @@ import { QuestSkillsViewComponent } from '../views/quest-skills-view/quest-skill
     IonContent,
     IonIcon,
     IonLabel,
+    IonProgressBar,
+    IonRefresher,
+    IonRefresherContent,
     IonSegment,
     IonSegmentButton,
     QuestDetailSheetComponent,
@@ -62,6 +75,7 @@ export class QuestBoardPage implements OnInit, OnDestroy {
   protected readonly recurrenceOptions = [...QUEST_RECURRENCE_OPTIONS];
   protected readonly typeIcon = questTypeIcon;
   protected readonly typeLabel = questTypeLabel;
+  protected readonly xpPerLevel = QUEST_XP_PER_LEVEL;
   protected readonly subtaskDraftFn = (questId: number) => this.store.subtaskDraft(questId);
 
   private routeSub?: Subscription;
@@ -84,7 +98,9 @@ export class QuestBoardPage implements OnInit, OnDestroy {
     this.routeSub = this.route.queryParamMap.subscribe((params) => {
       const questId = Number(params.get('questId'));
       if (params.get('filter') === 'today') this.store.showFocus();
-      if (params.get('mode') === 'skills') this.store.setMode('skills');
+      const modeParam = params.get('mode');
+      if (modeParam === 'skills') this.store.setMode('skills');
+      else if (modeParam === 'folders' || modeParam === 'overview') this.store.setMode('folders');
       const id = Number.isInteger(questId) && questId > 0 ? questId : null;
       if (this.linkedId() && !id) this.store.cancelEdit();
       this.linkedId.set(id);
@@ -99,6 +115,15 @@ export class QuestBoardPage implements OnInit, OnDestroy {
   ionViewWillEnter(): void {
     void this.store.load();
     this.cdr.markForCheck();
+  }
+
+  async refresh(event: CustomEvent): Promise<void> {
+    try {
+      await this.store.load();
+    } finally {
+      (event.target as HTMLIonRefresherElement | undefined)?.complete();
+      this.cdr.markForCheck();
+    }
   }
 
   ionViewWillLeave(): void {

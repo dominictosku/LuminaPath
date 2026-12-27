@@ -147,6 +147,7 @@ describe('quest-board store helpers', () => {
   });
 
   it('builds optimistic and edited quest rows with resolved labels', () => {
+    const folder = makeFolder({ id: 5, name: 'Bosses', emoji: 'flag' });
     const optimistic = buildOptimisticQuest(
       {
         title: 'Beat boss',
@@ -156,11 +157,13 @@ describe('quest-board store helpers', () => {
         dueDate: '2026-02-20',
         myGameId: 42,
         skillId: 7,
+        folderId: 5,
       },
       -1,
       '2026-02-01T10:00:00.000Z',
       'Hades',
       'Programming',
+      folder,
     );
 
     expect(optimistic).toEqual(
@@ -169,12 +172,13 @@ describe('quest-board store helpers', () => {
         title: 'Beat boss',
         gameName: 'Hades',
         skillName: 'Programming',
+        folderId: 5,
+        folderName: 'Bosses',
+        folderEmoji: 'flag',
         completed: false,
         createdAt: '2026-02-01T10:00:00.000Z',
       }),
     );
-
-    const folder = makeFolder({ id: 5, name: 'Bosses', emoji: 'flag' });
     const draft: QuestEditDraft = {
       title: '  Beat final boss  ',
       notes: '',

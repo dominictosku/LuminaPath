@@ -7,6 +7,7 @@ import { AchievementInfo } from '../../services/quest-board.service';
 @Component({
   selector: 'app-quest-achievements',
   templateUrl: './quest-achievements.component.html',
+  styleUrl: './quest-achievements.component.scss',
   imports: [IonIcon],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

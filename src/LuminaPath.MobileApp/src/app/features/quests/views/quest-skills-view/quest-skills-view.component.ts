@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, inject } from '@angular/core';
+import { AlertController } from '@ionic/angular/standalone';
 
-import { EmptyStateComponent } from 'src/app/shared/components/empty-state/empty-state.component';
-import { SkillTreeComponent } from 'src/app/features/skill-tree/components/skill-tree.component';
 import { QuestSkill } from '../../services/quest-board.service';
 import { ModalMode, SKILL_COLOR_OPTIONS, SKILL_ICON_OPTIONS } from '../../models/quest-board-view.model';
 import { QuestBoardStore } from '../../state/quest-board.store';
@@ -9,18 +8,19 @@ import { SkillsListComponent } from '../../components/skills-list/skills-list.co
 import { SkillForm, SkillModalComponent } from '../../components/skill-modal/skill-modal.component';
 
 /**
- * "Skills" and "Skill Tree" modes: the skill list with inline train/unlock,
- * the deferred 3D tree, and the add/edit skill (and node) modal. Modal form
- * state is local; skill persistence flows through {@link QuestBoardStore}.
+ * "Skills" mode: the skill list with inline train/unlock and the add/edit
+ * skill (and node) modal. Modal form state is local; skill persistence flows
+ * through {@link QuestBoardStore}.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-quest-skills-view',
   templateUrl: './quest-skills-view.component.html',
-  imports: [EmptyStateComponent, SkillTreeComponent, SkillsListComponent, SkillModalComponent],
+  imports: [SkillsListComponent, SkillModalComponent],
 })
 export class QuestSkillsViewComponent {
   protected readonly store = inject(QuestBoardStore);
+  private readonly alerts = inject(AlertController);
   private readonly cdr = inject(ChangeDetectorRef);
 
   protected readonly skillIconOptions = [...SKILL_ICON_OPTIONS];
@@ -71,6 +71,29 @@ export class QuestSkillsViewComponent {
     if (this.selectedSkillId == null || !this.newNodeName.trim()) return;
     if (await this.store.addNode(this.selectedSkillId, this.newNodeName)) this.closeModal();
     this.cdr.markForCheck();
+  }
+
+  async confirmDeleteSkill(skill: QuestSkill): Promise<void> {
+    if (this.store.savingSkills()) return;
+    const linkedCount = this.store.linkedQuestCount(skill);
+    const message = linkedCount > 0
+      ? `Delete "${skill.name}"? ${linkedCount} linked ${linkedCount === 1 ? 'quest' : 'quests'} will be unlinked (not deleted).`
+      : `Delete "${skill.name}" and its milestones?`;
+    const alert = await this.alerts.create({
+      header: 'Delete skill',
+      message,
+      buttons: [
+        { text: 'Cancel', role: 'cancel' },
+        {
+          text: 'Delete',
+          role: 'destructive',
+          handler: () => {
+            void this.store.deleteSkill(skill.id);
+          },
+        },
+      ],
+    });
+    await alert.present();
   }
 
   private emptySkillForm(): SkillForm {

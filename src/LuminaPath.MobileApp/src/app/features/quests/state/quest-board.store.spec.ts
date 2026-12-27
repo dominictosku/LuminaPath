@@ -229,10 +229,11 @@ describe('QuestBoardStore', () => {
       dueDate: isoDate(new Date()),
       myGameId: 42,
       skillId: 9,
+      folderId: 3,
     });
 
     expect(questBoardService.createQuest).toHaveBeenCalledWith(
-      expect.objectContaining({ title: 'Beat boss', type: 'main', priority: 'high', myGameId: 42, skillId: 9 }),
+      expect.objectContaining({ title: 'Beat boss', type: 'main', priority: 'high', myGameId: 42, skillId: 9, folderId: 3 }),
     );
     expect(store.quests()).toEqual([savedQuest]);
     expect(store.xp()).toBe(25);

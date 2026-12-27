@@ -380,12 +380,16 @@ export const QuestBoardStore = signalStore(
 
         const tempId = nextTemporaryId();
         const now = new Date().toISOString();
+        const folder = payload.folderId == null
+          ? null
+          : store.folders().find((item) => item.id === payload.folderId) ?? null;
         const optimistic = buildOptimisticQuest(
           payload,
           tempId,
           now,
           payload.myGameId == null ? null : gameNameForId(payload.myGameId),
           payload.skillId == null ? null : skillNameForId(payload.skillId),
+          folder,
         );
         patchState(store, { quests: [optimistic, ...store.quests()] });
 

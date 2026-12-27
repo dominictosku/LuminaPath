@@ -16,7 +16,7 @@ import { QuestFolderModalComponent } from '../../components/quest-folder-modal/q
 type FolderModalState = { mode: 'create' | 'edit'; folder: QuestFolder | null };
 
 /**
- * "Overview" mode: folders grouped by section, drag-and-drop quest filing,
+ * "Folders" mode: folders grouped by section, drag-and-drop quest filing,
  * folder reorder, and the create/edit folder modal. The modal's open/saving
  * flags are local; all persistence flows through {@link QuestBoardStore}.
  */

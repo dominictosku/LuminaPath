@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { IonButton, IonIcon, IonProgressBar } from '@ionic/angular/standalone';
 
+import { EmptyStateComponent } from 'src/app/shared/components/empty-state/empty-state.component';
 import { QuestSkill } from '../../services/quest-board.service';
 import type { SkillNodeState } from '../../state/quest-board.state';
 import { getSkillNodeState } from '../../state/quest-board.store-helpers';
@@ -16,7 +17,7 @@ export type SkillNodeQuestAction = { skill: QuestSkill; node: string };
   selector: 'app-skills-list',
   templateUrl: './skills-list.component.html',
   styleUrls: ['./skills-list.component.scss'],
-  imports: [IonButton, IonIcon, IonProgressBar],
+  imports: [IonButton, IonIcon, IonProgressBar, EmptyStateComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SkillsListComponent {
@@ -24,7 +25,7 @@ export class SkillsListComponent {
 
   readonly addSkill = output<void>();
   readonly editSkill = output<QuestSkill>();
-  readonly deleteSkill = output<number>();
+  readonly deleteSkill = output<QuestSkill>();
   readonly addNode = output<QuestSkill>();
   readonly trainSkill = output<QuestSkill>();
   readonly unlockNode = output<SkillNodeAction>();

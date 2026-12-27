@@ -39,12 +39,12 @@ export interface QuestBoardStateShape {
   /** New object reference each time → quick-add child re-applies its prefill. */
   quickAddPreset: QuestQuickAddPreset | null;
 
-  // ----- inline edit (shared by the Quests and Overview views) -----
+  // ----- inline edit (shared by the Quests and Folders views) -----
   expandedQuestId: number | null;
   editDraft: QuestEditDraft | null;
   newSubtaskTitle: Record<number, string>;
 
-  // ----- folder (Overview) view state -----
+  // ----- Folders view state -----
   collapsedFolderIds: ReadonlySet<number>;
   unfiledCollapsed: boolean;
   folderReorderActive: boolean;
