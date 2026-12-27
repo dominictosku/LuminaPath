@@ -1,3 +1,4 @@
+import { mediaImageUrl } from 'src/app/shared/utils/media-url';
 import { Anime } from '../../anime/models/anime.model';
 import { Game } from '../../games/models/games.model';
 import { Movie } from '../../movies/models/movies.model';
@@ -29,6 +30,7 @@ export function fromGame(game: Game): BacklogItem {
     statusLabel: gameStatusLabel(status),
     rating: game.myGames?.rating ?? null,
     genre: game.genre ?? '',
+    imageUrl: mediaImageUrl(game.image, '') || null,
     startDate: toDate(game.myGames?.startDate),
     endDate: toDate(game.myGames?.endDate),
   });
@@ -44,6 +46,7 @@ export function fromAnime(anime: Anime): BacklogItem {
     anime.myAnimes?.currentWatchTimeMinutes,
     anime.myAnimes?.rating ?? null,
     anime.genre ?? '',
+    mediaImageUrl(anime.image, '') || null,
     toDate(anime.myAnimes?.startDate),
     toDate(anime.myAnimes?.endDate),
   );
@@ -59,6 +62,7 @@ export function fromMovie(movie: Movie): BacklogItem {
     movie.myMovies?.currentWatchTimeMinutes,
     movie.myMovies?.rating ?? null,
     movie.genre ?? '',
+    mediaImageUrl(movie.image, '') || null,
     toDate(movie.myMovies?.startDate),
     toDate(movie.myMovies?.endDate),
   );
@@ -74,6 +78,7 @@ export function fromSeries(series: Series): BacklogItem {
     series.mySeries?.currentWatchTimeMinutes,
     series.mySeries?.rating ?? null,
     series.genre ?? '',
+    mediaImageUrl(series.image, '') || null,
     toDate(series.mySeries?.startDate),
     toDate(series.mySeries?.endDate),
   );
@@ -88,6 +93,7 @@ function fromWatchItem(
   watchedMinutes: number | null | undefined,
   rating: number | null,
   genre: string,
+  imageUrl: string | null,
   startDate: Date | null,
   endDate: Date | null,
 ): BacklogItem {
@@ -105,6 +111,7 @@ function fromWatchItem(
     statusLabel: watchStatusLabel(status),
     rating,
     genre,
+    imageUrl,
     startDate,
     endDate,
   });
@@ -123,6 +130,7 @@ function createItem(input: {
   statusLabel: string;
   rating: number | null;
   genre: string;
+  imageUrl: string | null;
   startDate: Date | null;
   endDate: Date | null;
 }): BacklogItem {
@@ -140,6 +148,7 @@ function createItem(input: {
     dropped: input.droppedStatus != null && input.status === input.droppedStatus,
     rating: input.rating != null ? Number(input.rating) : null,
     genre: input.genre ?? '',
+    imageUrl: input.imageUrl,
     startDate: input.startDate,
     endDate: input.endDate,
   };

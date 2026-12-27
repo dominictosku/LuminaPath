@@ -28,7 +28,7 @@ describe('StatisticPage', () => {
   let seriesService: SpyObj<SeriesService>;
   let statisticService: SpyObj<StatisticService>;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     gameService = createSpyObj<GameService>(['getAll']);
     animeService = createSpyObj<AnimeService>(['getAll']);
     movieService = createSpyObj<MovieService>(['getAll']);
@@ -55,6 +55,7 @@ describe('StatisticPage', () => {
         { provide: StatisticService, useValue: statisticService },
       ],
     });
+    await TestBed.compileComponents();
 
     fixture = TestBed.createComponent(StatisticPage);
     component = fixture.componentInstance;
@@ -100,5 +101,16 @@ describe('StatisticPage', () => {
     expect(component.backlogItems.length).toBe(1);
     expect(component.longCommitments[0].name).toBe('Long RPG');
     expect(component.healthScore).toBeGreaterThan(0);
+  });
+
+  it('switches between charts and 3D galaxy view modes', () => {
+    fixture.detectChanges();
+    expect(component.viewMode).toBe('charts');
+
+    component.setViewMode('galaxy');
+    expect(component.viewMode).toBe('galaxy');
+
+    component.setViewMode('charts');
+    expect(component.viewMode).toBe('charts');
   });
 });

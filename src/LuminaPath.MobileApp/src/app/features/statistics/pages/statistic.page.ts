@@ -1,6 +1,7 @@
 import { LibraryQueryService, LibrarySummary } from 'src/app/features/library/services/library-query.service';
 import { collectMediaPages } from 'src/app/shared/services/media-pages';
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, ViewEncapsulation, inject } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import {
   IonContent,
   IonIcon,
@@ -59,9 +60,12 @@ import { StatisticLongestCommitmentsComponent } from '../components/statistic-lo
 import { StatisticTopRatedComponent } from '../components/statistic-top-rated/statistic-top-rated.component';
 import { StatisticBreakdownComponent } from '../components/statistic-breakdown/statistic-breakdown.component';
 import { StatisticPsnTrophiesComponent } from '../components/statistic-psn-trophies/statistic-psn-trophies.component';
+import { StatisticMediaGalaxyComponent } from '../components/statistic-media-galaxy/statistic-media-galaxy.component';
 import { RequestCache } from 'src/app/shared/services/request-cache.service';
 import { PsnTrophyTotals, StatisticService } from '../services/statistic.service';
 import { ReleasePlanComponent } from '../../release-calendar/components/release-plan.component';
+
+type StatisticViewMode = 'charts' | 'galaxy';
 
 type StatisticSnapshot = {
   items: BacklogItem[];
@@ -69,7 +73,7 @@ type StatisticSnapshot = {
   releasePlanGames: Game[];
 };
 
-const STATISTIC_CACHE_KEY = 'statistic:items:v3';
+const STATISTIC_CACHE_KEY = 'statistic:items:v4';
 const PSN_TROPHY_CACHE_KEY = 'statistic:psn-trophies';
 
 @Component({
@@ -102,6 +106,7 @@ const PSN_TROPHY_CACHE_KEY = 'statistic:psn-trophies';
     StatisticTopRatedComponent,
     StatisticBreakdownComponent,
     StatisticPsnTrophiesComponent,
+    StatisticMediaGalaxyComponent,
     ReleasePlanComponent,
   ],
 })
@@ -113,7 +118,11 @@ export class StatisticPage implements OnInit {
   private readonly statisticService = inject(StatisticService);
   private readonly cache = inject(RequestCache);
   private readonly queries = inject(LibraryQueryService);
+  private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly cdr = inject(ChangeDetectorRef);
+
+  viewMode: StatisticViewMode = 'charts';
+  pageActive = true;
 
   items: BacklogItem[] = [];
   releasePlanGames: Game[] = [];
@@ -155,17 +164,30 @@ export class StatisticPage implements OnInit {
   hasSnapshot = false;
 
   ionViewWillEnter(): void {
+    this.pageActive = true;
     if (this.entered) this.refreshPage();
     this.entered = true;
+    this.cdr.markForCheck();
   }
 
   ionViewWillLeave(): void {
+    this.pageActive = false;
     this.dataRequest?.unsubscribe();
     this.trophiesRequest?.unsubscribe();
+    this.cdr.markForCheck();
   }
 
   ngOnInit(): void {
+    if (this.route?.snapshot?.queryParamMap?.get('view') === 'galaxy') {
+      this.viewMode = 'galaxy';
+    }
     this.refreshPage();
+  }
+
+  setViewMode(mode: StatisticViewMode): void {
+    if (this.viewMode === mode) return;
+    this.viewMode = mode;
+    this.cdr.markForCheck();
   }
 
   private refreshPage(): void {

@@ -25,6 +25,7 @@ export type BacklogItem = {
   dropped: boolean;
   rating: number | null;
   genre: string;
+  imageUrl?: string | null;
   startDate: Date | null;
   endDate: Date | null;
 };

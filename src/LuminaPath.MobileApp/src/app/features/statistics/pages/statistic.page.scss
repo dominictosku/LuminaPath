@@ -56,9 +56,75 @@ app-statistic-psn-trophies {
 .hero,
 .metric,
 .section-block,
-.notice {
+.notice,
+.statistic-view-bar {
   border: 1px solid var(--line);
   background: var(--surface);
+}
+
+/* ─── View mode switch (Charts / 3D Galaxy) ──────────────────────────────── */
+
+.statistic-view-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+  border-radius: var(--app-panel-radius);
+}
+
+.view-switch {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  width: 100%;
+  max-width: 420px;
+}
+
+.view-switch__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 6px 14px;
+  border: 1px solid transparent;
+  border-radius: 13px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 760;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+
+.view-switch__btn:hover {
+  color: var(--ink);
+}
+
+.view-switch__btn--active {
+  border-color: color-mix(in srgb, var(--accent) 42%, transparent);
+  background: var(--accent-soft);
+  color: var(--ink);
+}
+
+.view-switch__btn--active ion-icon {
+  color: var(--accent-2);
+}
+
+.galaxy-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 360px;
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.galaxy-loading ion-icon {
+  font-size: 1.4rem;
+  color: var(--accent-2);
 }
 
 /* ─── Hero ────────────────────────────────────────────────────────────────── */
@@ -651,6 +717,7 @@ ion-progress-bar {
   }
 
   .hero,
+  .statistic-view-bar,
   .metric-grid,
   .notice,
   .section-block--wide {

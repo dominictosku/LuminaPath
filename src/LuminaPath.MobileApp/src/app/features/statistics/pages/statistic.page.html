@@ -14,6 +14,33 @@
       <h1>Statistics</h1>
     }
 
+    @if (isLoading || hasSnapshot) {
+      <section class="statistic-view-bar" aria-label="Statistics view">
+        <div class="view-switch" role="tablist" aria-label="Statistics display mode">
+          <button
+            type="button"
+            role="tab"
+            class="view-switch__btn"
+            [class.view-switch__btn--active]="viewMode === 'charts'"
+            [attr.aria-selected]="viewMode === 'charts'"
+            (click)="setViewMode('charts')">
+            <ion-icon name="bar-chart-outline" aria-hidden="true"></ion-icon>
+            Charts
+          </button>
+          <button
+            type="button"
+            role="tab"
+            class="view-switch__btn"
+            [class.view-switch__btn--active]="viewMode === 'galaxy'"
+            [attr.aria-selected]="viewMode === 'galaxy'"
+            (click)="setViewMode('galaxy')">
+            <ion-icon name="sparkles-outline" aria-hidden="true"></ion-icon>
+            3D Galaxy
+          </button>
+        </div>
+      </section>
+    }
+
     @if (errorMessage) {
       <section class="notice" role="alert">
         <ion-icon name="flame-outline"></ion-icon>
@@ -22,44 +49,70 @@
       </section>
     }
 
-    @if (isLoading || hasSnapshot) {
-      <app-statistic-metrics [metrics]="metrics" [isLoading]="isLoading"></app-statistic-metrics>
-    }
-
-    @if (hasSnapshot) {
-      <app-statistic-media-mix [segments]="donutSegments" [total]="donutTotal"></app-statistic-media-mix>
-      <app-statistic-completion-trend [trend]="trend"></app-statistic-completion-trend>
-      <app-statistic-rating-histogram
-        [buckets]="ratingBuckets"
-        [count]="ratedCount"
-        [average]="averageRating">
-      </app-statistic-rating-histogram>
-      <app-statistic-time-by-type [bars]="timeBars"></app-statistic-time-by-type>
-      <app-statistic-top-genres [genres]="topGenres"></app-statistic-top-genres>
-
-      @if (statusSlices.length) {
-        <app-statistic-status-mix [slices]="statusSlices"></app-statistic-status-mix>
+    @if (viewMode === 'galaxy') {
+      @if (hasSnapshot) {
+        @defer (when viewMode === 'galaxy') {
+          <app-statistic-media-galaxy
+            [items]="ownedItems"
+            [paused]="!pageActive">
+          </app-statistic-media-galaxy>
+        } @placeholder {
+          <section class="section-block section-block--wide galaxy-loading" role="status">
+            <ion-icon name="sparkles-outline"></ion-icon>
+            <span>Preparing 3D Media Galaxy…</span>
+          </section>
+        } @loading (minimum 200ms) {
+          <section class="section-block section-block--wide galaxy-loading" role="status">
+            <ion-icon name="hourglass-outline"></ion-icon>
+            <span>Loading 3D Media Galaxy…</span>
+          </section>
+        }
+      } @else if (isLoading) {
+        <section class="section-block section-block--wide galaxy-loading" role="status">
+          <ion-icon name="hourglass-outline"></ion-icon>
+          <span>Loading your library stars…</span>
+        </section>
+      }
+    } @else {
+      @if (isLoading || hasSnapshot) {
+        <app-statistic-metrics [metrics]="metrics" [isLoading]="isLoading"></app-statistic-metrics>
       }
 
-      <app-statistic-health-flags [flags]="flags"></app-statistic-health-flags>
-      <app-statistic-quick-wins [items]="quickWins"></app-statistic-quick-wins>
-      <app-statistic-longest-commitments [items]="longCommitments"></app-statistic-longest-commitments>
+      @if (hasSnapshot) {
+        <app-statistic-media-mix [segments]="donutSegments" [total]="donutTotal"></app-statistic-media-mix>
+        <app-statistic-completion-trend [trend]="trend"></app-statistic-completion-trend>
+        <app-statistic-rating-histogram
+          [buckets]="ratingBuckets"
+          [count]="ratedCount"
+          [average]="averageRating">
+        </app-statistic-rating-histogram>
+        <app-statistic-time-by-type [bars]="timeBars"></app-statistic-time-by-type>
+        <app-statistic-top-genres [genres]="topGenres"></app-statistic-top-genres>
 
-      @if (topRated.length) {
-        <app-statistic-top-rated [items]="topRated"></app-statistic-top-rated>
+        @if (statusSlices.length) {
+          <app-statistic-status-mix [slices]="statusSlices"></app-statistic-status-mix>
+        }
+
+        <app-statistic-health-flags [flags]="flags"></app-statistic-health-flags>
+        <app-statistic-quick-wins [items]="quickWins"></app-statistic-quick-wins>
+        <app-statistic-longest-commitments [items]="longCommitments"></app-statistic-longest-commitments>
+
+        @if (topRated.length) {
+          <app-statistic-top-rated [items]="topRated"></app-statistic-top-rated>
+        }
+
+        <app-statistic-breakdown [rows]="breakdown"></app-statistic-breakdown>
       }
 
-      <app-statistic-breakdown [rows]="breakdown"></app-statistic-breakdown>
-    }
+      @if (psnTrophyTotals) {
+        <app-statistic-psn-trophies [totals]="psnTrophyTotals"></app-statistic-psn-trophies>
+      }
 
-    @if (psnTrophyTotals) {
-      <app-statistic-psn-trophies [totals]="psnTrophyTotals"></app-statistic-psn-trophies>
-    }
-
-    @if (hasSnapshot) {
-      <app-release-plan class="section-block--wide statistic-release-plan"
-        [games]="releasePlanGames" [isLoading]="isLoading">
-      </app-release-plan>
+      @if (hasSnapshot) {
+        <app-release-plan class="section-block--wide statistic-release-plan"
+          [games]="releasePlanGames" [isLoading]="isLoading">
+        </app-release-plan>
+      }
     }
   </main>
 </ion-content>
