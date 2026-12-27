@@ -21,6 +21,7 @@ namespace LuminaPath.Infrastructure.Services.ModelServices
         public override string[] Includes { get; set; } =
         [
             nameof(MyGame.Game),
+            $"{nameof(MyGame.Game)}.{nameof(Game.ParentGame)}",
             $"{nameof(MyGame.Game)}.{nameof(Game.Image)}",
             $"{nameof(MyGame.Game)}.{nameof(Game.ExternalIds)}",
             nameof(MyGame.MyGameInfo)

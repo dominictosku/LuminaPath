@@ -955,6 +955,7 @@ h1{font-size:clamp(26px,2.5vw,34px);font-weight:800;line-height:1.08}
   display:block;height:100%;border-radius:inherit;
   background:var(--accent-gradient-alt, linear-gradient(90deg,#64e5a2,#c2ffdc));
 }
+.card-parent{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px;color:var(--mint);margin-bottom:4px}
 .card-title{
   font-family:"Manrope",sans-serif;font-weight:800;font-size:13.5px;line-height:1.2;
   margin:0 0 6px;
@@ -1306,6 +1307,8 @@ body:has(.dialog-card) .mud-snackbar-location-top-right .mud-snackbar{
 .dialog-body{padding:0 24px 24px;margin-top:-28px;position:relative;z-index:2}
 .dialog-banner--compact + .dialog-body :is(.eyebrow,h2){padding-right:32px}
 .dialog-body h2{font-size:24px;margin:4px 0;overflow-wrap:anywhere}
+.dlc-parent{display:block;background:none;border:0;padding:0;margin:0 0 14px;color:var(--mint);font-size:13px;text-align:left;overflow-wrap:anywhere}
+.dlc-parent:hover{text-decoration:underline}
 .dialog-meta{margin:0 0 12px;color:var(--muted);font-size:12px}
 .dialog-desc{margin:0 0 16px;color:#c2ccc9;font-size:13px;line-height:1.55}
 .detail-stats{

@@ -275,6 +275,13 @@ public sealed class PostgresTestcontainersIntegrationTests : IAsyncLifetime
         var page = await reader.ReadAsync("owner", mine with { Sort = "hours" }, 1);
         Assert.Equal(5, page.Counts["all"]);
         Assert.Equal(1, page.Counts["game"]);
+        Assert.Equal(1, page.Counts["dlc"]);
+        Assert.Equal(1, Assert.Single(page.Items, item => item.Kind == "game").DlcCount);
+        var dlcs = await reader.ReadAsync("owner", new MediaBrowseFilter { Kind = "dlc", Search = "quest" }, 1);
+        var bonus = Assert.Single(dlcs.Items);
+        Assert.Equal("Bonus", bonus.Title);
+        Assert.Equal("Quest", bonus.ParentTitle);
+        Assert.False(bonus.InLibrary);
         Assert.Equal([4d, 3d, 2d, 1.5d], page.Items.Select(i => i.TotalHours));
         var ratings = await reader.ReadAsync("owner", mine with { Sort = "rating" }, 1);
         Assert.Equal([9, 8, 7, 5], ratings.Items.Select(i => (int)i.Rating!));

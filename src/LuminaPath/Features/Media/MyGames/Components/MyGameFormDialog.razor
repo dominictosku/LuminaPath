@@ -40,7 +40,7 @@
 							   Variant="Variant.Outlined">
 						@foreach (var game in GameSelect)
 						{
-							<MudSelectItem Value="game.Id">@game.Name</MudSelectItem>
+							<MudSelectItem Value="game.Id">@game.Name@(game.ParentGameId.HasValue ? " (DLC)" : "")</MudSelectItem>
 						}
 					</MudSelect>
 				</MudItem>

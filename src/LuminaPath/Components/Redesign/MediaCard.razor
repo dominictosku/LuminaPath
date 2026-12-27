@@ -16,7 +16,7 @@
         <div class="media-card__placeholder" aria-hidden="true"><MudIcon Icon="@Icons.Material.Outlined.Image" /></div>
     }
     <div class="card-top">
-        <span class="media-tag">@Item.KindIcon @Item.KindLabel</span>
+        <span class="media-tag">@Item.KindIcon @Item.BrowseLabel</span>
         <button class="more-btn"
                 type="button"
                 aria-label="@($"Open details for {Item.Title}")"
@@ -37,6 +37,10 @@
             <div class="progress-line">
                 <span style="width:@(Item.ProgressPercent)%"></span>
             </div>
+        }
+        @if (Item.ParentTitle is { } parent)
+        {
+            <span class="card-parent" title="@parent">@parent</span>
         }
         <h3 class="card-title">@Item.Title</h3>
         <div class="card-meta">

@@ -2,6 +2,13 @@ namespace LuminaPath.Features.Media.Models;
 
 public sealed record MediaBrowseFilter
 {
+    public static IReadOnlyDictionary<string, int> TabCounts(Dictionary<string, int> counts)
+    {
+        foreach (var kind in new[] { "game", "dlc", "movie", "series", "anime" }) counts.TryAdd(kind, 0);
+        counts["all"] = counts["game"] + counts["movie"] + counts["series"] + counts["anime"];
+        return counts;
+    }
+
     public string Kind { get; init; } = "all";
     public string Search { get; init; } = "";
     public string Sort { get; init; } = "recent";
@@ -22,7 +29,7 @@ public sealed record MediaBrowseFilter
         var genre = Genre.Trim();
         var source = Source.Trim();
         return items.Where(item =>
-            (search.Length == 0 || Contains(item.Title, search)
+            (search.Length == 0 || Contains(item.Title, search) || Contains(item.ParentTitle, search)
                 || (includeDescription && Contains(item.Description, search))
                 || MatchesSource(item, search) || item.Genres.Any(g => Contains(g, search)))
             && (genre.Length == 0 || item.Genres.Any(g => Contains(g, genre)))

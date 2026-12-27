@@ -195,6 +195,9 @@
                    CanUserEdit="@CanUserEdit"
                    Busy="@IsDetailBusy"
                    OnClose="CloseDetail"
+                   UserId="@UserId"
+                   OnOpenGame="OpenRelatedGameAsync"
+                   OnCreateDlc="CreateDlcAsync"
                    OnAddToLibrary="HandleAddToLibraryAsync"
                    OnRemoveFromLibrary="HandleRemoveFromLibraryAsync"
                    OnUpdateGameStatus="HandleUpdateGameStatusAsync"
@@ -269,7 +272,7 @@
         {
             if (!string.IsNullOrWhiteSpace(UserId))
             {
-                var myGames = await MyGameService.GetMyMedia(UserId);
+                var myGames = await MyGameService.GetMyMedia(UserId, entry => entry.Game!.ParentGameId == null);
                 var myMovies = await MyMovieService.GetMyMedia(UserId);
                 var mySeries = await MySeriesService.GetMyMedia(UserId);
                 var myAnimes = await MyAnimeService.GetMyMedia(UserId);

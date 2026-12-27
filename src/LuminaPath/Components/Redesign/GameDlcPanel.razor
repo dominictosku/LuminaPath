@@ -1,0 +1,97 @@
+@using LuminaPath.Core.Dtos
+@using LuminaPath.Features.Media.Models
+@using LuminaPath.Infrastructure.Services.ModelServices
+@inject GameService Games
+@inject ILogger<GameDlcPanel> Logger
+
+@if (_failed || _dlcs.Count > 0 || CanUserEdit)
+{
+    <section class="game-dlcs" aria-label="Downloadable content">
+        <header>
+            <h3>Downloadable content</h3>
+            @if (CanUserEdit)
+            {
+                <button type="button" class="btn btn-ghost" disabled="@Busy"
+                        @onclick="() => OnCreateDlc.InvokeAsync(Game)">+ Create DLC</button>
+            }
+        </header>
+        @if (_failed)
+        {
+            <p role="alert">Couldn’t load DLCs. <button type="button" class="link-btn" @onclick="LoadAsync">Try again</button></p>
+        }
+        else if (_dlcs.Count > 0)
+        {
+            @if (!string.IsNullOrWhiteSpace(UserId))
+            {
+                <p>@(_dlcs.Count(d => d.LibraryStatus.HasValue)) of @_dlcs.Count in your library</p>
+            }
+            <div class="dlc-list">
+                @foreach (var dlc in _dlcs)
+                {
+                    <div class="dlc-row" @key="dlc.Id">
+                        <button type="button" class="dlc-open" disabled="@Busy" @onclick="() => OnOpenGame.InvokeAsync(dlc.Id)">
+                            @if (dlc.Image is not null && !string.IsNullOrWhiteSpace(UserId))
+                            {
+                                <img src="@UnifiedMediaItem.ResolveCoverUrl(dlc.Image.Url)" alt="" loading="lazy" />
+                            }
+                            else
+                            {
+                                <span class="dlc-placeholder"><MudIcon Icon="@Icons.Material.Outlined.Extension" /></span>
+                            }
+                            <span>
+                                <strong>@dlc.Name</strong>
+                                <small>@(dlc.ReleaseDate?.ToString("MMM d, yyyy") ?? "No release date")@(dlc.Playtime > 0 ? $" · {dlc.Playtime}h" : "")</small>
+                            </span>
+                        </button>
+                        @if (dlc.LibraryStatus is { } status)
+                        {
+                            <span class="library-status-pill in-library">✓ @UnifiedMediaItem.GameStatusLabel(status)</span>
+                        }
+                        else if (!string.IsNullOrWhiteSpace(UserId))
+                        {
+                            <button class="btn-row-action btn-add-lib" type="button" disabled="@Busy"
+                                    aria-label="@($"Add {dlc.Name} to library")" @onclick="() => AddAsync(dlc)">+ Add</button>
+                        }
+                    </div>
+                }
+            </div>
+        }
+    </section>
+}
+
+@code {
+    [Parameter, EditorRequired] public UnifiedMediaItem Game { get; set; } = default!;
+    [Parameter] public string? UserId { get; set; }
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public bool CanUserEdit { get; set; }
+    [Parameter] public EventCallback<int> OnOpenGame { get; set; }
+    [Parameter] public EventCallback<UnifiedMediaItem> OnCreateDlc { get; set; }
+    [Parameter] public EventCallback<UnifiedMediaItem> OnAddToLibrary { get; set; }
+
+    private List<GamesNoIncludeDto> _dlcs = [];
+    private bool _failed;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _failed = false;
+        try
+        {
+            _dlcs = await Games.GetDlcsAsync(Game.MediaId, UserId);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Failed to load DLCs for game {GameId}", Game.MediaId);
+            _failed = true;
+        }
+    }
+
+    private async Task AddAsync(GamesNoIncludeDto dlc)
+    {
+        if (Busy || dlc.LibraryStatus.HasValue) return;
+        var item = new UnifiedMediaItem { Kind = "game", MediaId = dlc.Id, Title = dlc.Name };
+        await OnAddToLibrary.InvokeAsync(item);
+        if (item.InLibrary) dlc.LibraryStatus = item.GameStatus;
+    }
+}

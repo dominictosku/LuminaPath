@@ -29,7 +29,12 @@ public partial class MediaBrowser
     private bool _disposed;
 
     private string Label => IsLibrary ? "Library" : "Catalog";
-    private string KindLabel => _filter.Kind == "all" ? (IsLibrary ? "media" : "game") : _filter.Kind;
+    private string KindLabel => _filter.Kind switch
+    {
+        "dlc" => "DLC",
+        "all" => IsLibrary ? "media" : "game",
+        _ => _filter.Kind
+    };
 
     protected override Task OnParametersSetAsync()
     {
@@ -43,6 +48,7 @@ public partial class MediaBrowser
             Kind = kind.Trim().ToLowerInvariant() switch
             {
                 "game" or "games" or "mygames" => "game",
+                "dlc" or "dlcs" => "dlc",
                 "movie" or "movies" or "mymovies" => "movie",
                 "series" or "myseries" => "series",
                 "anime" or "animes" or "myanimes" => "anime",
@@ -157,8 +163,10 @@ public partial class MediaBrowser
         if (_disposed) return;
         if (ActiveDetailItem is { } item)
         {
-            ActiveDetailItem = IsLibrary ? _library?.Find(item.MediaId)
+            var refreshed = IsLibrary ? _library?.Find(item.MediaId)
                 : _results?.Items.Find(i => i.MediaId == item.MediaId);
+            // A DLC or its parent may be open outside the current page or filter.
+            ActiveDetailItem = refreshed ?? (item.Kind == "game" ? item : null);
         }
         StateHasChanged();
     }

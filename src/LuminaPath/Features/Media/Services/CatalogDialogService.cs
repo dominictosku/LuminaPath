@@ -42,7 +42,7 @@ internal sealed class CatalogDialogService(
     Func<Task> OnMediaDataMutatedAsync,
     ISnackbar Snackbar)
 {
-    public async Task OpenCreateCatalogEntryDialogAsync(string kind)
+    public async Task OpenCreateCatalogEntryDialogAsync(string kind, int? parentGameId = null)
     {
         if (!CanUserEdit)
         {
@@ -54,14 +54,16 @@ internal sealed class CatalogDialogService(
 
         switch (normalizedKind)
         {
+            case "dlc":
             case "game":
             {
-                var vm = new GameViewModel { ReleaseDate = DateTime.Today };
+                var vm = new GameViewModel { ReleaseDate = DateTime.Today, ParentGameId = parentGameId };
                 var parameters = new DialogParameters<GameFormDialog>
                 {
                     { x => x.Model, vm },
                     { x => x.Refresh, new Action(() => _ = OnMediaDataMutatedAsync()) },
                     { x => x.OnSubmitFile, new Func<IBrowserFile, Task>(file => Images.HandleSubmitFileAsync(file, vm)) },
+                    { x => x.RequireParent, kind == "dlc" },
                     { x => x.OnDeleteImage, new Func<GameViewModel, Task>(model => Images.HandleDeleteImageAsync(model)) },
                     { x => x.EventCallBack, new Func<GameViewModel, Task>(async entity =>
                     {
@@ -73,11 +75,11 @@ internal sealed class CatalogDialogService(
                         var mapped = Mapper.Map<Game>(entity);
                         var res = await GameService.PostAsync(mapped);
                         res.Match(
-                            _ => { Snackbar.Add("Created game in catalog", Severity.Success); return 0; },
+                            _ => { Snackbar.Add(entity.ParentGameId.HasValue ? "Created DLC in catalog" : "Created game in catalog", Severity.Success); return 0; },
                             err => { Snackbar.Add(string.Join(", ", err.errorMessage), Severity.Error); return 0; });
                     }) }
                 };
-                var dialog = await DialogService.ShowAsync<GameFormDialog>("Create Game", parameters, options);
+                var dialog = await DialogService.ShowAsync<GameFormDialog>(kind == "dlc" ? "Create DLC" : "Create Game", parameters, options);
                 var result = await dialog.Result;
                 if (result is { Canceled: false }) await OnMediaDataMutatedAsync();
                 break;

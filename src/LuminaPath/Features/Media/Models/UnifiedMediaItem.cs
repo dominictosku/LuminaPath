@@ -8,6 +8,12 @@ public sealed class UnifiedMediaItem
     private const string CoverPlaceholderUrl = "/Images/Placeholder.png";
 
     public string Kind { get; init; } = "game"; // "game", "movie", "series", "anime"
+    // Keep the game kind for tracking and catalog actions. Only browsing separates DLCs.
+    public bool IsDlc => GameEntity?.ParentGameId is not null;
+    public string BrowseKind => IsDlc ? "dlc" : Kind;
+    public string? ParentTitle => GameEntity?.ParentGame?.Name;
+    public int DlcCount { get; set; }
+    public string BrowseLabel => DlcCount > 0 ? $"{KindLabel} · {DlcCount} DLC{(DlcCount == 1 ? "" : "s")}" : KindLabel;
     public int MediaId { get; init; }
     public int? UserMediaId { get; set; }
     public bool InLibrary => UserMediaId.HasValue;
@@ -52,9 +58,10 @@ public sealed class UnifiedMediaItem
     public Anime? AnimeEntity { get; init; }
     public MyAnime? MyAnimeEntity { get; set; }
 
-    public string KindLabel => Kind switch
+    public string KindLabel => BrowseKind switch
     {
         "game" => "Game",
+        "dlc" => "DLC",
         "movie" => "Movie",
         "series" => "Series",
         "anime" => "Anime",
@@ -114,9 +121,25 @@ public sealed class UnifiedMediaItem
 
     public bool IsCompleted => InLibrary && NormalizedStatus == "completed";
 
-    public string AccessibleLabel => InLibrary
-        ? $"{Title}, {KindLabel}, {StatusDisplayLabel}, priority {MediaPriority.Label(Priority)}"
-        : $"{Title}, {KindLabel}, {StatusDisplayLabel}";
+    public string AccessibleLabel
+    {
+        get
+        {
+            var label = ParentTitle is null ? BrowseLabel : $"DLC for {ParentTitle}";
+            var priority = InLibrary ? $", priority {MediaPriority.Label(Priority)}" : "";
+            return $"{Title}, {label}, {StatusDisplayLabel}{priority}";
+        }
+    }
+
+    public static string GameStatusLabel(GameStatus status) => status switch
+    {
+        Core.Enums.GameStatus.MainGame => "Main game",
+        Core.Enums.GameStatus.Playing => "Playing",
+        Core.Enums.GameStatus.StoryComplete => "Story complete",
+        Core.Enums.GameStatus.Completed => "Completed",
+        Core.Enums.GameStatus.OnHold => "On hold",
+        _ => "Planned"
+    };
 
     public string StatusDisplayLabel
     {
@@ -129,15 +152,7 @@ public sealed class UnifiedMediaItem
 
             if (Kind == "game" && GameStatus.HasValue)
             {
-                return GameStatus.Value switch
-                {
-                    Core.Enums.GameStatus.MainGame => "Main game",
-                    Core.Enums.GameStatus.Playing => "Playing",
-                    Core.Enums.GameStatus.StoryComplete => "Story complete",
-                    Core.Enums.GameStatus.Completed => "Completed",
-                    Core.Enums.GameStatus.OnHold => "On hold",
-                    _ => "Planned"
-                };
+                return GameStatusLabel(GameStatus.Value);
             }
 
             if (MediaStatus.HasValue)
@@ -245,7 +260,7 @@ public sealed class UnifiedMediaItem
         return hours % 1 == 0 ? $"{(int)hours}h" : $"{hours:0.#}h";
     }
 
-    public static UnifiedMediaItem FromGame(Game game, MyGame? myGame = null)
+    public static UnifiedMediaItem FromGame(Game game, MyGame? myGame = null, int dlcCount = 0)
     {
         myGame ??= game.MyGames?.FirstOrDefault();
         var manual = Math.Max(0, myGame?.TimeSpend ?? 0);
@@ -274,6 +289,7 @@ public sealed class UnifiedMediaItem
             TrackedHours = tracked,
             EstimatedHours = Math.Max(0, game.Playtime ?? 0),
             GameEntity = game,
+            DlcCount = dlcCount,
             MyGameEntity = myGame
         };
     }

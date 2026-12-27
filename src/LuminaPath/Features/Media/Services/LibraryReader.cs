@@ -4,16 +4,20 @@ using LuminaPath.Infrastructure.Services.ModelServices;
 namespace LuminaPath.Features.Media.Services;
 
 // Scoped to a single browser component. Paging only slices the last filtered list.
-public sealed class LibraryReader(List<UnifiedMediaItem> items)
+public sealed class LibraryReader
 {
-    private readonly Dictionary<string, int> _counts = new()
+    private readonly List<UnifiedMediaItem> _items;
+    private readonly IReadOnlyDictionary<string, int> _counts;
+
+    public LibraryReader(List<UnifiedMediaItem> items)
     {
-        ["all"] = items.Count,
-        ["game"] = items.Count(i => i.Kind == "game"),
-        ["movie"] = items.Count(i => i.Kind == "movie"),
-        ["series"] = items.Count(i => i.Kind == "series"),
-        ["anime"] = items.Count(i => i.Kind == "anime")
-    };
+        _items = items;
+        _counts = MediaBrowseFilter.TabCounts(items.GroupBy(i => i.BrowseKind).ToDictionary(g => g.Key, g => g.Count()));
+
+        var ownedDlcs = items.Where(i => i.IsDlc).ToLookup(i => i.GameEntity?.ParentGameId);
+        foreach (var game in items.Where(i => i.BrowseKind == "game"))
+            game.DlcCount = ownedDlcs[game.MediaId].Count();
+    }
 
     private MediaBrowseFilter? _filter;
     private List<UnifiedMediaItem> _matches = [];
@@ -40,14 +44,14 @@ public sealed class LibraryReader(List<UnifiedMediaItem> items)
         ]);
     }
 
-    public UnifiedMediaItem? Find(int mediaId) => items.Find(i => i.MediaId == mediaId);
+    public UnifiedMediaItem? Find(int mediaId) => _items.Find(i => i.MediaId == mediaId);
 
     public MediaResults Read(MediaBrowseFilter filter, int page)
     {
         if (_filter != filter)
         {
-            var query = items.Where(i =>
-                (filter.Kind == "all" || i.Kind == filter.Kind)
+            var query = _items.Where(i =>
+                (filter.Kind == "all" ? !i.IsDlc : i.BrowseKind == filter.Kind)
                 && (filter.Priorities.Length == 0 || filter.Priorities.Contains(i.Priority))
                 && (filter.Status == "all" || i.NormalizedStatus == filter.Status)
                 && (!filter.FromYear.HasValue || i.Year >= filter.FromYear)

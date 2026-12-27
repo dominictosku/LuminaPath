@@ -43,11 +43,11 @@
                     <td class="col-title">
                         <div class="table-title-cell">
                             <strong class="table-title">@item.Title</strong>
-                            <span class="table-genre-sub">@item.PrimaryGenre</span>
+                            <span class="table-genre-sub">@(item.ParentTitle ?? item.PrimaryGenre)</span>
                         </div>
                     </td>
                     <td class="col-type">
-                        <span class="media-tag">@item.KindIcon @item.KindLabel</span>
+                        <span class="media-tag">@item.KindIcon @item.BrowseLabel</span>
                     </td>
                     <td class="col-platform">
                         <span class="soft-pill">@item.Platform</span>

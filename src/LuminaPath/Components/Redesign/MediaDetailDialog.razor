@@ -6,7 +6,7 @@
 {
     var coverUrl = Item.GetDisplayCoverUrl(IsAuthenticated);
     <div class="lumina-modal-backdrop" @onclick="Close">
-        <div class="dialog-card" role="dialog" aria-modal="true" aria-labelledby="detail-dialog-title" @onclick:stopPropagation="true" @onkeydown="HandleKeyDown">
+        <div @key="Item.MediaId" class="dialog-card" role="dialog" aria-modal="true" aria-labelledby="detail-dialog-title" @onclick:stopPropagation="true" @onkeydown="HandleKeyDown">
             <MudFocusTrap>
                 <button class="dialog-close" type="button" aria-label="Close" @onclick="Close">✕</button>
                 <div class="dialog-banner @(coverUrl is null ? "dialog-banner--compact" : "")">
@@ -19,6 +19,12 @@
                     <p class="eyebrow">@BadgeText</p>
                     <h2 id="detail-dialog-title">@Item.Title</h2>
                     <p class="dialog-meta">@MetaText</p>
+                    @if (Item.GameEntity?.ParentGameId is int parentId)
+                    {
+                        <button type="button" class="dlc-parent" disabled="@Busy" @onclick="() => OnOpenGame.InvokeAsync(parentId)">
+                            ← DLC for @(Item.ParentTitle ?? "Base game")
+                        </button>
+                    }
                     @if (!string.IsNullOrWhiteSpace(Item.Description))
                     {
                         <p class="dialog-desc">@Item.Description</p>
@@ -166,6 +172,12 @@
                         </div>
                     }
 
+                    @if (Item.Kind == "game" && !Item.IsDlc)
+                    {
+                        <GameDlcPanel Game="Item" UserId="@UserId" Busy="Busy" CanUserEdit="CanUserEdit"
+                                      OnOpenGame="OnOpenGame" OnCreateDlc="OnCreateDlc" OnAddToLibrary="OnAddToLibrary" />
+                    }
+
                     <div class="dialog-secondary-actions">
                         <div style="display:flex;gap:8px;flex-wrap:wrap">
                             @if (IsAuthenticated && Item.InLibrary)
@@ -221,6 +233,9 @@
     [Parameter] public bool CanUserEdit { get; set; }
     [Parameter] public bool Busy { get; set; }
 
+    [Parameter] public string? UserId { get; set; }
+    [Parameter] public EventCallback<int> OnOpenGame { get; set; }
+    [Parameter] public EventCallback<UnifiedMediaItem> OnCreateDlc { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
     [Parameter] public EventCallback<UnifiedMediaItem> OnAddToLibrary { get; set; }
     [Parameter] public EventCallback<UnifiedMediaItem> OnRemoveFromLibrary { get; set; }

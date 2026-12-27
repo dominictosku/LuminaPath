@@ -176,6 +176,8 @@
 
                         <MudAutocomplete T="Game"
                                          Label="Parent game"
+                                         Required="@RequireParent"
+                                         RequiredError="Select a base game for this DLC."
                                          Value="_selectedParent"
                                          ValueChanged="OnParentChanged"
                                          SearchFunc="SearchParentAsync"
@@ -309,6 +311,7 @@
 
 @code {
     [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
+    [Parameter] public bool RequireParent { get; set; }
     private MudForm form = default!;
 
     private readonly string _placeholderCover = "/Images/Placeholder.png";
@@ -355,7 +358,7 @@
     {
         await form.ValidateAsync();
 
-        if (!form.IsValid)
+        if (!form.IsValid || (RequireParent && Model.ParentGameId is null))
         {
             return;
         }

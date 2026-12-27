@@ -36,7 +36,10 @@ internal sealed class MediaCatalogActions(
             return;
         }
 
-        if (!await ConfirmActionAsync($"Permanently delete \"{item.Title}\" from the catalog?"))
+        var warning = item.Kind == "game" && !item.IsDlc
+            ? " This also deletes all linked DLCs and their library entries. Unlink any DLCs you want to keep first."
+            : "";
+        if (!await ConfirmActionAsync($"Permanently delete \"{item.Title}\" from the catalog?{warning}"))
         {
             return;
         }

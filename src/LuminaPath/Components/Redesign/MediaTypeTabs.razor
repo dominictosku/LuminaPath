@@ -1,6 +1,7 @@
 <div class="filter-tabs" role="tablist" aria-label="@AriaLabel">
     @foreach (var tab in Tabs)
     {
+        if (tab.Key == "dlc" && !ShowDlcs) continue;
         var isActive = string.Equals(SelectedKind, tab.Key, StringComparison.OrdinalIgnoreCase);
         <button type="button"
                 class="tab @(isActive ? "active" : "")"
@@ -16,6 +17,7 @@
 </div>
 
 @code {
+    [Parameter] public bool ShowDlcs { get; set; }
     [Parameter] public string SelectedKind { get; set; } = "all";
     [Parameter] public EventCallback<string> SelectedKindChanged { get; set; }
     [Parameter] public string AriaLabel { get; set; } = "Media type filter";
@@ -25,6 +27,7 @@
     [
         ("all", "All media"),
         ("game", "Games"),
+        ("dlc", "DLCs"),
         ("movie", "Movies"),
         ("series", "Series"),
         ("anime", "Anime")

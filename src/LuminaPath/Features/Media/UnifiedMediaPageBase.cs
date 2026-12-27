@@ -44,6 +44,33 @@ public abstract class UnifiedMediaPageBase : BaseAuth
         ActiveDetailItem = item;
     }
 
+    protected async Task OpenRelatedGameAsync(int id)
+    {
+        var previous = ActiveDetailItem;
+        if (previous is null || IsDetailBusy) return;
+        SetBusy(true);
+        try
+        {
+            var game = await GameService.GetByIdAndMap<Game>(id, [nameof(Game.ParentGame)], UserId);
+            if (ActiveDetailItem == previous) OpenDetail(UnifiedMediaItem.FromGame(game));
+        }
+        catch (KeyNotFoundException)
+        {
+            Snackbar.Add("This game is no longer in the catalog.", Severity.Warning);
+        }
+        finally
+        {
+            SetBusy(false);
+        }
+    }
+
+    protected async Task CreateDlcAsync(UnifiedMediaItem parent)
+    {
+        if (!CanUserEdit || parent.Kind != "game" || parent.IsDlc || IsDetailBusy) return;
+        CloseDetail();
+        await CatalogDialogs.OpenCreateCatalogEntryDialogAsync("dlc", parent.MediaId);
+    }
+
     protected void CloseDetail()
     {
         ActiveDetailItem = null;

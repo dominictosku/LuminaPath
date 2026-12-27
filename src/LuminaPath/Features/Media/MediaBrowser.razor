@@ -16,9 +16,16 @@
                 <button class="btn btn-ghost" type="button" @onclick="ExportLibraryAsync" disabled="@_exporting">
                     ↓ @(_exporting ? "Exporting…" : "Export library")
                 </button>
-                <button class="btn btn-primary" type="button" @onclick="@(() => OpenCreateLibraryEntryDialogAsync(_filter.Kind))">
-                    + Add @KindLabel
-                </button>
+                @if (_filter.Kind == "dlc")
+                {
+                    <a class="btn btn-primary" href="catalog?type=dlc">Find DLCs →</a>
+                }
+                else
+                {
+                    <button class="btn btn-primary" type="button" @onclick="@(() => OpenCreateLibraryEntryDialogAsync(_filter.Kind))">
+                        + Add @KindLabel
+                    </button>
+                }
             </div>
         }
         else if (CanUserEdit)
@@ -33,7 +40,7 @@
 
     <MediaFilterBar IsLibrary="IsLibrary" Filter="_filter" FilterChanged="ChangeFilterAsync"
                     ViewMode="@_viewMode" ViewModeChanged="HandleViewModeChanged"
-                    SearchPlaceholder="@(IsLibrary ? "Filter titles, genres, platforms…" : "Search catalog…")"
+                    SearchPlaceholder="@(_filter.Kind == "dlc" ? "Search DLCs or base games…" : IsLibrary ? "Filter titles, genres, platforms…" : "Search catalog…")"
                     TabsAriaLabel="@($"{Label} media type")" TabCounts="_results?.Counts" />
 
     @if (_library is not null && _results?.Pagination.Total > 0)
@@ -89,10 +96,26 @@
         @if (_results.Items.Count == 0)
         {
             <div class="empty-state">
-                <strong>@(_results.Counts["all"] > 0 ? "No titles match your filters" :
-                    IsLibrary ? "Your library is empty" : "The catalog is empty")</strong>
-                @if (IsLibrary)
+                @if (_filter.Kind == "dlc")
                 {
+                    <strong>@(_results.Counts["dlc"] > 0 ? "No DLCs match your filters" :
+                        IsLibrary ? "No DLCs in your library yet" : "No DLCs in the catalog yet")</strong>
+                    @if (IsLibrary)
+                    {
+                        <a class="btn btn-ghost" href="catalog?type=dlc">Browse DLCs in Discover →</a>
+                    }
+                }
+                else if (_filter.Kind is "all" or "game" && _results.Counts["dlc"] > 0
+                    && (_results.Counts["all"] == 0 || !string.IsNullOrWhiteSpace(_filter.Search)))
+                {
+                    <strong>@(_results.Counts["all"] == 0 ? "Your library contains only DLCs" : "No matching titles")</strong>
+                    <button type="button" class="btn btn-ghost" @onclick='() => ChangeFilterAsync(_filter with { Kind = "dlc" })'>
+                        @(string.IsNullOrWhiteSpace(_filter.Search) ? "View DLCs" : "Search DLCs instead")
+                    </button>
+                }
+                else if (IsLibrary)
+                {
+                    <strong>@(_results.Counts["all"] > 0 ? "No titles match your filters" : "Your library is empty")</strong>
                     <p style="margin:6px 0 14px">Add a title to start tracking your library or adjust your filters.</p>
                     <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
                         <button class="btn btn-primary" type="button" @onclick="@(() => OpenCreateLibraryEntryDialogAsync(_filter.Kind))">
@@ -103,6 +126,7 @@
                 }
                 else
                 {
+                    <strong>@(_results.Counts["all"] > 0 ? "No titles match your filters" : "The catalog is empty")</strong>
                     <p style="margin:6px 0 14px">Try switching media tabs or broadening your search.</p>
                     @if (CanUserEdit)
                     {
@@ -137,6 +161,9 @@
                    CanUserEdit="@CanUserEdit"
                    Busy="@IsDetailBusy"
                    OnClose="CloseDetail"
+                   UserId="@UserId"
+                   OnOpenGame="OpenRelatedGameAsync"
+                   OnCreateDlc="CreateDlcAsync"
                    OnAddToLibrary="HandleAddToLibraryAsync"
                    OnRemoveFromLibrary="HandleRemoveFromLibraryAsync"
                    OnUpdateGameStatus="HandleUpdateGameStatusAsync"

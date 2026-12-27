@@ -16,27 +16,28 @@ public sealed class CatalogReader(IDbContextFactory<LuminaPathDbContext> factory
     {
         await using var db = await factory.CreateDbContextAsync(token);
         var titles = db.Set<Title>().AsNoTracking().Where(t =>
-            (t is Game && ((Game)t).ParentGameId == null) || t is Movie
+            t is Game || t is Movie
             || (t is Show && ((Show)t).ParentSeriesId == null)
             || (t is Anime && ((Anime)t).ParentAnimeId == null));
 
         if (counts is null)
         {
-            var tabs = await titles.GroupBy(t => t is Game ? "game" : t is Movie ? "movie" : t is Show ? "series" : "anime")
+            var tabs = await titles.GroupBy(t => t is Game
+                    ? ((Game)t).ParentGameId == null ? "game" : "dlc"
+                    : t is Movie ? "movie" : t is Show ? "series" : "anime")
                 .Select(g => new { Kind = g.Key, Total = g.Count() })
                 .ToDictionaryAsync(g => g.Kind, g => g.Total, token);
-            tabs["all"] = tabs.Values.Sum();
-            foreach (var kind in new[] { "game", "movie", "series", "anime" }) tabs.TryAdd(kind, 0);
-            counts = tabs;
+            counts = MediaBrowseFilter.TabCounts(tabs);
         }
 
         titles = filter.Kind switch
         {
-            "game" => titles.Where(t => t is Game),
+            "game" => titles.Where(t => t is Game && ((Game)t).ParentGameId == null),
+            "dlc" => titles.Where(t => t is Game && ((Game)t).ParentGameId != null),
             "movie" => titles.Where(t => t is Movie),
             "series" => titles.Where(t => t is Show),
             "anime" => titles.Where(t => t is Anime),
-            _ => titles
+            _ => titles.Where(t => !(t is Game) || ((Game)t).ParentGameId == null)
         };
         if (filter.Ownership is "mine" or "unowned")
         {
@@ -95,6 +96,7 @@ public sealed class CatalogReader(IDbContextFactory<LuminaPathDbContext> factory
         var anime = Matches("Crunchyroll");
         return titles.Where(t =>
             (search && (EF.Functions.ILike(t.Name, pattern, "\\")
+                || (t is Game && ((Game)t).ParentGame != null && EF.Functions.ILike(((Game)t).ParentGame!.Name, pattern, "\\"))
                 || (t.Description != null && EF.Functions.ILike(t.Description, pattern, "\\"))
                 || t.Genres.Any(g => EF.Functions.ILike(g, pattern, "\\"))))
             || EF.Functions.ILike(t.Source, pattern, "\\")
@@ -136,7 +138,8 @@ public sealed class CatalogReader(IDbContextFactory<LuminaPathDbContext> factory
         // All types share the Media table. Each filtered collection has at most
         // one entry for this owner, so the joins do not multiply rows.
         page = page.AsSingleQuery().Include(t => t.Image);
-        if (kind is "all" or "game")
+        if (kind == "dlc") page = page.Include(t => ((Game)t).ParentGame);
+        if (kind is "all" or "game" or "dlc")
             page = page.Include(t => ((Game)t).MyGames!.Where(x => x.LuminaUserId == owner)).ThenInclude(x => x.MyGameInfo);
         if (kind is "all" or "movie")
             page = page.Include(t => ((Movie)t).MyMovies!.Where(x => x.LuminaUserId == owner));
@@ -145,10 +148,15 @@ public sealed class CatalogReader(IDbContextFactory<LuminaPathDbContext> factory
         if (kind is "all" or "anime")
             page = page.Include(t => ((Anime)t).MyAnimes!.Where(x => x.LuminaUserId == owner));
 
-        var rows = await page.ToListAsync(token);
-        return rows.Select(t => t switch
+        // Count children in the page query without joining their covers or tracking entries.
+        var rows = await page.Select(t => new
         {
-            Game game => UnifiedMediaItem.FromGame(game),
+            Title = t,
+            DlcCount = t is Game ? ((Game)t).Dlcs!.Count : 0
+        }).ToListAsync(token);
+        return rows.Select(row => row.Title switch
+        {
+            Game game => UnifiedMediaItem.FromGame(game, dlcCount: row.DlcCount),
             Movie movie => UnifiedMediaItem.FromMovie(movie),
             Show show => UnifiedMediaItem.FromSeries(show),
             Anime anime => UnifiedMediaItem.FromAnime(anime),

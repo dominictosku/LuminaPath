@@ -13,6 +13,14 @@ The library is where a user keeps track of every game, movie, series and anime t
 
 ## Game DLCs
 
+### Blazor
+
+Use **My library → DLCs** for the DLCs you track and **Discover → DLCs** for the full catalog. Search either tab by DLC or base game title. **All media** and **Games** count base titles separately from DLCs. Game cards show how many DLCs you track in My library and how many are available in Discover.
+
+Open a base game to see **Downloadable content**. Choose **+ Add** to track a DLC or select its title to open its details. The **DLC for** link opens the parent. You can track a DLC without adding the parent. Catalog editors can use **Create DLC** on the base game, or **Edit catalog → Parent Game (DLC)** on an existing entry to change or clear the link.
+
+### Angular
+
 Open a game’s **Overview** to see its downloadable content. Each card shows your own library status, and opens the DLC’s details. Use the **DLC of** link to return to the base game.
 
 Administrators and editors can use **Add DLC** on a base game. Choose **Create new DLC** to create a title with the parent already selected, or **Link existing game** to search for a standalone title. The game create and edit forms also have a **Parent game (DLC)** field. A game with its own DLCs cannot become a DLC.
