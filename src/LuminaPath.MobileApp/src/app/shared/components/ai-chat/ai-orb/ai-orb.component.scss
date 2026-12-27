@@ -1,0 +1,66 @@
+:host {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+}
+
+.ai-orb {
+  position: relative;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  overflow: visible;
+}
+
+.ai-orb__canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.ai-orb__canvas--hidden {
+  display: none;
+}
+
+/* Pure-CSS luminous orb fallback when WebGL is unavailable */
+.ai-orb__fallback {
+  display: block;
+  width: 78%;
+  height: 78%;
+  border-radius: 999px;
+  background: radial-gradient(
+    circle at 35% 32%,
+    #f8fafc 0%,
+    var(--app-theme-accent-2, #22d3ee) 36%,
+    var(--app-theme-accent, #60a5fa) 75%,
+    rgba(30, 58, 138, 0.9) 100%
+  );
+  box-shadow: 0 0 18px color-mix(in srgb, var(--app-theme-accent, #60a5fa) 55%, transparent);
+  animation: ai-orb-breathe 3.2s ease-in-out infinite;
+}
+
+.ai-orb[data-state='thinking'] .ai-orb__fallback {
+  animation-duration: 1.4s;
+}
+
+.ai-orb[data-state='tool'] .ai-orb__fallback {
+  background: radial-gradient(circle at 35% 32%, #fef3c7 0%, #fbbf24 45%, #0284c7 100%);
+  box-shadow: 0 0 22px rgba(251, 191, 36, 0.55);
+  animation-duration: 1s;
+}
+
+.ai-orb[data-state='error'] .ai-orb__fallback {
+  background: radial-gradient(circle at 35% 32%, #ffe4e6 0%, #fb7185 50%, #be123c 100%);
+  box-shadow: 0 0 16px rgba(251, 113, 133, 0.5);
+  animation: none;
+}
+
+@keyframes ai-orb-breathe {
+  0%, 100% { transform: scale(0.95); opacity: 0.9; }
+  50% { transform: scale(1.06); opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ai-orb__fallback { animation: none; }
+}

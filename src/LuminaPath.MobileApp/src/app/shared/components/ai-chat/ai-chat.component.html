@@ -11,10 +11,16 @@
   <aside class="ai-chat-panel" role="dialog" aria-label="AI chat">
     <header class="ai-chat-panel__header">
       <div class="ai-chat-panel__title">
-        <ion-icon name="sparkles-outline"></ion-icon>
+        <div class="ai-chat-panel__orb-slot" [attr.data-state]="orbState">
+          @defer (when open) {
+            <app-ai-orb [state]="orbState" [pulseTick]="orbPulseTick" [size]="44" />
+          } @placeholder {
+            <span class="ai-chat-orb-placeholder" aria-hidden="true"></span>
+          }
+        </div>
         <div>
           <strong>LuminaPath AI</strong>
-          <small>Ask about releases, your library, or your plan.</small>
+          <small [class.ai-chat-status--active]="orbState !== 'idle'">{{ statusCopy }}</small>
         </div>
       </div>
       <button
@@ -31,11 +37,13 @@
         <div class="ai-chat-empty">
           <ion-icon name="sparkles-outline"></ion-icon>
           <strong>Try asking…</strong>
-          <ul>
-            <li>"Which games release this month?"</li>
-            <li>"What's in my backlog?"</li>
-            <li>"Do I have a session today?"</li>
-          </ul>
+          <div class="ai-chat-suggestions">
+            @for (prompt of suggestedPrompts; track prompt) {
+              <button type="button" class="ai-chat-suggestion" (click)="usePrompt(prompt)">
+                "{{ prompt }}"
+              </button>
+            }
+          </div>
         </div>
       }
       @for (msg of messages; track $index) {

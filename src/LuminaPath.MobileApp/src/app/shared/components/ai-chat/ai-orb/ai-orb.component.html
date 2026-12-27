@@ -1,0 +1,12 @@
+<div
+  #host
+  class="ai-orb"
+  [attr.data-state]="state()"
+  [style.width.px]="size()"
+  [style.height.px]="size()"
+  aria-hidden="true">
+  <canvas #canvas class="ai-orb__canvas" [class.ai-orb__canvas--hidden]="webglFallback()"></canvas>
+  @if (webglFallback()) {
+    <span class="ai-orb__fallback"></span>
+  }
+</div>
