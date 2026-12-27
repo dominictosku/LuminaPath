@@ -169,6 +169,7 @@ public class RouteAndDependencyInjectionTests
         {
             ("POST", "api/Games"),
             ("PUT", "api/Games/{id}"),
+            ("PUT", "api/Games/{id:int}/parent"),
             ("DELETE", "api/Games/{id}"),
             ("POST", "api/Animes"),
             ("PUT", "api/Animes/{id}"),

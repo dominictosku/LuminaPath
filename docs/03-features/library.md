@@ -11,6 +11,14 @@ The library is where a user keeps track of every game, movie, series and anime t
 - Active search, status, platform, release and smart filters appear as removable chips, including when advanced filters are collapsed.
 - Home puts active titles first, with **Start session**, **Log time**, and **Update progress** actions. Starting a game session uses the existing local timer; open the running session to stop and save it. Game hours are described as estimates, while available episode counts are shown directly.
 
+## Game DLCs
+
+Open a game’s **Overview** to see its downloadable content. Each card shows your own library status, and opens the DLC’s details. Use the **DLC of** link to return to the base game.
+
+Administrators and editors can use **Add DLC** on a base game. Choose **Create new DLC** to create a title with the parent already selected, or **Link existing game** to search for a standalone title. The game create and edit forms also have a **Parent game (DLC)** field. A game with its own DLCs cannot become a DLC.
+
+**Unlink** returns a DLC to the main catalog and keeps everyone’s tracking data. Deleting a base game from the shared catalog also deletes its linked DLCs and their library entries. Unlink any that should be kept before deleting the base game.
+
 ## Where it lives
 
 | Concern | Path |
@@ -31,6 +39,8 @@ The catalog uses a shared `Media` table with a discriminator. Each user tracks t
 | Count my top-level titles by activity | `GET /api/library/summary` |
 | List my game choices | `GET /api/library/game-options?search=...` |
 | Get game releases in a window of up to 150 days | `GET /api/library/releases?from=...&to=...` |
+| List a game’s DLCs with my library status | `GET /api/games/{id}/dlcs` |
+| Link or unlink a game (catalog editors) | `PUT /api/games/{id}/parent` with `expectedParentId` and `parentGameId` (null to unlink) |
 | List my games | `GET /api/mygames` |
 | Get one | `GET /api/mygames/{id}` |
 | Add to library | `POST /api/mygames` |

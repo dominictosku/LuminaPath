@@ -31,6 +31,7 @@ export interface CatalogEditConfig<TEntity> {
   toForm: (entity: TEntity) => CreateMediaForm;
   /** Persist catalog edits. `name` is already trimmed + validated non-empty. */
   saveEdit: (entity: TEntity, name: string, form: CreateMediaForm) => Observable<unknown>;
+  deleteWarning?: (entity: TEntity) => string;
   /** Delete the shared catalog entity. */
   deleteEntity: (entity: TEntity) => Observable<unknown>;
   /** Reload the page after a successful edit. */
@@ -126,6 +127,7 @@ export class CatalogEditController<TEntity> {
     if (!this.config.canEdit() || !entity || this.isDeletingCatalogEntry) return;
 
     const { singular, deleteCascade = ' and cover link' } = this.config.labels;
+    const warning = this.config.deleteWarning?.(entity);
     const libraryWarning = this.config.isInLibrary()
       ? ' It is currently referenced by your personal library entry.'
       : '';
@@ -133,7 +135,7 @@ export class CatalogEditController<TEntity> {
     const alert = await this.alertController.create({
       header: `Delete "${this.config.name(entity)}"?`,
       message:
-        `This removes the shared catalog ${singular}, including its metadata${deleteCascade}.${libraryWarning} This cannot be undone.`,
+        `This removes the shared catalog ${singular}, including its metadata${deleteCascade}.${warning ? ' ' + warning : ''}${libraryWarning} This cannot be undone.`,
       cssClass: 'media-confirm-alert',
       buttons: [
         { text: 'Keep', role: 'cancel' },

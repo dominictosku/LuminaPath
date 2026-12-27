@@ -41,7 +41,7 @@ public abstract partial class MediaModelService<TMedia, TUserMedia> : GenericMod
     public override async Task<Result<TMedia, FailedResult>> PostAsync(TMedia entity)
     {
         await using var dbContext = await GetDbContextAsync();
-        var conflict = await EnsureNameUniqueAsync(dbContext, entity);
+        var conflict = await ValidateCatalogEntryAsync(dbContext, entity);
         if (conflict is not null)
         {
             await AuditMediaAsync(AuditActions.MediaCreated, AuditOutcomes.Failure, entity, errorMessage: FailureMessage(conflict));
@@ -57,7 +57,7 @@ public abstract partial class MediaModelService<TMedia, TUserMedia> : GenericMod
     public override async Task<Result<TMedia, FailedResult>> PutAsync(TMedia entity)
     {
         await using var dbContext = await GetDbContextAsync();
-        var conflict = await EnsureNameUniqueAsync(dbContext, entity);
+        var conflict = await ValidateCatalogEntryAsync(dbContext, entity);
         if (conflict is not null)
         {
             await AuditMediaAsync(AuditActions.MediaUpdated, AuditOutcomes.Failure, entity, errorMessage: FailureMessage(conflict));
@@ -119,7 +119,7 @@ public abstract partial class MediaModelService<TMedia, TUserMedia> : GenericMod
         return Task.CompletedTask;
     }
 
-    private static async Task<ValidationFailed?> EnsureNameUniqueAsync(LuminaPathDbContext context, TMedia entity)
+    protected virtual async Task<ValidationFailed?> ValidateCatalogEntryAsync(LuminaPathDbContext context, TMedia entity)
     {
         var exists = await context.Set<TMedia>()
             .AsNoTracking()

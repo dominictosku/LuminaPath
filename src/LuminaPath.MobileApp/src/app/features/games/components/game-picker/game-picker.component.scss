@@ -1,0 +1,17 @@
+:host { display: block; min-width: 0; font-size: 14px; color: var(--app-text); }
+input, button {
+  width: 100%;
+  padding: 12px;
+  font: inherit;
+  color: inherit;
+  border: 1px solid var(--app-border);
+  border-radius: 8px;
+  background: var(--app-field);
+}
+button, footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+button { margin-top: 6px; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+button:disabled { opacity: .5; cursor: default; }
+button:enabled:hover { border-color: var(--app-theme-accent); }
+strong { color: var(--app-theme-accent); }
+small, p { display: block; margin: 4px 0 0; color: var(--app-muted); }
+footer button { width: auto; }

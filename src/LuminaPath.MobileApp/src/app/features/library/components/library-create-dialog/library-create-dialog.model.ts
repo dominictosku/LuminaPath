@@ -10,6 +10,7 @@ export interface CreateMediaForm {
   description: string;
   releaseDate: string;
   genre: string;
+  parentGame: { id: number; name: string } | null;
   /** Games — bitmask of selected platforms. */
   platforms: number;
   /** Games — estimated playtime in hours. */
@@ -42,6 +43,7 @@ export function emptyCreateForm(): CreateMediaForm {
     description: '',
     releaseDate: '',
     genre: '',
+    parentGame: null,
     platforms: 0,
     playtime: null,
     expectedWatchTimeMinutes: null,

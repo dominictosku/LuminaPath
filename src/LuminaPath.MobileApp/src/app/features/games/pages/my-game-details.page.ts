@@ -104,6 +104,7 @@ import {
 export class MyGameDetailsPage implements OnInit, OnChanges, OnDestroy {
   @Input() gameId?: number | string | null;
   @Input() isModal = false;
+  @Output() catalogChanged = new EventEmitter<void>();
   @Output() dismiss = new EventEmitter<void>();
 
   @ViewChild(GameNotesComponent) notesComponent?: GameNotesComponent;
@@ -148,6 +149,7 @@ export class MyGameDetailsPage implements OnInit, OnChanges, OnDestroy {
   isUpdatingLibrary = false;
   isSavingNotes = false;
   headerCondensed = false;
+  catalogRefreshError = '';
   completionCardMessage = '';
 
   /** Owns the admin edit-dialog + delete-confirm flow for the catalog game. */
@@ -164,12 +166,15 @@ export class MyGameDetailsPage implements OnInit, OnChanges, OnDestroy {
       toForm: gameToCreateForm,
       saveEdit: (game, name, form) => this.gameService.put(game.id, buildCatalogPut(game, name, form)),
       deleteEntity: (game) => this.gameService.delete(game.id),
-      reload: (game) => this.loadGameAndQuests(game.id),
+      reload: (game): Promise<void> => this.refreshCatalog(game.id, game.parentGameId, this.catalogEdit.editForm.parentGame?.id),
       reportError: (message) => {
         this.errorMessage = message;
         this.cdr.markForCheck();
       },
       labels: { singular: 'game', deleteCascade: ', cover link, achievements, and any dependent records' },
+      deleteWarning: game => game.parentGameId && !game.dlcs?.length
+        ? ''
+        : 'All linked DLCs and their library entries will also be deleted. Unlink any DLCs you want to keep first.',
     },
   );
 
@@ -503,7 +508,17 @@ export class MyGameDetailsPage implements OnInit, OnChanges, OnDestroy {
     goBackOrHome(this.location, this.router);
   }
 
-  private async loadGameAndQuests(gameId: number): Promise<void> {
+  async refreshCatalog(gameId: number, ...relatedIds: (number | null | undefined)[]): Promise<void> {
+    for (const id of [gameId, ...relatedIds]) {
+      if (id) this.cache.invalidate(`media:games:${id}`);
+    }
+    this.cache.invalidate('library:query:games');
+    this.catalogChanged.emit();
+    if (this.game?.id === gameId) await this.loadGameAndQuests(gameId, true);
+  }
+
+  private async loadGameAndQuests(gameId: number, afterEdit = false): Promise<void> {
+    this.catalogRefreshError = '';
     const revision = ++this.detailLoadRevision;
     const cacheKey = `media:${'games'}:${gameId}`;
     const cached = this.game?.id === gameId
@@ -527,6 +542,8 @@ export class MyGameDetailsPage implements OnInit, OnChanges, OnDestroy {
     } catch {
       if (revision === this.detailLoadRevision && !cached) {
         this.showError('Game could not be loaded.');
+      } else if (revision === this.detailLoadRevision && afterEdit) {
+        this.catalogRefreshError = 'Changes saved. Reopen this game to refresh its details.';
       }
     } finally {
       if (revision === this.detailLoadRevision) this.isLoading = false;

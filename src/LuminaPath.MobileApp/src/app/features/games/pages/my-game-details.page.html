@@ -201,8 +201,10 @@
           [canEdit]="canEditCatalog" />
       }
 
-      @if (selectedTab === 'overview' && dlcs.length) {
-        <app-game-dlc-list [dlcs]="dlcs" />
+      @if (catalogRefreshError) { <p role="alert">{{ catalogRefreshError }}</p> }
+      @if (selectedTab === 'overview' && (dlcs.length || (canEditCatalog && !hasParent))) {
+        <app-game-dlc-list [game]="game" [dlcs]="dlcs" [canEdit]="canEditCatalog"
+          (changed)="refreshCatalog($event.parentId, $event.childId)" />
       }
 
       @if (selectedTab === 'overview' && forecast) {
@@ -256,6 +258,8 @@
       [isSaving]="catalogEdit.isSavingCatalogEdit"
       [errorMessage]="catalogEdit.editErrorMessage"
       [isEditing]="true"
+      [editingGameId]="game?.id"
+      [hasDlcs]="dlcs.length > 0"
       (dismiss)="catalogEdit.closeEditDialog()"
       (submitted)="catalogEdit.submitCatalogEdit()" />
   }

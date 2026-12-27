@@ -47,6 +47,7 @@ export interface GameSummary {
   playtime?: number | null;
   image?: MediaFile | null;
   parentGameId?: number | null;
+  libraryStatus?: number | null;
 }
 
 export class MyGame implements IBasicInfo {

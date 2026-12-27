@@ -2065,6 +2065,80 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/Games/{id}/parent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ParentChange"];
+                    "text/json": components["schemas"]["ParentChange"];
+                    "application/*+json": components["schemas"]["ParentChange"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/Games/{id}/news": {
         parameters: {
             query?: never;
@@ -5820,6 +5894,7 @@ export interface components {
             image?: null | components["schemas"]["Document"];
             /** Format: int32 */
             parentGameId?: null | number | string;
+            libraryStatus?: null | components["schemas"]["GameStatus"];
             psnId?: null | string;
             steamId?: null | string;
         };
@@ -6276,6 +6351,12 @@ export interface components {
             totalPages?: number | string;
             /** Format: int32 */
             totalCount?: number | string;
+        };
+        ParentChange: {
+            /** Format: int32 */
+            expectedParentId: null | number | string;
+            /** Format: int32 */
+            parentGameId: null | number | string;
         };
         Platforms: number;
         ProblemDetails: {

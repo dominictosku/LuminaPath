@@ -1,4 +1,7 @@
+using LuminaPath.Core.Dtos;
 using LuminaPath.Core.Entities;
+using LuminaPath.Core.Entities.Results;
+using LuminaPath.Core.Enums;
 using LuminaPath.Core.Extensions;
 using LuminaPath.Core.Mapping;
 using LuminaPath.Core.Models;
@@ -42,6 +45,11 @@ namespace LuminaPath.Infrastructure.Services.ModelServices
             if (!mediaFilter.IncludeChildren)
             {
                 filter = filter.And(game => game.ParentGameId == null);
+            }
+
+            if (string.Equals(mediaFilter.SmartFilter, "dlc-candidates", StringComparison.OrdinalIgnoreCase))
+            {
+                filter = filter.And(game => game.ParentGameId == null && !game.Dlcs!.Any());
             }
 
             if (mediaFilter.Platform != null)
@@ -152,9 +160,69 @@ namespace LuminaPath.Infrastructure.Services.ModelServices
             return GetDropdownParentMedia(game => game.ParentGameId == null, searchName, excludeId);
         }
 
-        public Task<List<Game>> GetDlcsAsync(int parentGameId, CancellationToken cancellationToken = default)
+        public async Task<List<GamesNoIncludeDto>> GetDlcsAsync(
+            int parentGameId, string? userId, CancellationToken cancellationToken = default)
         {
-            return GetChildMediaAsync(game => game.ParentGameId == parentGameId, cancellationToken, newestFirst: true);
+            await using var db = await GetDbContextAsync();
+            var rows = await db.Games.AsNoTracking()
+                .Where(game => game.ParentGameId == parentGameId)
+                .OrderByDescending(game => game.ReleaseDate).ThenBy(game => game.Name)
+                .Include(game => game.Image)
+                .Select(game => new
+                {
+                    Game = game,
+                    Status = game.MyGames!.Where(entry => userId != null && entry.LuminaUserId == userId)
+                        .Select(entry => (GameStatus?)entry.Status).FirstOrDefault()
+                })
+                .ToListAsync(cancellationToken);
+
+            return rows.Select(row =>
+            {
+                var dto = _mapper.Map<GamesNoIncludeDto>(row.Game);
+                dto.LibraryStatus = row.Status;
+                return dto;
+            }).ToList();
+        }
+
+        protected override async Task<ValidationFailed?> ValidateCatalogEntryAsync(LuminaPathDbContext db, Game game)
+        {
+            return await base.ValidateCatalogEntryAsync(db, game)
+                ?? await ValidateParentAsync(db, game.Id, game.ParentGameId);
+        }
+
+        private static async Task<ValidationFailed?> ValidateParentAsync(LuminaPathDbContext db, int id, int? parentId)
+        {
+            if (parentId is null) return null;
+            if (parentId == id || !await db.Games.AnyAsync(g => g.Id == parentId && g.ParentGameId == null))
+                return new ValidationFailed(new ValidationFailure(nameof(Game.ParentGameId), "Choose another base game as the parent."));
+            if (id > 0 && await db.Games.AnyAsync(g => g.ParentGameId == id))
+                return new ValidationFailed(new ValidationFailure(nameof(Game.ParentGameId), "Unlink this game's DLCs before making it a DLC."));
+            return null;
+        }
+
+        // Update only the relationship. A stale search result must never move another game's DLC.
+        public async Task<Result<int, FailedResult>> SetParentAsync(int id, int? expectedParentId, int? parentId)
+        {
+            await using var db = await GetDbContextAsync();
+            var game = await db.Games.FindAsync(id);
+            if (game is null) return FailedResult.NotFound("Game not found.");
+            if (game.ParentGameId != expectedParentId)
+                return FailedResult.Conflict("The parent game has changed. Refresh and try again.");
+            var validation = await ValidateParentAsync(db, id, parentId);
+            if (validation is not null) return validation;
+
+            game.ParentGameId = parentId;
+            try
+            {
+                await db.SaveChangesAsync();
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                return FailedResult.Conflict("The game has changed. Refresh and try again.");
+            }
+            await AuditMediaAsync(AuditActions.MediaUpdated, AuditOutcomes.Success, game,
+                changes: AuditLogService.Changes((nameof(Game.ParentGameId), expectedParentId, parentId)));
+            return id;
         }
     }
 }

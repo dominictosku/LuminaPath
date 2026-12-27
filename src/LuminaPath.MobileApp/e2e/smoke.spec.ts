@@ -268,6 +268,111 @@ test.describe('LuminaPath smoke E2E', () => {
     }
   });
 
+  test('editor creates, links and unlinks DLC from game details', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    const existing = { id: 2, name: 'Orbital', libraryStatus: 4 };
+    const dlcs: { id: number; name: string }[] = [];
+    await page.route('**/api/manage/roles', route => route.fulfill({ json: { roles: ['Editor'] } }));
+    await page.route('**/api/games/1', route => route.fulfill({ json: { ...game, dlcs } }));
+    await page.route('**/api/games', route => {
+      const body = route.request().postDataJSON();
+      expect(body).toMatchObject({ name: 'Launch', parentGameId: 1, myGames: null, dlcs: null });
+      const created = { ...body, id: 3 };
+      dlcs.push(created);
+      return route.fulfill({ status: 201, json: created });
+    });
+    await page.route('**/api/games?*', route => {
+      const query = new URL(route.request().url()).searchParams.get('searchString');
+      return route.fulfill({ json: mediaPage(query ? [game, existing] : []) });
+    });
+    await page.route('**/api/games/2/parent', route => {
+      const link = dlcs.length === 1;
+      expect(route.request().method()).toBe('PUT');
+      expect(route.request().postDataJSON()).toEqual({
+        parentGameId: link ? 1 : null, expectedParentId: link ? null : 1,
+      });
+      if (link) dlcs.push(existing);
+      else dlcs.pop();
+      return route.fulfill({ status: 204 });
+    });
+    await page.goto('/library?mediaKind=games&mediaId=1');
+    const panel = page.locator('app-game-dlc-list');
+    await panel.getByText('Add DLC', { exact: true }).click();
+    await panel.getByText('Create new DLC').click();
+    const dialog = page.locator('.create-dialog');
+    await expect(dialog.getByText('Star Trail', { exact: true })).toBeVisible();
+    await expect(dialog.locator('app-game-picker')).toHaveCount(0);
+    await dialog.locator('input[name=name]').fill('Launch');
+    await dialog.locator('ion-button[type=submit]').click();
+    await expect(panel.getByRole('link', { name: /Launch/ })).toContainText('Not in library');
+    await panel.getByText('Add DLC', { exact: true }).click();
+    await panel.getByText('Link existing game').click();
+    await panel.getByRole('searchbox').fill('Orbital');
+    await expect(panel.locator('app-game-picker')).not.toContainText('Star Trail');
+    await panel.getByRole('button', { name: /Orbital/ }).click();
+    await page.locator('ion-alert').getByText('Link DLC', { exact: true }).click();
+    await expect(panel.getByRole('link', { name: /Orbital/ })).toContainText('In library · Completed');
+    await expect.poll(() => panel.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
+    await panel.getByRole('button', { name: 'Unlink Orbital' }).click();
+    await page.locator('ion-alert').getByText('Unlink', { exact: true }).click();
+    await expect(panel.getByRole('link', { name: /Orbital/ })).toHaveCount(0);
+    await expect(panel.getByRole('link', { name: /Launch/ })).toBeVisible();
+    await page.getByRole('button', { name: 'Delete game' }).click();
+    await expect(page.locator('ion-alert')).toContainText('All linked DLCs');
+  });
+
+  test('DLC cards and parent links are available to readers without edit actions', async ({ page }) => {
+    const child = { id: 2, name: 'Orbital', parentGameId: 1, parentGameName: game.name, libraryStatus: 0 };
+    await page.route('**/api/games/1', route => route.fulfill({ json: { ...game, dlcs: [child] } }));
+    await page.route('**/api/games/2', route => route.fulfill({ json: child }));
+    await page.goto('/library?mediaKind=games&mediaId=1');
+    const panel = page.locator('app-game-dlc-list');
+    await expect(panel).toContainText('In library · On hold');
+    await expect(panel.getByRole('button')).toHaveCount(0);
+    await panel.getByRole('link', { name: /Orbital/ }).click();
+    await page.getByRole('link', { name: 'DLC of Star Trail' }).click();
+    await expect(panel).toContainText('Orbital');
+  });
+
+  test('DLC parent selection works in the catalog create and edit dialogs', async ({ page }) => {
+    let child = { ...game, id: 2, name: 'Orbital', parentGameId: 1, parentGameName: game.name };
+    const other = { ...game, id: 3, name: 'Star Trail II' };
+    await page.route('**/api/manage/roles', route => route.fulfill({ json: { roles: ['Administrator'] } }));
+    await page.route('**/api/games?*', route => route.fulfill({ json: mediaPage([game, other]) }));
+    await page.route('**/api/games', route => {
+      expect(route.request().postDataJSON()).toMatchObject({ name: 'Orbital', parentGameId: 1 });
+      return route.fulfill({ status: 201, json: child });
+    });
+    await page.route('**/api/games/2', route => {
+      if (route.request().method() === 'PUT') {
+        expect(route.request().postDataJSON()).toMatchObject({ id: 2, parentGameId: 3, dlcs: null, myGames: null });
+        child = { ...child, parentGameId: 3, parentGameName: other.name };
+      }
+      return route.fulfill({ json: child });
+    });
+
+    await page.goto('/library');
+    await page.getByRole('button', { name: 'Create new catalog entry' }).click();
+    const dialog = page.locator('.create-dialog');
+    await dialog.locator('input[name=name]').fill('Orbital');
+    await dialog.getByRole('searchbox').fill('Star Trail');
+    await dialog.getByRole('button', { name: /Star Trail/ }).first().click();
+    await dialog.locator('ion-button[type=submit]').click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByText('Orbital was created.')).toBeVisible();
+
+    await page.goto('/library?mediaKind=games&mediaId=2');
+    await expect(page.locator('app-game-dlc-list')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Edit game' }).click();
+    await expect(dialog).toContainText('Star Trail');
+    await dialog.getByText('Unlink', { exact: true }).click();
+    await dialog.getByRole('searchbox').fill('Star Trail II');
+    await dialog.getByRole('button', { name: /Star Trail II/ }).click();
+    await dialog.locator('ion-button[type=submit]').click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'DLC of Star Trail II' })).toBeVisible();
+  });
+
   test('fits game details, tabs and session controls on narrow phones', async ({ page }) => {
     await page.setViewportSize({ width: 384, height: 832 });
     await mockOwnedGame(page, 4);

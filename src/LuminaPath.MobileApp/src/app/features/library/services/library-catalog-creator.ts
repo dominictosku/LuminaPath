@@ -5,8 +5,8 @@ import { AuthService } from 'src/app/core/auth/services/auth.service';
 import { MediaMode, MediaModeService } from 'src/app/shared/services/media-mode.service';
 import { extractErrorMessage } from 'src/app/shared/utils/extract-error';
 import { capitalize } from 'src/app/shared/utils/format';
-import { normalizeIsoDate, parseDateOrNull } from 'src/app/shared/utils/date-helpers';
-import { Game } from 'src/app/features/games/models/games.model';
+import { normalizeIsoDate } from 'src/app/shared/utils/date-helpers';
+import { buildGamePost } from 'src/app/features/games/domain/game-catalog';
 import { Anime } from 'src/app/features/anime/models/anime.model';
 import { Series } from 'src/app/features/series/models/series.model';
 import { GameService } from 'src/app/features/games/services/game.service';
@@ -110,20 +110,10 @@ export class LibraryCatalogCreator {
   /** Dispatch to the right typed service per media mode, returning the
    *  freshly-created entity (so we can chain MyGame/MyAnime/MySeries). */
   private async createCatalogEntry(name: string): Promise<{ id: number }> {
-    const releaseDate = parseDateOrNull(this.form.releaseDate);
     const cover = this.form.cover;
     switch (this.mediaModeService.mode().id) {
       case 'games': {
-        const game = Object.assign(new Game(), {
-          name,
-          description: this.form.description,
-          releaseDate: releaseDate ?? new Date(),
-          genre: this.form.genre,
-          platforms: this.form.platforms,
-          playtime: this.form.playtime ?? 0,
-          image: cover,
-        });
-        return firstValueFrom(this.gameService.post(game));
+        return firstValueFrom(this.gameService.post(buildGamePost(name, this.form)));
       }
       case 'animes': {
         const anime = Object.assign(new Anime(), {

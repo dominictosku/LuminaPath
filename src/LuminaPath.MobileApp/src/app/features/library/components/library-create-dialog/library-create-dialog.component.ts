@@ -6,6 +6,7 @@ import { firstValueFrom } from 'rxjs';
 import { IonButton, IonIcon, IonModal, IonSpinner } from '@ionic/angular/standalone';
 
 import { MediaModeOption } from 'src/app/shared/services/media-mode.service';
+import { GamePickerComponent } from 'src/app/features/games/components/game-picker/game-picker.component';
 import { Platforms } from 'src/app/features/games/models/games.model';
 import { FileUploadService } from 'src/app/shared/services/file-upload.service';
 import { extractErrorMessage } from 'src/app/shared/utils/extract-error';
@@ -35,7 +36,7 @@ import { CreateMediaForm } from './library-create-dialog.model';
   selector: 'app-library-create-dialog',
   templateUrl: './library-create-dialog.component.html',
   styleUrls: ['./library-create-dialog.component.scss'],
-  imports: [FormsModule, IonButton, IonIcon, IonModal, IonSpinner, MediaDialogHeroComponent],
+  imports: [FormsModule, IonButton, IonIcon, IonModal, IonSpinner, MediaDialogHeroComponent, GamePickerComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class LibraryCreateDialogComponent {
@@ -55,6 +56,14 @@ export class LibraryCreateDialogComponent {
    * is hidden because that flow only makes sense when creating fresh.
    */
   readonly isEditing = input<boolean>(false);
+
+  readonly editingGameId = input<number>();
+  readonly hasDlcs = input(false);
+  readonly lockParent = input(false);
+
+  setParent(parentGame: CreateMediaForm['parentGame']): void {
+    this.form.update(draft => ({ ...draft, parentGame }));
+  }
 
   readonly canDismiss = () => !this.isSaving() && !this.isUploadingCover();
   readonly dismiss = output<void>();

@@ -1,0 +1,25 @@
+<input #searchBox type="search" aria-label="Search catalog games" placeholder="Search catalog games"
+  autocomplete="off" [disabled]="disabled()" (input)="search(searchBox.value)" (keydown.enter)="$event.preventDefault()" />
+<div aria-live="polite">
+  @if (pending()) {
+    <p>Searching…</p>
+  } @else if (failed()) {
+    <p>Couldn’t search the catalog. Try again.</p>
+  } @else if (query().trim()) {
+    @for (game of matches(); track game.id) {
+      <button type="button" [disabled]="disabled()" (click)="picked.emit(game)">
+        <span>{{ game.name }}<small>{{ release(game.releaseDate) }}</small></span>
+        <strong>{{ linkAsDlc() ? 'Link' : 'Select' }}</strong>
+      </button>
+    } @empty {
+      <p>No matching base games on this page.</p>
+    }
+    @if (pages() > 1) {
+      <footer>
+        <button type="button" [disabled]="disabled() || page() === 1" (click)="page.set(page() - 1)">Previous</button>
+        <span>{{ page() }} / {{ pages() }}</span>
+        <button type="button" [disabled]="disabled() || page() >= pages()" (click)="page.set(page() + 1)">Next</button>
+      </footer>
+    }
+  }
+</div>

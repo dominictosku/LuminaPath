@@ -30,6 +30,12 @@ export class GameService extends ApiService<Game> {
     });
   }
 
+  setParent(gameId: number, expectedParentId: number | null, parentGameId: number | null) {
+    return this.http.put<void>(`${this.apiUrl}/${gameId}/parent`, { expectedParentId, parentGameId }, {
+      withCredentials: true,
+    });
+  }
+
   getDlcs(gameId: number) {
     return this.httpClient.get<GameSummary[]>(`${this.apiUrl}/${gameId}/dlcs`, {
       withCredentials: true,

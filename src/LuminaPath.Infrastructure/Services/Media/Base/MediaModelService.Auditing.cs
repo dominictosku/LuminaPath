@@ -46,7 +46,7 @@ public abstract partial class MediaModelService<TMedia, TUserMedia> : GenericMod
         return string.Join("; ", failure.errorMessage);
     }
 
-    private Task AuditMediaAsync(
+    protected Task AuditMediaAsync(
         string action,
         string outcome,
         TMedia media,

@@ -7,7 +7,7 @@
   <ng-template>
     <form class="create-dialog media-dialog" #createForm="ngForm" (ngSubmit)="createForm.valid && canSubmit() && !isSaving() && !isUploadingCover() && submitted.emit()">
       <app-media-dialog-hero [image]="coverDisplayUrl()" [title]="form().name || 'A new story starts here.'"
-        [eyebrow]="(isEditing() ? 'Edit ' : 'Create ') + mediaMode().singular"
+        [eyebrow]="lockParent() ? 'Create DLC' : (isEditing() ? 'Edit ' : 'Create ') + mediaMode().singular"
         [subtitle]="isEditing() ? 'Update this title in the shared catalog.' : 'Add a new world to the shared catalog.'"
         [busy]="isSaving() || isUploadingCover()" (closed)="dismiss.emit()" />
       <div class="create-dialog__body dialog-body">
@@ -116,6 +116,25 @@
             </label>
 
             @if (isGamesMode()) {
+              <div class="dialog-field dialog-field--full">
+                <span>Parent game (DLC)</span>
+                @if (form().parentGame; as parent) {
+                  <div class="create-dialog__toggle-header">
+                    <strong>{{ parent.name }}</strong>
+                    @if (!lockParent()) {
+                      <button type="button" class="create-dialog__link-button" [disabled]="isSaving()"
+                        (click)="setParent(null)">Unlink</button>
+                    }
+                  </div>
+                } @else if (hasDlcs()) {
+                  <small>Unlink this game's DLCs before making it a DLC.</small>
+                } @else {
+                  <app-game-picker [excludeId]="editingGameId()" [disabled]="isSaving()"
+                    (picked)="setParent({ id: $event.id, name: $event.name })" />
+                  <small>Choose a parent to list this title as DLC. Leave blank for a standalone game.</small>
+                }
+              </div>
+
               <fieldset class="dialog-field create-dialog__field create-dialog__field--full dialog-field--full create-dialog__chips">
                 <legend>Platforms</legend>
                 <div class="create-dialog__chip-row">
@@ -322,7 +341,7 @@
               : (isEditing() ? 'save-outline' : 'add-outline')"></ion-icon>
           {{ isSaving()
             ? (isEditing() ? 'Saving...' : 'Creating...')
-            : (isEditing() ? 'Save changes' : 'Create ' + mediaMode().singular) }}
+            : (isEditing() ? 'Save changes' : lockParent() ? 'Create DLC' : 'Create ' + mediaMode().singular) }}
         </ion-button>
       </footer>
     </form>

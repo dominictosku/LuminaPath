@@ -320,7 +320,7 @@
       @if (activeDetail(); as detail) {
         @switch (detail.kind) {
           @case ('games') {
-            <app-my-game-details class="ion-page" [gameId]="detail.id" [isModal]="true" (dismiss)="closeDetails()" />
+            <app-my-game-details (catalogChanged)="loadGames()" class="ion-page" [gameId]="detail.id" [isModal]="true" (dismiss)="closeDetails()" />
           }
           @case ('movies') {
             <app-movie-details class="ion-page" [movieId]="detail.id" [isModal]="true" (dismiss)="closeDetails()" />

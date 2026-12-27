@@ -1,26 +1,59 @@
 <section class="quest-panel dlc-panel">
   <header class="section-header">
     <div>
-      <span class="eyebrow">
-        <ion-icon name="cube-outline"></ion-icon>
-        Downloadable content
-      </span>
+      <span class="eyebrow"><ion-icon name="cube-outline"></ion-icon>Downloadable content</span>
       <h2>{{ dlcs().length }} DLC{{ dlcs().length === 1 ? '' : 's' }}</h2>
     </div>
+    @if (manageable()) {
+      <button type="button" class="add" [disabled]="saving()" [attr.aria-expanded]="adding()" (click)="toggleAdd()">
+        <ion-icon [name]="adding() ? 'close-outline' : 'add-outline'"></ion-icon>
+        {{ adding() ? 'Cancel' : 'Add DLC' }}
+      </button>
+    }
   </header>
-  <div class="dlc-list">
-    @for (dlc of dlcs(); track trackByDlc($index, dlc)) {
-      <a
-        class="dlc-card"
-        [routerLink]="['/library/games', dlc.id]">
+  @if (manageable() && adding()) {
+    <div class="actions">
+      <button type="button" [disabled]="saving()" (click)="openCreate()">Create new DLC</button>
+      <button type="button" [disabled]="saving()" [attr.aria-expanded]="linking()"
+        (click)="linking.set(!linking())">Link existing game</button>
+    </div>
+    @if (linking()) {
+      <app-game-picker [excludeId]="game().id" [disabled]="saving()" [linkAsDlc]="true"
+        (picked)="confirmChange($event, true)" />
+    }
+  }
+  @if (error() && !creating()) { <p role="alert">{{ error() }}</p> }
+  @if (message()) { <p role="status">{{ message() }}</p> }
+  @for (dlc of dlcs(); track dlc.id) {
+    <article>
+      <a [routerLink]="['/library/games', dlc.id]">
         @if (dlc.image) {
-          <img [src]="dlcImageUrl(dlc)" [alt]="dlc.name" loading="lazy" decoding="async" />
+          <img [src]="imageUrl(dlc.image)" alt="" loading="lazy" decoding="async" />
+        } @else {
+          <span class="placeholder"><ion-icon name="cube-outline"></ion-icon></span>
         }
-        <div class="dlc-body">
+        <div class="copy">
           <h3>{{ dlc.name }}</h3>
-          <span>{{ dlcReleaseLabel(dlc) }}</span>
+          <span>{{ release(dlc.releaseDate) }}{{ dlc.playtime ? ' · ' + dlc.playtime + 'h' : '' }}</span>
+          @if (dlc.libraryStatus !== null && dlc.libraryStatus !== undefined) {
+            <strong [class.done]="dlc.libraryStatus === gameStatus.Completed">
+              In library · {{ statusLabel(dlc.libraryStatus) }}
+            </strong>
+          } @else {
+            <span>Not in library</span>
+          }
         </div>
       </a>
-    }
-  </div>
+      @if (manageable()) {
+        <button type="button" [attr.aria-label]="'Unlink ' + dlc.name" [disabled]="saving()"
+          (click)="confirmChange(dlc, false)">Unlink</button>
+      }
+    </article>
+  }
 </section>
+@if (manageable()) {
+  <app-library-create-dialog
+    [isOpen]="creating()" [(form)]="form" [lockParent]="true"
+    [mediaMode]="mode" [statusOptions]="statuses" [isSaving]="saving()"
+    [errorMessage]="error()" (dismiss)="closeCreate()" (submitted)="createDlc()" />
+}

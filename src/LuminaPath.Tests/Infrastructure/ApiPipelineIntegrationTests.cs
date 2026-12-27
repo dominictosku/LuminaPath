@@ -496,6 +496,47 @@ public sealed class ApiPipelineIntegrationTests(LuminaPathWebApplicationFactory 
     }
 
     [Fact]
+    public async Task CatalogEditor_CreatesAndLinksDlcThroughTheGamesApi()
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        var users = services.GetRequiredService<UserManager<LuminaUser>>();
+        var roles = services.GetRequiredService<RoleManager<IdentityRole>>();
+        if (!await roles.RoleExistsAsync("Editor"))
+            Assert.True((await roles.CreateAsync(new IdentityRole("Editor"))).Succeeded);
+
+        var email = $"editor-{Guid.NewGuid():N}@example.com";
+        var user = new LuminaUser { UserName = email, Email = email };
+        Assert.True((await users.CreateAsync(user)).Succeeded);
+        using var reader = await AuthenticatedClientAsync(factory, services, user);
+        var link = new { expectedParentId = (int?)null, parentGameId = 1 };
+        Assert.Equal(HttpStatusCode.Forbidden, (await reader.PutAsJsonAsync("/api/games/2/parent", link)).StatusCode);
+
+        Assert.True((await users.AddToRoleAsync(user, "Editor")).Succeeded);
+        using var client = await AuthenticatedClientAsync(factory, services, user);
+        async Task<int> Create(string name, int? parentGameId = null)
+        {
+            using var response = await client.PostAsJsonAsync("/api/games", new { name, parentGameId });
+            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+            return (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetInt32();
+        }
+
+        var parentId = await Create("DLC test base");
+        var first = await Create("DLC test expansion", parentId);
+        var second = await Create("DLC test bonus");
+        using var linked = await client.PutAsJsonAsync($"/api/games/{second}/parent", link with { parentGameId = parentId });
+        Assert.Equal(HttpStatusCode.NoContent, linked.StatusCode);
+        var game = await client.GetFromJsonAsync<JsonElement>($"/api/games/{parentId}");
+        Assert.Equal(new[] { first, second }, game.GetProperty("dlcs").EnumerateArray()
+            .Select(dlc => dlc.GetProperty("id").GetInt32()).Order());
+        using var unlinked = await client.PutAsJsonAsync($"/api/games/{second}/parent",
+            new { expectedParentId = parentId, parentGameId = (int?)null });
+        Assert.Equal(HttpStatusCode.NoContent, unlinked.StatusCode);
+        var remaining = await client.GetFromJsonAsync<JsonElement[]>($"/api/games/{parentId}/dlcs");
+        Assert.Equal(first, Assert.Single(remaining!).GetProperty("id").GetInt32());
+    }
+
+    [Fact]
     public async Task PrivilegedPolicy_RejectsAnExistingPrincipalAfterRoleRevocation()
     {
         await using var scope = factory.Services.CreateAsyncScope();

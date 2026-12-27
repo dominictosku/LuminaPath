@@ -134,6 +134,58 @@ namespace Test.Controller
 			}
 		}
 
+		[Fact]
+		public async Task LinkAndUnlinkDlc_PreservesCatalogAndTrackingAndOnlyShowsCurrentUserStatus()
+		{
+			var options = Utilities.DbContext.TestDbContextOptions();
+			var factory = new TestDbContextFactory(options);
+			await using var db = new LuminaPathDbContext(options);
+			var parent = new Game { Name = "Base" };
+			var child = new Game
+			{
+				Name = "Expansion", Source = "Steam", Playtime = 12,
+				Image = new MediaDocument { StorageName = "cover.jpg" }
+			};
+			db.Games.AddRange(parent, child);
+			db.MyGames.AddRange(
+				new MyGame { Game = child, LuminaUserId = "other", Status = GameStatus.Playing },
+				new MyGame { Game = child, LuminaUserId = "owner", Status = GameStatus.OnHold });
+			await db.SaveChangesAsync();
+
+			var mapper = db.GetService<IObjectMapper>();
+			var documents = new DocumentService(factory, Mock.Of<IStorageService>(), Mock.Of<ILogger<DocumentService>>());
+			var service = new GameService(factory, documents, mapper);
+			var controller = new GamesController(service, mapper, new NewsAggregationService(CreateGameNewsService(factory)))
+			{
+				ControllerContext = MockServices.ControllerContextWithUser("owner")
+			};
+
+			Assert.IsType<NoContentResult>(await controller.SetParent(child.Id, new(null, parent.Id)));
+			Assert.IsType<ConflictObjectResult>(await controller.SetParent(child.Id, new(null, parent.Id)));
+			var result = Assert.IsType<OkObjectResult>((await controller.GetById(parent.Id)).Result);
+			var summary = Assert.Single(Assert.IsType<GamesDto>(result.Value).Dlcs!);
+			Assert.Equal(child.Id, summary.Id);
+			Assert.Equal("cover.jpg", summary.Image?.StorageName);
+			Assert.Equal(GameStatus.OnHold, summary.LibraryStatus);
+			Assert.Null(Assert.Single(await service.GetDlcsAsync(parent.Id, "visitor")).LibraryStatus);
+			Assert.Equal(GameStatus.Playing, Assert.Single(await service.GetDlcsAsync(parent.Id, "other")).LibraryStatus);
+			var candidates = new MediaFilter { SmartFilter = "dlc-candidates" };
+			Assert.Empty(await service.GetAllPaginated(candidates, "owner"));
+			Assert.True((await service.SetParentAsync(parent.Id, null, child.Id)).IsError);
+			Assert.True((await service.PostAsync(new Game { Name = "Nested", ParentGameId = child.Id })).IsError);
+			Assert.True((await service.SetParentAsync(parent.Id, null, parent.Id)).IsError);
+			Assert.True((await service.SetParentAsync(parent.Id, null, int.MaxValue)).IsError);
+
+			Assert.IsType<NoContentResult>(await controller.SetParent(child.Id, new(parent.Id, null)));
+			Assert.Empty(await service.GetDlcsAsync(parent.Id, "owner"));
+			Assert.Equal(2, (await service.GetAllPaginated(candidates, "owner")).Count);
+			await db.Entry(child).ReloadAsync();
+			Assert.Null(child.ParentGameId);
+			Assert.Equal("Steam", child.Source);
+			Assert.Equal(12, child.Playtime);
+			Assert.Equal(2, await db.MyGames.CountAsync(x => x.GameId == child.Id));
+		}
+
 		private static GameNewsService CreateGameNewsService(IDbContextFactory<LuminaPathDbContext> dbContextFactory)
 		{
 			var settingsService = new ApplicationSettingsService(dbContextFactory);

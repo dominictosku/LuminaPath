@@ -60,6 +60,9 @@ namespace LuminaPath.Core.Dtos
 
         public int? ParentGameId { get; set; }
 
+        // Only populated in DLC summaries for the requesting user.
+        public GameStatus? LibraryStatus { get; set; }
+
         public string? PsnId { get; set; }
 
         public string? SteamId { get; set; }
