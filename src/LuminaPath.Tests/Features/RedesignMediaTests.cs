@@ -178,7 +178,7 @@ public class RedesignMediaTests
         var game = new Game { Id = 1, Name = "Game" };
         var myGame = new MyGame { Id = 1, GameId = 1, Status = GameStatus.MainGame };
         var item = UnifiedMediaItem.FromGame(game, myGame);
-        Assert.Equal("playing", item.NormalizedStatus);
+        Assert.Equal("main-game", item.NormalizedStatus);
         Assert.True(item.IsActiveJourney);
 
         item.GameStatus = GameStatus.OnHold;

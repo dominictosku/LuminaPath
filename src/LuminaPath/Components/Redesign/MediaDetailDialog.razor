@@ -8,12 +8,12 @@
     <div class="lumina-modal-backdrop" @onclick="Close">
         <div class="dialog-card" role="dialog" aria-modal="true" aria-labelledby="detail-dialog-title" @onclick:stopPropagation="true" @onkeydown="HandleKeyDown">
             <MudFocusTrap>
+                <button class="dialog-close" type="button" aria-label="Close" @onclick="Close">✕</button>
                 <div class="dialog-banner @(coverUrl is null ? "dialog-banner--compact" : "")">
                     @if (coverUrl is not null)
                     {
                         <img src="@coverUrl" alt="" />
                     }
-                    <button class="dialog-close" type="button" aria-label="Close" @onclick="Close">✕</button>
                 </div>
                 <div class="dialog-body">
                     <p class="eyebrow">@BadgeText</p>
@@ -86,7 +86,7 @@
 
                     @if (IsAuthenticated)
                     {
-                        <div class="dialog-controls">
+                        <div class="dialog-controls @(Item.InLibrary ? "dialog-controls--library" : "")">
                             @if (Item.InLibrary)
                             {
                                 @if (Item.Kind == "game")
@@ -126,9 +126,19 @@
                                     </select>
                                 </label>
 
+                                <label class="dialog-priority">
+                                    Priority
+                                    <select class="select" @bind:get="Item.Priority" @bind:set="HandlePriorityChanged" disabled="@Busy">
+                                        @foreach (var priority in MediaPriority.Options)
+                                        {
+                                            <option value="@priority">@MediaPriority.Label(priority)</option>
+                                        }
+                                    </select>
+                                </label>
+
                                 @if (Item.Kind is "series" or "anime")
                                 {
-                                    <label>
+                                    <label class="dialog-session">
                                         Add episodes watched
                                         <input class="input" type="number" min="1" max="50" step="1" @bind="_sessionAmount" disabled="@Busy" />
                                     </label>
@@ -138,7 +148,7 @@
                                 }
                                 else
                                 {
-                                    <label>
+                                    <label class="dialog-session">
                                         Log manual session (hrs)
                                         <input class="input" type="number" min="0.5" max="24" step="0.5" @bind="_sessionAmount" disabled="@Busy" />
                                     </label>
@@ -217,6 +227,7 @@
     [Parameter] public EventCallback<(UnifiedMediaItem Item, GameStatus Status)> OnUpdateGameStatus { get; set; }
     [Parameter] public EventCallback<(UnifiedMediaItem Item, MediaStatus Status)> OnUpdateMediaStatus { get; set; }
     [Parameter] public EventCallback<(UnifiedMediaItem Item, short? Rating)> OnUpdateRating { get; set; }
+    [Parameter] public EventCallback<(UnifiedMediaItem Item, int Priority)> OnUpdatePriority { get; set; }
     [Parameter] public EventCallback<(UnifiedMediaItem Item, double Amount)> OnLogSession { get; set; }
     [Parameter] public EventCallback<UnifiedMediaItem> OnEditLibraryEntry { get; set; }
     [Parameter] public EventCallback<UnifiedMediaItem> OnEditCatalogEntry { get; set; }
@@ -294,6 +305,11 @@
         short? rating = short.TryParse(str, out var parsed) ? parsed : null;
         await OnUpdateRating.InvokeAsync((Item, rating));
     }
+
+    private Task HandlePriorityChanged(int priority) =>
+        Item is { InLibrary: true } && !Busy && MediaPriority.Options.Contains(priority)
+            ? OnUpdatePriority.InvokeAsync((Item, priority))
+            : Task.CompletedTask;
 
     private async Task HandleLogProgress()
     {

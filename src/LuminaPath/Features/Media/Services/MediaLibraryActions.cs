@@ -275,6 +275,36 @@ internal sealed class MediaLibraryActions(
         }
     }
 
+    public async Task HandleUpdatePriorityAsync((UnifiedMediaItem Item, int Priority) args)
+    {
+        if (User is null || args.Item.UserMediaId is not int id || !MediaPriority.Options.Contains(args.Priority))
+        {
+            return;
+        }
+
+        SetBusy(true);
+        try
+        {
+            Result<int, FailedResult> result = args.Item.Kind switch
+            {
+                "game" => await MyGameService.UpdatePriorityAsync(id, args.Priority, User),
+                "movie" => await MyMovieService.UpdatePriorityAsync(id, args.Priority, User),
+                "series" => await MySeriesService.UpdatePriorityAsync(id, args.Priority, User),
+                "anime" => await MyAnimeService.UpdatePriorityAsync(id, args.Priority, User),
+                _ => new FailedResult("Unsupported media type.")
+            };
+            if (!MutationSucceeded(result)) return;
+
+            args.Item.Priority = args.Priority;
+            Snackbar.Add("Priority saved", Severity.Success);
+            await OnMediaDataMutatedAsync();
+        }
+        finally
+        {
+            SetBusy(false);
+        }
+    }
+
     public async Task HandleLogSessionAsync((UnifiedMediaItem Item, double Amount) args)
     {
         if (User is null || args.Item.UserMediaId is null || string.IsNullOrWhiteSpace(UserId)

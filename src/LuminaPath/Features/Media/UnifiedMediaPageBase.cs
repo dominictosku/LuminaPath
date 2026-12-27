@@ -72,6 +72,9 @@ public abstract class UnifiedMediaPageBase : BaseAuth
     protected Task HandleUpdateRatingAsync((UnifiedMediaItem Item, short? Rating) args)
         => LibraryActions.HandleUpdateRatingAsync(args);
 
+    protected Task HandleUpdatePriorityAsync((UnifiedMediaItem Item, int Priority) args)
+        => LibraryActions.HandleUpdatePriorityAsync(args);
+
     protected Task HandleLogSessionAsync((UnifiedMediaItem Item, double Amount) args)
         => LibraryActions.HandleLogSessionAsync(args);
 

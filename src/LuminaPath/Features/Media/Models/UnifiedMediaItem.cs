@@ -72,7 +72,7 @@ public sealed class UnifiedMediaItem
 
     /// <summary>
     /// Normalized status key matching the redesign filters:
-    /// "playing", "watching", "completed", "backlog", "wishlist", "dropped", or "catalog".
+    /// "playing", "main-game", "watching", "completed", "backlog", "wishlist", "dropped", or "catalog".
     /// </summary>
     public string NormalizedStatus
     {
@@ -87,7 +87,8 @@ public sealed class UnifiedMediaItem
             {
                 return GameStatus.Value switch
                 {
-                    Core.Enums.GameStatus.Playing or Core.Enums.GameStatus.MainGame => "playing",
+                    Core.Enums.GameStatus.Playing => "playing",
+                    Core.Enums.GameStatus.MainGame => "main-game",
                     Core.Enums.GameStatus.Completed or Core.Enums.GameStatus.StoryComplete => "completed",
                     Core.Enums.GameStatus.OnHold => "backlog",
                     _ => "backlog"
@@ -109,7 +110,7 @@ public sealed class UnifiedMediaItem
         }
     }
 
-    public bool IsActiveJourney => InLibrary && (NormalizedStatus == "playing" || NormalizedStatus == "watching");
+    public bool IsActiveJourney => InLibrary && NormalizedStatus is "playing" or "main-game" or "watching";
 
     public bool IsCompleted => InLibrary && NormalizedStatus == "completed";
 
@@ -157,7 +158,7 @@ public sealed class UnifiedMediaItem
 
     public string StatusDotClass => NormalizedStatus switch
     {
-        "playing" => "s-playing",
+        "playing" or "main-game" => "s-playing",
         "watching" => "s-watching",
         "completed" => "s-completed",
         "wishlist" => "s-wishlist",

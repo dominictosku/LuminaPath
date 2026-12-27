@@ -27,6 +27,7 @@ public sealed class LibraryMutationTests
     }
 
     [Theory]
+    [InlineData("priority")]
     [InlineData("rating")]
     [InlineData("status")]
     [InlineData("session")]
@@ -76,6 +77,7 @@ public sealed class LibraryMutationTests
 
         await page.ApplyAsync(action, item);
 
+        Assert.Equal(0, item.Priority);
         Assert.Equal<short?>(4, item.Rating);
         Assert.Equal(MediaStatus.Planned, item.MediaStatus);
         Assert.Equal(1, item.ManualHours);
@@ -84,6 +86,36 @@ public sealed class LibraryMutationTests
         Assert.Equal(0, page.RefreshCount);
         Assert.Contains(snackbar.Invocations, call => call.Arguments.Contains(Severity.Error));
         Assert.DoesNotContain(snackbar.Invocations, call => call.Arguments.Contains(Severity.Success));
+    }
+
+    [Fact]
+    public async Task QuickPriorityUpdatesOnlyTheOwnersPriorityAndSupportsUnset()
+    {
+        var options = new DbContextOptionsBuilder<LuminaPathDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+        var owner = new LuminaUser { Id = "owner" };
+        var game = new MyGame
+        {
+            Game = new Game { Name = "Title" }, LuminaUserId = owner.Id,
+            Status = GameStatus.Playing, Priority = 3, Rating = 7, TimeSpend = 13
+        };
+        await using var db = new LuminaPathDbContext(options);
+        db.MyGames.Add(game);
+        await db.SaveChangesAsync();
+        var service = new MyGameService(new TestDbContextFactory(options), new ObjectMapper());
+
+        Assert.True((await service.UpdatePriorityAsync(game.Id, 2, new LuminaUser { Id = "other" })).IsError);
+        Assert.True((await service.UpdatePriorityAsync(game.Id, 5, owner)).IsError);
+        Assert.Equal(3, (await service.GetById(game.Id, owner.Id)).Priority);
+        foreach (var priority in new[] { 1, 0 })
+        {
+            Assert.True((await service.UpdatePriorityAsync(game.Id, priority, owner)).IsSuccess);
+            var saved = await service.GetById(game.Id, owner.Id);
+            Assert.Equal(priority, saved.Priority);
+            Assert.Equal(GameStatus.Playing, saved.Status);
+            Assert.Equal<short?>(7, saved.Rating);
+            Assert.Equal(13, saved.TimeSpend);
+        }
     }
 
     private sealed class TestLibraryPage : UnifiedMediaPageBase
@@ -101,6 +133,7 @@ public sealed class LibraryMutationTests
 
         public Task ApplyAsync(string action, UnifiedMediaItem item) => action switch
         {
+            "priority" => HandleUpdatePriorityAsync((item, 1)),
             "rating" => HandleUpdateRatingAsync((item, 9)),
             "status" => HandleUpdateMediaStatusAsync((item, MediaStatus.Completed)),
             "session" => HandleLogSessionAsync((item, 1.5)),

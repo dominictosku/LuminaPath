@@ -101,6 +101,19 @@ public sealed class MediaBrowserTests
     }
 
     [Fact]
+    public void PlayingAndMainGameAreSeparateLibraryFilters()
+    {
+        var library = new LibraryReader([
+            new() { MediaId = 1, UserMediaId = 1, GameStatus = GameStatus.Playing },
+            new() { MediaId = 2, UserMediaId = 2, GameStatus = GameStatus.MainGame }
+        ]);
+
+        Assert.Equal(1, Assert.Single(library.Read(_filter with { Status = "playing" }, 1).Items).MediaId);
+        Assert.Equal(2, Assert.Single(library.Read(_filter with { Status = "main-game" }, 1).Items).MediaId);
+        Assert.Equal(2, library.Read(_filter, 1).Pagination.Total);
+    }
+
+    [Fact]
     public void LibraryFiltersAndSummarizesAllMatchesBeforeSlicing()
     {
         var items = Enumerable.Range(1, 101).Select(i => new UnifiedMediaItem
