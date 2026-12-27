@@ -61,6 +61,16 @@ describe('QuestBoardService', () => {
     httpMock.verify();
   });
 
+  it('accepts an already deleted quest but propagates failures that need a retry', async () => {
+    const removed = service.deleteQuest(5);
+    httpMock.expectOne(endpoint('quests/5')).flush(null, { status: 404, statusText: 'Not found' });
+    await removed;
+
+    const failed = service.deleteQuest(6);
+    httpMock.expectOne(endpoint('quests/6')).flush(null, { status: 503, statusText: 'Unavailable' });
+    await expect(failed).rejects.toMatchObject({ status: 503 });
+  });
+
   it('getBoard maps flat API quests, skills, subtasks, and achievements', async () => {
     const promise = service.getBoard();
 

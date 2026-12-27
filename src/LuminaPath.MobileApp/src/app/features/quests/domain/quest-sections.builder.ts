@@ -1,4 +1,4 @@
-import { addDays, startOfDay } from 'src/app/shared/utils/date-helpers';
+import { addDays, calendarDay, startOfDay } from 'src/app/shared/utils/date-helpers';
 
 import { isDueByEndOfToday, dueState } from '../util/quest-due';
 import { Quest, QuestPriority } from '../services/quest-board.service';
@@ -52,8 +52,8 @@ export function compareQuests(
   const aPrio = priorityWeight(a.priority);
   const bPrio = priorityWeight(b.priority);
   if (aPrio !== bPrio) return bPrio - aPrio;
-  const aDue = a.dueDate ? new Date(a.dueDate).getTime() : Number.MAX_SAFE_INTEGER;
-  const bDue = b.dueDate ? new Date(b.dueDate).getTime() : Number.MAX_SAFE_INTEGER;
+  const aDue = a.dueDate ? calendarDay(a.dueDate).getTime() : Number.MAX_SAFE_INTEGER;
+  const bDue = b.dueDate ? calendarDay(b.dueDate).getTime() : Number.MAX_SAFE_INTEGER;
   if (aDue !== bDue) return aDue - bDue;
   return a.sortOrder - b.sortOrder;
 }
@@ -90,10 +90,10 @@ export function filterQuests(
             : false;
         }
         if (!quest.dueDate) return false;
-        return new Date(quest.dueDate) < tomorrow;
+        return calendarDay(quest.dueDate) < tomorrow;
       case 'upcoming':
         if (quest.completed || !quest.dueDate) return false;
-        return new Date(quest.dueDate) >= tomorrow;
+        return calendarDay(quest.dueDate) >= tomorrow;
       case 'inbox':
         return !quest.completed && !quest.dueDate;
       case 'all':
@@ -115,7 +115,7 @@ export function filterQuests(
     (q) => matchesFilter(q) && matchesSearch(q) && matchesTag(q),
   );
 
-  if (options.filter === 'all' && !search && !tag) {
+  if (options.filter === 'inbox' && !search && !tag) {
     return [...filtered].sort(compareForManualOrder);
   }
   return [...filtered].sort((a, b) => compareQuests(a, b, priorityWeight));
@@ -205,7 +205,7 @@ export function countQuestsByFilter(
       return quests.filter((q) => isDueByEndOfToday(q, now)).length;
     case 'upcoming':
       return quests.filter(
-        (q) => !q.completed && Boolean(q.dueDate) && new Date(q.dueDate as string) >= tomorrow,
+        (q) => !q.completed && Boolean(q.dueDate) && calendarDay(q.dueDate as string) >= tomorrow,
       ).length;
     case 'inbox':
       return quests.filter((q) => !q.completed && !q.dueDate).length;
@@ -260,7 +260,7 @@ function activeFutureQuests(quests: Quest[], now: Date): Quest[] {
   const today = startOfDay(now);
   return quests.filter((q) => {
     if (q.completed || !q.dueDate) return false;
-    return startOfDay(new Date(q.dueDate)) > today;
+    return startOfDay(calendarDay(q.dueDate)) > today;
   });
 }
 
@@ -270,7 +270,7 @@ function upcomingQuests(quests: Quest[], days: number, now: Date): Quest[] {
   const limit = addDays(today, days);
   return quests.filter((q) => {
     if (q.completed || !q.dueDate) return false;
-    const due = startOfDay(new Date(q.dueDate));
+    const due = startOfDay(calendarDay(q.dueDate));
     return due >= tomorrow && due <= limit;
   });
 }
@@ -279,7 +279,7 @@ function laterQuests(quests: Quest[], days: number, now: Date): Quest[] {
   const limit = addDays(startOfDay(now), days);
   return quests.filter((q) => {
     if (q.completed || !q.dueDate) return false;
-    return startOfDay(new Date(q.dueDate)) > limit;
+    return startOfDay(calendarDay(q.dueDate)) > limit;
   });
 }
 

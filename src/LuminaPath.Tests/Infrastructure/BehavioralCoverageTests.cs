@@ -323,6 +323,20 @@ public sealed class BehavioralCoverageTests(LuminaPathWebApplicationFactory fact
     }
 
     [Fact]
+    public async Task GamingSessions_DistinguishesRemovedSessionsFromInvalidEdits()
+    {
+        var options = Test.Utilities.DbContext.TestDbContextOptions();
+        var service = new GamingSessionService(new TestDbContextFactory(options));
+        var controller = WithUser(new GamingSessionsController(service, CreateMockUserManager()), "u1");
+
+        var invalid = new GamingSessionDto { DurationMinutes = 0 };
+        Assert.IsType<BadRequestObjectResult>((await controller.Put(42, invalid)).Result);
+        var valid = new GamingSessionDto { DurationMinutes = 60, ScheduledAt = DateTime.UtcNow };
+        Assert.IsType<NotFoundObjectResult>((await controller.Put(42, valid)).Result);
+        Assert.IsType<NotFoundObjectResult>(await controller.Delete(42));
+    }
+
+    [Fact]
     public async Task TwoFactorManageEndpoint_RequiresAuthentication_AndReturnsProblemDetails401()
     {
         using var client = factory.CreateClient(new WebApplicationFactoryClientOptions

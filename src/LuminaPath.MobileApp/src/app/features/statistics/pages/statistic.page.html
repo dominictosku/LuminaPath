@@ -4,22 +4,29 @@
   </ion-refresher>
 
   <main class="statistic-page">
-    <app-statistic-hero
-      [healthScore]="healthScore"
-      [healthTone]="healthTone"
-      [isLoading]="isLoading">
-    </app-statistic-hero>
+    @if (isLoading || hasSnapshot) {
+      <app-statistic-hero
+        [healthScore]="healthScore"
+        [healthTone]="healthTone"
+        [isLoading]="isLoading">
+      </app-statistic-hero>
+    } @else {
+      <h1>Statistics</h1>
+    }
 
     @if (errorMessage) {
-      <section class="notice">
+      <section class="notice" role="alert">
         <ion-icon name="flame-outline"></ion-icon>
         <span>{{ errorMessage }}</span>
+        <button type="button" (click)="loadStatistic(undefined, true)">Try again</button>
       </section>
     }
 
-    <app-statistic-metrics [metrics]="metrics" [isLoading]="isLoading"></app-statistic-metrics>
+    @if (isLoading || hasSnapshot) {
+      <app-statistic-metrics [metrics]="metrics" [isLoading]="isLoading"></app-statistic-metrics>
+    }
 
-    @if (!isLoading) {
+    @if (hasSnapshot) {
       <app-statistic-media-mix [segments]="donutSegments" [total]="donutTotal"></app-statistic-media-mix>
       <app-statistic-completion-trend [trend]="trend"></app-statistic-completion-trend>
       <app-statistic-rating-histogram
@@ -49,11 +56,10 @@
       <app-statistic-psn-trophies [totals]="psnTrophyTotals"></app-statistic-psn-trophies>
     }
 
-    <app-release-plan
-      class="section-block--wide statistic-release-plan"
-      [games]="releasePlanGames"
-      [isLoading]="isLoading"
-      [errorMessage]="errorMessage">
-    </app-release-plan>
+    @if (hasSnapshot) {
+      <app-release-plan class="section-block--wide statistic-release-plan"
+        [games]="releasePlanGames" [isLoading]="isLoading">
+      </app-release-plan>
+    }
   </main>
 </ion-content>

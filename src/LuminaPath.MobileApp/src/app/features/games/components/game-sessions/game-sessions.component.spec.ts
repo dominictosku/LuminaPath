@@ -1,7 +1,7 @@
 import { SpyObj, createSpyObj, flushMicrotasks } from 'src/app/testing/vitest-helpers';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideIonicAngular } from '@ionic/angular/standalone';
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 
 import { GameForecast, GamingSession, GamingSessionService } from 'src/app/features/planning/services/gaming-session.service';
 import { GameSessionsComponent } from './game-sessions.component';
@@ -110,8 +110,30 @@ describe('GameSessionsComponent', () => {
     expect(payload.myGameId).toBe(7);
     expect(payload.durationMinutes).toBe(90);
     expect(payload.notes).toBe('Boss');
-    expect(payload.scheduledAt).toMatch(/2026-06-04/);
+    expect(payload.scheduledAt).toBe(new Date(2026, 5, 4, 19, 30).toISOString());
     expect(sessionService.list).toHaveBeenCalledWith(expect.objectContaining({ myGameId: 7 }));
+  });
+
+  it('ignores a late range response and prevents duplicate adds outside the active range', async () => {
+    configure();
+    const delayed = new Subject<GamingSession[]>();
+    sessionService.list.mockReturnValueOnce(delayed);
+    fixture.componentRef.setInput('myGameId', 7);
+    fixture.detectChanges();
+    await component.setSessionRange('past');
+    delayed.next([makeSession()]);
+    await flushMicrotasks();
+    expect(component.sessions).toEqual([]);
+
+    const created = new Subject<GamingSession>();
+    sessionService.create.mockReturnValueOnce(created);
+    const save = component.addSession();
+    await component.addSession();
+    expect(sessionService.create).toHaveBeenCalledOnce();
+    created.next(makeSession());
+    await save;
+    expect(component.sessionRange).toBe('all');
+    expect(component.isSaving).toBe(false);
   });
 
   it('renders the planning-style forecast summary inside the sessions tab', async () => {

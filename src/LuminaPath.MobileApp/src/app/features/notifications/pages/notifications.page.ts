@@ -39,9 +39,13 @@ export class NotificationsPage implements OnInit {
   preferences: NotificationCategoryPreference[] = [];
   isLoading = true;
   errorMessage = '';
+  private revision = 0;
 
   ngOnInit(): void {
     this.preferences = this.notificationsService.preferences();
+  }
+
+  ionViewWillEnter(): void {
     void this.load();
   }
 
@@ -58,17 +62,18 @@ export class NotificationsPage implements OnInit {
   }
 
   async load(event?: CustomEvent): Promise<void> {
+    const revision = ++this.revision;
     this.isLoading = true;
     this.errorMessage = '';
     this.cdr.markForCheck();
 
     try {
-      this.items = await firstValueFrom(this.notificationsService.loadFeed());
+      const items = await firstValueFrom(this.notificationsService.loadFeed(!!event));
+      if (revision === this.revision) this.items = items;
     } catch {
-      this.items = [];
-      this.errorMessage = 'Notifications could not be loaded.';
+      if (revision === this.revision) this.errorMessage = 'Notifications could not be loaded.';
     } finally {
-      this.isLoading = false;
+      if (revision === this.revision) this.isLoading = false;
       this.completeRefresh(event);
       this.cdr.markForCheck();
     }

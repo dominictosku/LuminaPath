@@ -24,9 +24,10 @@
     </section>
 
     @if (errorMessage) {
-      <div class="notice notice--error">
+      <div class="notice notice--error" role="alert">
         <ion-icon name="alert-circle-outline"></ion-icon>
         <span>{{ errorMessage }}</span>
+        <button type="button" (click)="load()">Try again</button>
       </div>
     }
 
@@ -49,7 +50,7 @@
         </div>
       }
 
-      @if (!isLoading && !activeItems.length) {
+      @if (!isLoading && !errorMessage && !activeItems.length) {
         <div class="empty-state">
           <ion-icon name="checkmark-circle-outline"></ion-icon>
           <strong>All clear</strong>
@@ -59,7 +60,7 @@
 
       <div class="notification-list">
         @for (item of activeItems; track trackByItem($index, item)) {
-          <a [routerLink]="item.link" class="notification-card" [attr.data-category]="item.category">
+          <a [routerLink]="item.link" [queryParams]="item.queryParams" class="notification-card" [attr.data-category]="item.category">
             <ion-icon [name]="item.icon"></ion-icon>
             <span class="notification-card__body">
               <strong>{{ item.title }}</strong>
@@ -125,7 +126,7 @@
 
       <div class="notification-list">
         @for (item of historyItems; track trackByItem($index, item)) {
-          <a [routerLink]="item.link" class="notification-card notification-card--history" [attr.data-category]="item.category">
+          <a [routerLink]="item.link" [queryParams]="item.queryParams" class="notification-card notification-card--history" [attr.data-category]="item.category">
             <ion-icon [name]="item.icon"></ion-icon>
             <span class="notification-card__body">
               <strong>{{ item.title }}</strong>

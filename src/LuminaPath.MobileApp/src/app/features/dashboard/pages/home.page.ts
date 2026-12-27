@@ -1,10 +1,13 @@
 import { LibraryQueryService, LibrarySummary } from 'src/app/features/library/services/library-query.service';
 import { collectMediaPages } from 'src/app/shared/services/media-pages';
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnInit, computed, inject } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 
-import { catchError, forkJoin, from, of } from 'rxjs';
+import { catchError, finalize, forkJoin, from, of, Subscription, takeUntil } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { SessionScope } from 'src/app/core/auth/services/session-scope.service';
+import { GameStatus, WatchStatus } from '../../library/models/library-status.model';
 import {
   IonContent,
   IonIcon,
@@ -22,7 +25,6 @@ import { SeriesService } from '../../series/services/series.service';
 import { GamingSession, GamingSessionService } from '../../planning/services/gaming-session.service';
 import { QuestBoardService, QuestBoardState } from '../../quests/services/quest-board.service';
 import { MediaFilter } from 'src/app/core/entities/media-filter';
-import { PaginateResult } from 'src/app/core/entities/paginated-result';
 import {
   DashboardActivityItem,
   DashboardFocusItem,
@@ -70,26 +72,10 @@ type DashboardSnapshot = {
   libraryTotal: number;
   sessions: GamingSession[];
   questBoard: QuestBoardState | null;
+  sessionsUnavailable?: boolean;
 };
 
 const DASHBOARD_CACHE_KEY = 'home:dashboard:v2';
-
-function emptyDashboardSnapshot(): DashboardSnapshot {
-  return {
-    games: [],
-    animes: [],
-    movies: [],
-    series: [],
-    releasePlanGames: [],
-    libraryTotal: 0,
-    sessions: [],
-    questBoard: null,
-  };
-}
-
-function emptyPage<T>(): PaginateResult<T> {
-  return new PaginateResult<T>();
-}
 
 @Component({
   selector: 'app-home',
@@ -127,8 +113,12 @@ export class HomePage implements OnInit {
   private liveSessions = inject(LiveSessionTrackerService);
   private readonly queries = inject(LibraryQueryService);
   private readonly cdr = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly session = inject(SessionScope);
+  private request?: Subscription;
   readonly runningGameIds = computed(() => this.liveSessions.sessions().map((session) => session.gameId));
   actionMessage = '';
+  actionFailed = false;
 
   startSession(item: DashboardMediaItem): void {
     if (item.kind !== 'Game') return;
@@ -136,9 +126,10 @@ export class HomePage implements OnInit {
     if (!game?.myGames || this.liveSessions.get(item.id)) return;
     this.liveSessions.start({ gameId: item.id, myGameId: game.myGames.id, gameName: item.name,
       startedAt: new Date().toISOString(), notes: '' });
-    this.actionMessage = this.liveSessions.get(item.id)
-      ? `Session started for ${item.name}. Open the running session to stop and save it.`
-      : 'Your browser could not save the timer. Open the title to start a session.';
+    this.actionFailed = !this.liveSessions.get(item.id);
+    this.actionMessage = this.actionFailed
+      ? 'Your browser could not save the timer. Open the title to start a session.'
+      : `Session started for ${item.name}. Open the running session to stop and save it.`;
   }
 
   updateProgress(item: DashboardMediaItem): void {
@@ -147,13 +138,20 @@ export class HomePage implements OnInit {
   }
 
   ionViewWillEnter(): void {
-    if (!this.isLoading) {
+    if (!this.request || this.request.closed) {
       this.loadDashboard();
       this.cdr.markForCheck();
     }
   }
 
-  readonly today = new Date();
+  ionViewWillLeave(): void {
+    this.request?.unsubscribe();
+    this.actionMessage = '';
+  }
+
+  today = new Date();
+  hasData = false;
+  partialError = '';
 
   games: Game[] = [];
   animes: Anime[] = [];
@@ -184,7 +182,11 @@ export class HomePage implements OnInit {
     this.loadDashboard();
   }
 
-  loadDashboard(event?: CustomEvent) {
+  loadDashboard(event?: CustomEvent, force = false) {
+    this.request?.unsubscribe();
+    this.today = new Date();
+    this.errorMessage = '';
+    this.partialError = '';
     // Stale-while-revalidate: paint cached snapshot instantly so repeat
     // visits don't flash a skeleton, then refetch in the background unless
     // the cache is still fresh and the user didn't pull-to-refresh.
@@ -193,13 +195,13 @@ export class HomePage implements OnInit {
       this.applyDashboard(cached);
       this.isLoading = false;
       this.cdr.markForCheck();
-      if (!event && this.cache.isFresh(DASHBOARD_CACHE_KEY)) {
+      if (!force && !event && this.cache.isFresh(DASHBOARD_CACHE_KEY)) {
         return;
       }
     } else {
-      this.isLoading = !event;
+      this.isLoading = true;
+      this.hasData = false;
     }
-    this.errorMessage = '';
 
     const today = startOfDay(new Date());
     const gamesFilter = this.dashboardLibraryFilter();
@@ -208,56 +210,63 @@ export class HomePage implements OnInit {
     const seriesFilter = this.dashboardLibraryFilter();
     const releasePlanFilter = new MediaFilter();
 
-    forkJoin({
+    this.request = forkJoin({
       summary: this.queries.summary().pipe(catchError(() => of(null))),
       games: collectMediaPages(this.gameService, gamesFilter),
       animes: collectMediaPages(this.animeService, animesFilter),
       movies: collectMediaPages(this.movieService, moviesFilter),
       series: collectMediaPages(this.seriesService, seriesFilter),
-      releasePlanGames: collectMediaPages(this.gameService, releasePlanFilter).pipe(catchError(() => of(emptyPage<Game>()))),
-      sessions: this.sessionService.list({ from: today, to: addDays(today, 14) }).pipe(catchError(() => of([]))),
+      releasePlanGames: collectMediaPages(this.gameService, releasePlanFilter).pipe(catchError(() => of(null))),
+      sessions: this.sessionService.list({ from: today, to: addDays(today, 14) }).pipe(catchError(() => of(null))),
       board: from(this.questBoardService.getBoard()).pipe(catchError(() => of(null))),
-    }).subscribe({
+    }).pipe(
+      takeUntil(this.session.changed$),
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => this.completeRefresh(event)),
+    ).subscribe({
       next: (result) => {
         const snapshot: DashboardSnapshot = {
           games: result.games.data ?? [],
           animes: result.animes.data ?? [],
           movies: result.movies.data ?? [],
           series: result.series.data ?? [],
-          releasePlanGames: result.releasePlanGames.data ?? [],
+          releasePlanGames: result.releasePlanGames?.data ?? cached?.releasePlanGames ?? [],
           summary: result.summary,
           libraryTotal: result.summary?.total ??
             this.totalOf(result.games) +
             this.totalOf(result.animes) +
             this.totalOf(result.movies) +
             this.totalOf(result.series),
-          sessions: result.sessions ?? [],
-          questBoard: result.board,
+          sessions: result.sessions ?? cached?.sessions ?? [],
+          sessionsUnavailable: !result.sessions && !cached,
+          questBoard: result.board ?? cached?.questBoard ?? null,
         };
-        this.cache.set(DASHBOARD_CACHE_KEY, snapshot);
+        const missing = [
+          !result.sessions && 'sessions',
+          !result.board && 'quests',
+          !result.releasePlanGames && 'the release calendar',
+        ].filter(Boolean);
+        if (missing.length) {
+          this.partialError = 'Could not refresh ' + missing.join(', ') + '.';
+        } else {
+          this.cache.set(DASHBOARD_CACHE_KEY, snapshot);
+        }
         this.applyDashboard(snapshot);
         this.isLoading = false;
-        this.completeRefresh(event);
         this.cdr.markForCheck();
       },
       error: () => {
-        // Background refetch failed: keep the cached paint, surface the
-        // error message so the user can pull-to-refresh. Only wipe data
-        // if we never had any to begin with. Suppress the error text when
-        // we still have a cached painting — the OfflineBanner already
-        // explains the staleness and we don't want to double up alarms.
-        if (!cached) {
-          this.applyDashboard(emptyDashboardSnapshot());
-          this.errorMessage = 'Dashboard data could not be loaded.';
-        }
+        this.errorMessage = cached
+          ? 'Refresh failed. Showing your last saved dashboard.'
+          : 'Dashboard data could not be loaded.';
         this.isLoading = false;
-        this.completeRefresh(event);
         this.cdr.markForCheck();
       },
     });
   }
 
   private applyDashboard(snapshot: DashboardSnapshot): void {
+    this.hasData = true;
     this.games = snapshot.games;
     this.animes = snapshot.animes;
     this.movies = snapshot.movies;
@@ -266,10 +275,10 @@ export class HomePage implements OnInit {
     this.libraryTotal = snapshot.libraryTotal;
     this.sessions = snapshot.sessions;
     this.questBoard = snapshot.questBoard;
-    this.buildDashboard(snapshot.summary);
+    this.buildDashboard(snapshot.summary, snapshot.sessionsUnavailable);
   }
 
-  private buildDashboard(summary?: LibrarySummary | null) {
+  private buildDashboard(summary?: LibrarySummary | null, sessionsUnavailable = false) {
     this.mediaItems = [
       ...this.games.map(fromGame),
       ...this.animes.map(fromAnime),
@@ -282,7 +291,9 @@ export class HomePage implements OnInit {
     this.backlogItems = getBacklogItems(this.ownedItems);
     this.recentItems = mostRecentItems(this.mediaItems);
     this.featuredItem = pickFeaturedItem(this.playingItems, this.upcomingReleases, this.recentItems);
-    this.remainingHours = sumRemainingHours(this.ownedItems);
+    const unfinished = this.ownedItems.filter(item =>
+      !isCompleted(item) && (item.kind === 'Game' || item.status !== WatchStatus.Dropped));
+    this.remainingHours = sumRemainingHours(unfinished);
     this.playedHours = sumPlayedHours(this.ownedItems);
 
     const { completed, rate } = completionRateFor(this.ownedItems);
@@ -291,13 +302,14 @@ export class HomePage implements OnInit {
     this.metrics = buildMetrics({
       libraryTotal: this.libraryTotal,
       ownedItemCount: this.ownedItems.length,
-      activeItemCount: summary?.active ?? this.playingItems.length,
+      activeItemCount: summary?.active ?? this.ownedItems.filter(item => item.status === GameStatus.Playing).length,
       completedItemCount: summary?.completed ?? completed,
       completionRate: this.completionRate,
-      remainingHours: this.ownedItems.some(item => !isCompleted(item) && item.estimatedHours <= 0) ? null : this.remainingHours,
+      remainingHours: unfinished.some(item => item.estimatedHours <= 0) ? null : this.remainingHours,
     });
     this.focusItems = buildFocusItems({
       sessions: this.sessions,
+      sessionsUnavailable,
       board: this.questBoard,
       upcomingReleases: this.upcomingReleases,
       backlogItems: this.backlogItems,

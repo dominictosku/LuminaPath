@@ -26,7 +26,7 @@
   border: 1px solid rgba(59, 130, 246, 0.16);
   border-radius: 18px;
   background: var(--schedule-surface);
-  box-shadow: 0 20px 56px rgba(0, 0, 0, 0.28);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
 }
 
 .sidebar-section {
@@ -43,7 +43,7 @@
 
 .sidebar-section h2 {
   margin: 0;
-  color: #f8fbff;
+  color: var(--schedule-text);
   font-size: 0.96rem;
   font-weight: 900;
 }
@@ -81,7 +81,7 @@
 .calendar-group ion-icon,
 .sidebar-game ion-icon,
 .sidebar-empty ion-icon {
-  color: #93c5fd;
+  color: var(--schedule-primary);
   font-size: 20px;
 }
 
@@ -188,7 +188,7 @@
   padding: 2px 7px;
   border: 1px solid rgba(167, 139, 250, 0.22);
   border-radius: 999px;
-  color: #d8b4fe;
+  color: var(--schedule-primary);
   background: rgba(124, 58, 237, 0.13);
   font-size: 0.68rem;
   font-weight: 900;
@@ -201,13 +201,14 @@
 
 .sidebar-quest .sidebar-recurrence {
   margin-left: 0;
-  color: #d8b4fe;
+  color: var(--schedule-primary);
 }
 
 .sidebar-quest ion-icon,
 .sidebar-quest small {
   margin-left: auto;
-  color: #c4b5fd;
+  color: var(--schedule-primary);
+  white-space: nowrap;
 }
 
 .sidebar-quest--scheduled {
@@ -231,7 +232,7 @@
 .sidebar-status-icon {
   flex: 0 0 auto;
   margin-left: auto;
-  color: #a5f3fc;
+  color: color-mix(in srgb, var(--schedule-cyan) 55%, var(--schedule-text));
   font-size: 20px;
 }
 

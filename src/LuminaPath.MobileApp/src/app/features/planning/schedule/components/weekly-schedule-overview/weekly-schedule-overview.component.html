@@ -1,4 +1,4 @@
-@if (isLoading() && overviewDays().length === 0) {
+@if ((isLoading() || isOverviewLoading()) && overviewDays().length === 0) {
   <section class="schedule-loading schedule-loading--overview">
     <ion-spinner name="crescent"></ion-spinner>
   </section>
@@ -34,19 +34,18 @@
       </div>
     </header>
 
-    <div class="overview-grid" [class.overview-grid--month]="overviewMode() === 'month'">
+    <div class="overview-grid" [class.overview-grid--month]="overviewMode() === 'month'"
+      [attr.inert]="isOverviewLoading() ? '' : null">
       @for (day of overviewDays(); track trackByOverviewDay($index, day)) {
         <article
           class="overview-day"
           [class.overview-day--today]="day.isToday"
-          [class.overview-day--outside]="!day.isCurrentMonth"
-          tabindex="0"
-          (click)="openPlannerDay.emit(day)"
-          (keydown.enter)="openPlannerDay.emit(day)">
-          <header>
+          [class.overview-day--outside]="overviewMode() === 'month' && !day.isCurrentMonth">
+          <button type="button" class="overview-day-heading" (click)="openPlannerDay.emit(day)"
+            [attr.aria-label]="'Open ' + day.label + ' ' + day.number + ' in planner'">
             <span>{{ day.label }}</span>
             <strong>{{ day.number }}</strong>
-          </header>
+          </button>
           @if (day.events.length) {
             <div class="overview-events">
               @for (event of day.events; track trackByOverviewEvent($index, event)) {
@@ -62,7 +61,7 @@
                   <ion-icon [name]="overviewEventIcon(event.kind)"></ion-icon>
                   <div>
                     <strong>{{ event.title }}</strong>
-                    <span>{{ event.timeLabel }} - {{ event.subtitle }}</span>
+                    <span>{{ event.timeLabel }}{{ event.timeLabel === event.subtitle ? '' : ' · ' + event.subtitle }}</span>
                     @if (hasRecurrence(event.recurrence)) {
                       <small class="overview-recurrence">
                         <ion-icon name="sync-outline"></ion-icon>

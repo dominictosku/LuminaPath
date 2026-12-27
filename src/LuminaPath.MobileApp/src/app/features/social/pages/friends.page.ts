@@ -15,7 +15,7 @@ import {
   IonSegmentButton,
   IonSpinner,
 } from '@ionic/angular/standalone';
-import { Subject, Subscription, catchError, debounceTime, firstValueFrom, of, switchMap } from 'rxjs';
+import { Subject, Subscription, catchError, firstValueFrom, of, switchMap, timer } from 'rxjs';
 import {
   DirectMessage,
   FriendActivityItem,
@@ -94,6 +94,9 @@ export class FriendsPage implements OnInit, OnDestroy, AfterViewChecked {
   private readonly subscriptions: Subscription[] = [];
   private chatSubscriptions: Subscription[] = [];
   private chatRequestSeq = 0;
+  private profileRequestSeq = 0;
+  searchError = '';
+  sendError = '';
   private destroyed = false;
   private dragStart: { pointerId: number; x: number; y: number; left: number; top: number } | null = null;
   private shouldScrollChat = false;
@@ -102,16 +105,21 @@ export class FriendsPage implements OnInit, OnDestroy, AfterViewChecked {
     this.subscriptions.push(
       this.searchInput$
         .pipe(
-          debounceTime(300),
           switchMap((query) => {
             const trimmed = query.trim();
+            this.searchResults = [];
+            this.searchError = '';
             this.isSearching = !!trimmed;
             this.cdr.markForCheck();
             if (!trimmed) {
               return of<FriendUser[]>([]);
             }
-            return this.friendsService.search(trimmed).pipe(
-              catchError(() => of<FriendUser[]>([])),
+            return timer(300).pipe(
+              switchMap(() => this.friendsService.search(trimmed)),
+              catchError(() => {
+                this.searchError = 'Search failed. Please try again.';
+                return of<FriendUser[]>([]);
+              }),
             );
           }),
         )
@@ -152,11 +160,6 @@ export class FriendsPage implements OnInit, OnDestroy, AfterViewChecked {
   onSearchChange(value: string | null | undefined): void {
     const text = value ?? '';
     this.searchQuery = text;
-    if (!text.trim()) {
-      this.searchResults = [];
-      this.isSearching = false;
-      return;
-    }
     this.searchInput$.next(text);
   }
 
@@ -219,22 +222,25 @@ export class FriendsPage implements OnInit, OnDestroy, AfterViewChecked {
       return;
     }
 
+    const seq = ++this.profileRequestSeq;
     this.activeProfileFriend = friendship;
     this.selectedProfile = null;
     this.profileErrorMessage = '';
     this.isProfileLoading = true;
 
     try {
-      this.selectedProfile = await firstValueFrom(this.friendsService.profile(friendship.user.id));
+      const profile = await firstValueFrom(this.friendsService.profile(friendship.user.id));
+      if (seq === this.profileRequestSeq) this.selectedProfile = profile;
     } catch {
-      this.profileErrorMessage = 'Could not load profile.';
+      if (seq === this.profileRequestSeq) this.profileErrorMessage = 'Could not load profile.';
     } finally {
-      this.isProfileLoading = false;
+      if (seq === this.profileRequestSeq) this.isProfileLoading = false;
       this.cdr.markForCheck();
     }
   }
 
   closeProfile(): void {
+    ++this.profileRequestSeq;
     this.activeProfileFriend = null;
     this.selectedProfile = null;
     this.profileErrorMessage = '';
@@ -247,6 +253,8 @@ export class FriendsPage implements OnInit, OnDestroy, AfterViewChecked {
       return;
     }
     const seq = ++this.chatRequestSeq;
+    this.sendError = '';
+    this.isSending = false;
     this.clearChatSubscriptions();
     this.activeChat = friendship;
     this.messages = [];
@@ -302,23 +310,24 @@ export class FriendsPage implements OnInit, OnDestroy, AfterViewChecked {
   }
 
   async send(): Promise<void> {
+    const seq = this.chatRequestSeq;
     const userId = this.activeChat?.user.id;
     const content = this.draft.trim();
-    if (!userId || !content || this.isSending) {
+    if (!userId || !content || this.isSending || this.isChatLoading || this.chatErrorMessage) {
       return;
     }
 
     this.isSending = true;
+    this.sendError = '';
     try {
       const result = await sendDirectMessageWithFallback(this.hub, this.messagesService, userId, content);
-      if (!result.viaHub && result.message) {
-        this.appendIfNew(result.message);
-      }
-      this.draft = '';
+      if (seq !== this.chatRequestSeq) return;
+      if (result.message) this.onIncoming(result.message);
+      if (this.draft.trim() === content) this.draft = '';
     } catch {
-      this.chatErrorMessage = 'Failed to send message.';
+      if (seq === this.chatRequestSeq) this.sendError = 'Message not sent. Try sending again.';
     } finally {
-      this.isSending = false;
+      if (seq === this.chatRequestSeq) this.isSending = false;
       this.cdr.markForCheck();
     }
   }
@@ -432,6 +441,7 @@ export class FriendsPage implements OnInit, OnDestroy, AfterViewChecked {
 
   ngOnDestroy(): void {
     this.destroyed = true;
+    ++this.profileRequestSeq;
     ++this.chatRequestSeq;
     this.subscriptions.forEach((sub) => sub.unsubscribe());
     this.clearChatSubscriptions();

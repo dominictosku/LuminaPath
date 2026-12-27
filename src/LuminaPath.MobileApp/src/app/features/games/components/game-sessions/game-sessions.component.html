@@ -9,6 +9,7 @@
     </div>
     <ion-segment
       class="session-range-filter"
+      [disabled]="isSaving"
       [ngModel]="sessionRange"
       (ngModelChange)="setSessionRange($event)">
       <ion-segment-button value="upcoming">Upcoming</ion-segment-button>
@@ -57,7 +58,7 @@
     }
 
     <section class="session-form">
-      <div class="session-form__grid">
+      <fieldset class="session-form__grid" [disabled]="isSaving">
         <label>
           <span>Date</span>
           <input type="date" [(ngModel)]="draft.scheduledDate" />
@@ -68,20 +69,20 @@
         </label>
         <label>
           <span>Duration (min)</span>
-          <input type="number" min="15" step="15" [(ngModel)]="draft.durationMinutes" />
+          <input type="number" min="1" step="1" [(ngModel)]="draft.durationMinutes" />
         </label>
         <label class="session-form__notes">
           <span>Notes</span>
           <input type="text" placeholder="Optional" [(ngModel)]="draft.notes" />
         </label>
-      </div>
+      </fieldset>
       <div class="session-form__actions">
-        <ion-button (click)="addSession()">
+        <ion-button [disabled]="isSaving" (click)="addSession()">
           <ion-icon slot="start" name="add-outline"></ion-icon>
           Add session
         </ion-button>
         @if (errorMessage) {
-          <span class="session-form__error">{{ errorMessage }}</span>
+          <span class="session-form__error" role="alert">{{ errorMessage }}</span>
         }
       </div>
     </section>
@@ -102,6 +103,11 @@
           <ion-spinner name="crescent"></ion-spinner>
           <strong>Loading sessions</strong>
         </div>
+      } @else if (loadFailed) {
+        <div class="session-form__actions" role="alert">
+          <span class="session-form__error">Sessions could not be loaded.</span>
+          <ion-button size="small" (click)="refresh()">Try again</ion-button>
+        </div>
       } @else if (!buckets.length) {
         <app-empty-state
           icon="calendar-clear-outline"
@@ -119,6 +125,7 @@
                   <button
                     type="button"
                     class="icon-action icon-action--complete"
+                    [disabled]="isSaving"
                     [attr.aria-label]="session.completed ? 'Mark not done' : 'Mark done'"
                     (click)="toggleComplete(session)">
                     <ion-icon [name]="session.completed ? 'checkmark-circle' : 'checkmark-circle-outline'"></ion-icon>
@@ -132,9 +139,18 @@
                       }
                     </p>
                   </div>
-                  <button type="button" class="icon-action" aria-label="Delete session" (click)="removeSession(session)">
+                  <button type="button" class="icon-action" aria-label="Delete session"
+                    [disabled]="isSaving" [attr.aria-expanded]="confirmingDelete === session.id"
+                    (click)="confirmingDelete = confirmingDelete === session.id ? null : session.id">
                     <ion-icon name="trash-outline"></ion-icon>
                   </button>
+                  @if (confirmingDelete === session.id) {
+                    <div class="session-confirm">
+                      <span>Delete this session?</span>
+                      <button type="button" [disabled]="isSaving" (click)="confirmingDelete = null">Keep</button>
+                      <button type="button" [disabled]="isSaving" (click)="removeSession(session)">Confirm delete</button>
+                    </div>
+                  }
                 </article>
               }
             </div>

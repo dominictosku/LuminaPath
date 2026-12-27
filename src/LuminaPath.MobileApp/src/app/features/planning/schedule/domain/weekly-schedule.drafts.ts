@@ -1,3 +1,4 @@
+import { calendarDay } from 'src/app/shared/utils/date-helpers';
 import type { MyGame } from '../../../games/models/games.model';
 import type { GamingSession } from '../../services/gaming-session.service';
 import type { Quest, QuestEditScope, QuestPriority, QuestRecurrence, QuestType } from '../../../quests/services/quest-board.service';
@@ -72,7 +73,7 @@ export function editQuestDraftForQuest(
   quest: Quest,
   options: { defaultStartMinutes: number; fallbackDate?: Date },
 ): QuestScheduleDraft {
-  const fallbackDate = quest.dueDate ? new Date(quest.dueDate) : options.fallbackDate ?? new Date();
+  const fallbackDate = quest.dueDate ? calendarDay(quest.dueDate) : options.fallbackDate ?? new Date();
   const start = quest.scheduledStartAt
     ? new Date(quest.scheduledStartAt)
     : dateAtMinutes(fallbackDate, options.defaultStartMinutes);
@@ -115,7 +116,10 @@ export function sessionDraftForSession(session: GamingSession): SessionScheduleD
 export function questDraftRange(draft: QuestScheduleDraft): { start: Date; end: Date } | null {
   const start = combineDateTime(draft.scheduledDate, draft.startTime);
   const end = combineDateTime(draft.scheduledDate, draft.endTime);
-  if (!start || !end || end <= start) {
+  if (!start || !end) return null;
+  // Moving a block to the last slot clamps its end to the next midnight.
+  if (draft.endTime === '00:00' && end < start) end.setDate(end.getDate() + 1);
+  if (end <= start) {
     return null;
   }
   return { start, end };
@@ -127,7 +131,10 @@ export function combineDateTime(dateValue: string, timeValue: string): Date | nu
   if ([year, month, day, hour, minute].some((value) => !Number.isFinite(value))) {
     return null;
   }
-  return new Date(year, month - 1, day, hour, minute, 0, 0);
+  const result = new Date(year, month - 1, day, hour, minute, 0, 0);
+  // Reject a missing local hour on spring-forward days instead of moving the block.
+  return dateKey(result) === dateValue && result.getHours() === hour && result.getMinutes() === minute
+    ? result : null;
 }
 
 export function questDurationMinutes(quest: Pick<Quest, 'scheduledStartAt' | 'scheduledEndAt'>): number {

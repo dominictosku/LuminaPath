@@ -588,6 +588,38 @@ test.describe('LuminaPath smoke E2E', () => {
     }
   });
 
+  test('retries a failed session list and confirms deletion from game details', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 780 });
+    await mockOwnedGame(page);
+    const session = { id: 18, myGameId: 8, scheduledAt: new Date().toISOString(), durationMinutes: 40 };
+    let reads = 0;
+    let deleted = false;
+    await page.route('**/api/gamingsessions?*', route => {
+      if (!route.request().url().includes('myGameId=8')) return route.fulfill({ json: [] });
+      if (++reads === 1) return route.fulfill({ status: 503 });
+      return route.fulfill({ json: deleted ? [] : [session] });
+    });
+    await page.route('**/api/gamingsessions/18', route => {
+      deleted = route.request().method() === 'DELETE';
+      return route.fulfill({ status: 204 });
+    });
+    await page.goto('/library?mediaKind=games&mediaId=1');
+    const details = page.locator('app-my-game-details .details-page');
+    await details.locator('app-detail-tabs ion-segment-button').filter({ hasText: 'Sessions' }).click();
+    const panel = details.locator('app-game-sessions');
+    await expect(panel.getByRole('alert')).toContainText('Sessions could not be loaded');
+    await panel.getByRole('button', { name: 'Try again' }).click();
+    const remove = panel.getByRole('button', { name: 'Delete session', exact: true });
+    await remove.click();
+    await panel.getByRole('button', { name: 'Keep' }).click();
+    expect(deleted).toBe(false);
+    await remove.click();
+    await expect.poll(() => details.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
+    await panel.getByRole('button', { name: 'Confirm delete' }).click();
+    await expect(panel).toContainText('No sessions planned');
+    expect(deleted).toBe(true);
+  });
+
   for (const viaLink of [false, true]) {
     test('opens full details from ' + (viaLink ? 'a tracking link' : 'the Library editor'), async ({ page }) => {
       await mockOwnedGame(page);
@@ -656,6 +688,179 @@ test.describe('LuminaPath smoke E2E', () => {
     await filtered;
     await page.getByRole('group', { name: 'Library layout' }).getByRole('button', { name: 'List' }).click();
     await expect(page.locator('app-library-list-row app-media-priority-badge')).toHaveText('4 · Low');
+  });
+
+  test('quest editing keeps failed drafts, clears the deep link, and supports Undo on a phone', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 700 });
+    const quest = { id: 11, title: 'Read one chapter', notes: 'Original', type: 1, priority: 1, recurrence: 0 };
+    await page.route('**/api/quests/board', route => route.fulfill({ json: { ...board, quests: [quest] } }));
+    const writes: unknown[] = [];
+    await page.route('**/api/quests/11', route => {
+      const data = route.request().postDataJSON();
+      writes.push(data);
+      return writes.length === 1 ? route.fulfill({ status: 500 })
+        : route.fulfill({ json: { quest: { ...quest, ...data } } });
+    });
+    await page.goto('/quests?questId=11&keep=1');
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByRole('button', { name: 'Close' })).toBeInViewport();
+    await dialog.getByLabel('Title').fill('Read two chapters');
+    await dialog.getByRole('button', { name: 'Today' }).click();
+    expect(writes).toHaveLength(0);
+    await dialog.getByRole('tab', { name: 'Notes' }).click();
+    await dialog.getByRole('button', { name: 'Edit', exact: true }).click();
+    await dialog.locator('textarea').fill('');
+    const save = dialog.getByRole('button', { name: 'Save', exact: true });
+    await save.click();
+    await expect(dialog.getByRole('alert')).toContainText('Could not save');
+    await dialog.getByRole('tab', { name: 'Details' }).click();
+    await expect(dialog.getByLabel('Title')).toHaveValue('Read two chapters');
+    await save.click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page).toHaveURL(/\/quests\?keep=1$/);
+    expect(writes[1]).toMatchObject({ title: 'Read two chapters', notes: '', clearDueDate: false });
+    const card = page.locator('app-quest-card').filter({ hasText: 'Read two chapters' });
+    await card.getByRole('button', { name: 'Delete quest' }).click();
+    await expect(card).toHaveCount(0);
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(card).toBeVisible();
+    expect(writes).toHaveLength(2);
+  });
+
+  test('recovers from a board error and clears a pending quest search immediately', async ({ page }) => {
+    let failed = false;
+    const quest = { id: 1, title: 'Make tea', dueDate: '2020-04-05' };
+    await page.route('**/api/quests/board', route => {
+      if (failed) return route.fulfill({ json: { ...board, quests: [quest] } });
+      failed = true;
+      return route.fulfill({ status: 500 });
+    });
+    await page.goto('/quests');
+    await expect(page.getByText('Nothing needs your attention here')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Try again' }).click();
+    const search = page.getByLabel('Search quests, notes and tags');
+    await search.fill('no results');
+    await page.getByRole('button', { name: 'Clear search', exact: true }).click();
+    await page.waitForTimeout(300);
+    await expect(search).toHaveValue('');
+    await expect(page.locator('app-quest-card')).toContainText(quest.title);
+    await search.fill('no results');
+    await page.getByRole('button', { name: 'Clear filters' }).click();
+    await expect(search).toHaveValue('');
+    await expect(page.locator('app-quest-card')).toContainText(quest.title);
+  });
+
+  test('retries missing quest counts on Home and opens the matching due list', async ({ page }) => {
+    const quest = { id: 3, title: 'Read the next chapter', dueDate: '2020-03-01' };
+    let reads = 0;
+    await page.route('**/api/quests/board', route => ++reads === 1
+      ? route.fulfill({ status: 503 })
+      : route.fulfill({ json: { ...board, quests: [quest] } }));
+    await page.goto('/home');
+    await expect(page.getByRole('alert')).toContainText('Could not refresh quests');
+    await expect(page.locator('app-dashboard-focus')).toContainText('Quest counts unavailable');
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await page.getByRole('link', { name: /1 quest needs attention/ }).click();
+    await expect(page).toHaveURL(/\/quests\?filter=today$/);
+    await expect(page.locator('app-quest-card')).toContainText(quest.title);
+  });
+
+  test('opens a future session from Home, retries completion and updates Home on return', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const start = new Date();
+    start.setDate(start.getDate() + 8);
+    start.setHours(14, 0, 0, 0);
+    const session = { id: 12, gameName: null, scheduledAt: start.toISOString(), durationMinutes: 60, completed: false };
+    const writes: boolean[] = [];
+    await page.route('**/api/gamingsessions?*', route => {
+      const query = new URL(route.request().url()).searchParams;
+      const included = new Date(query.get('from')!) <= start && start < new Date(query.get('to')!);
+      return route.fulfill({ json: included ? [session] : [] });
+    });
+    await page.route('**/api/gamingsessions/12', route => {
+      const data = route.request().postDataJSON();
+      writes.push(data.completed);
+      if (writes.length === 1) return route.fulfill({ status: 500 });
+      Object.assign(session, data);
+      return route.fulfill({ json: session });
+    });
+    await page.goto('/home');
+    await page.getByRole('link', { name: /Gaming session.*View session/ }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toContainText('Edit gaming session');
+    await dialog.getByLabel('Notes').fill('Keep these notes');
+    const complete = dialog.getByRole('button', { name: 'Complete', exact: true });
+    await complete.click();
+    await expect(dialog.getByRole('alert')).toContainText('could not be saved');
+    await expect(dialog.getByLabel('Notes')).toHaveValue('Keep these notes');
+    await complete.click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page).toHaveURL(/\/weekly-schedule$/);
+    expect(writes).toEqual([true, true]);
+    await expect(page.locator('.schedule-block--done')).toBeInViewport();
+    await expect(page.locator('.day-heading').first()).toBeInViewport({ ratio: .99 });
+    await expect(page.locator('.day-heading').last()).toBeInViewport({ ratio: .99 });
+    await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Home', exact: true }).click();
+    await expect(page.locator('app-dashboard-focus')).toContainText('Plan a session');
+  });
+
+  test('opens a reminder from inside the planner and clears an externally removed session', async ({ page }) => {
+    const start = new Date();
+    start.setHours(14, 0, 0, 0);
+    const session = { id: 23, gameName: 'Star Trail', scheduledAt: start.toISOString(), durationMinutes: 45 };
+    let removed = false;
+    await page.route('**/api/gamingsessions?*', route => route.fulfill({ json: removed ? [] : [session] }));
+    await page.route('**/api/gamingsessions/23', route => {
+      removed = true;
+      return route.fulfill({ status: 404 });
+    });
+    await page.goto('/weekly-schedule');
+    await page.getByRole('button', { name: 'Overview', exact: true }).click();
+    await page.getByRole('button', { name: 'Open notifications' }).click();
+    await page.getByRole('link', { name: /Star Trail session at/ }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toContainText('Edit gaming session');
+    await dialog.getByRole('button', { name: 'Complete', exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByRole('alert')).toContainText('no longer on the schedule');
+    await expect(page).toHaveURL(/\/weekly-schedule$/);
+    await expect(page.locator('.schedule-block--session')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Overview', exact: true }).click();
+    await expect(page.locator('.overview-event--session')).toHaveCount(0);
+  });
+
+  test('keeps the planner and overview on the same week and confirms session deletion on a phone', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    const start = new Date();
+    start.setDate(start.getDate() + 7);
+    start.setHours(12, 0, 0, 0);
+    const session = { id: 19, gameName: 'Next week', scheduledAt: start.toISOString(), durationMinutes: 60 };
+    let deleted = false;
+    await page.route('**/api/gamingsessions?*', route => route.fulfill({ json: deleted ? [] : [session] }));
+    await page.route('**/api/gamingsessions/19', route => {
+      deleted = route.request().method() === 'DELETE';
+      return route.fulfill({ status: 204 });
+    });
+    await page.goto('/weekly-schedule');
+    await expect(page.locator('.day-heading--today')).toBeInViewport({ ratio: .95 });
+    await page.getByRole('button', { name: 'Next week' }).click();
+    await page.getByRole('button', { name: 'Overview', exact: true }).click();
+    const event = page.locator('.overview-event--session');
+    await expect(event).toContainText('Next week');
+    await event.press('Enter');
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByRole('button', { name: 'Close' })).toBeInViewport();
+    await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Keep' }).click();
+    expect(deleted).toBe(false);
+    await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Confirm delete' }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(event).toHaveCount(0);
+    expect(deleted).toBe(true);
+    await page.getByRole('button', { name: 'Planner', exact: true }).click();
+    await expect(page.locator('.day-heading').first()).toBeVisible();
+    await expect(page.locator('.day-heading--today, .schedule-block--session')).toHaveCount(0);
   });
 
   test('completes a recurring quest and receives the next occurrence', async ({ page }) => {

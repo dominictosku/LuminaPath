@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ApiEndpointService } from 'src/app/shared/services/api-endpoint.service';
@@ -194,7 +194,12 @@ export class QuestBoardService {
   }
 
   async deleteQuest(id: number): Promise<void> {
-    await firstValueFrom(this.http.delete<void>(this.apiEndpoint.url(`quests/${id}`), this.httpConfig));
+    try {
+      await firstValueFrom(this.http.delete<void>(this.apiEndpoint.url(`quests/${id}`), this.httpConfig));
+    } catch (error) {
+      // The quest may already have been removed in another tab.
+      if (!(error instanceof HttpErrorResponse && error.status === 404)) throw error;
+    }
     this.invalidateDashboardCache();
   }
 

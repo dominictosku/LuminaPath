@@ -20,7 +20,7 @@
         <ion-button fill="clear" aria-label="Next period" (click)="nextPeriod()">›</ion-button>
       </div>
     </div>
-    @if (errorMessage) {
+    @if (errorMessage && !isAddDialogOpen) {
       <section class="notice" role="alert"><span>{{ errorMessage }}</span><ion-button fill="clear" size="small" (click)="load()">Retry</ion-button></section>
     }
     @if (successMessage) { <section class="notice notice--success" role="status">{{ successMessage }}</section> }
@@ -29,7 +29,7 @@
         @for (item of [1, 2, 3, 4, 5]; track item) { <article><ion-skeleton-text animated /></article> }
       </section>
     }
-    @if (!isLoading && !errorMessage) {
+    @if (!isLoading && (!errorMessage || isAddDialogOpen)) {
       <app-collection-section [heading]="visibleItems.length + (visibleItems.length === 1 ? ' release' : ' releases')">
         <span section-actions class="section-caption">{{ sortCaption }}</span>
         <div class="release-grid">

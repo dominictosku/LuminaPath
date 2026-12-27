@@ -10,7 +10,7 @@
         <p>Track skill progress and unlock new nodes.</p>
       </div>
       <div class="hero-actions">
-        <ion-button shape="round" fill="outline" routerLink="/quests">
+        <ion-button shape="round" fill="outline" routerLink="/quests" [queryParams]="{ mode: 'skills' }">
           <ion-icon slot="start" name="sparkles-outline"></ion-icon>
           Manage skills
         </ion-button>
@@ -33,9 +33,10 @@
     </section>
 
     @if (errorMessage) {
-      <div class="notice notice--error">
+      <div class="notice notice--error" role="alert">
         <ion-icon name="alert-circle-outline"></ion-icon>
         <span>{{ errorMessage }}</span>
+        @if (!board) { <ion-button fill="clear" (click)="load()">Try again</ion-button> }
       </div>
     }
 
@@ -46,7 +47,7 @@
       </div>
     }
 
-    @if (!isLoading) {
+    @if (!isLoading && skillTreeBranches.length) {
       <section class="tree-stage" [class.tree-stage--saving]="isSaving">
         <app-skill-tree
           [branches]="skillTreeBranches"
@@ -56,9 +57,9 @@
       </section>
     }
 
-    @if (!isLoading && !skillTreeBranches.length) {
+    @if (!isLoading && !errorMessage && !skillTreeBranches.length) {
       <section class="empty-actions">
-        <ion-button shape="round" routerLink="/quests">
+        <ion-button shape="round" routerLink="/quests" [queryParams]="{ mode: 'skills' }">
           <ion-icon slot="start" name="add-outline"></ion-icon>
           Create a skill path
         </ion-button>

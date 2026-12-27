@@ -1,5 +1,6 @@
 using LuminaPath.Api.RateLimiting;
 using LuminaPath.Core.Dtos;
+using LuminaPath.Core.Entities.Results;
 using LuminaPath.Api.Controllers.Base;
 using LuminaPath.Infrastructure.Identity;
 using LuminaPath.Infrastructure.Services.ModelServices;
@@ -57,7 +58,7 @@ namespace LuminaPath.Api.Controllers
             var result = await _service.UpdateAsync(userId, id, dto);
             return result.Match<ActionResult>(
                 updated => Ok(updated),
-                failed => BadRequest(failed));
+                ToFailureActionResult);
         }
 
         [HttpDelete("{id:int}")]
@@ -69,8 +70,11 @@ namespace LuminaPath.Api.Controllers
             var result = await _service.DeleteAsync(userId, id);
             return result.Match<ActionResult>(
                 _ => Ok(),
-                failed => NotFound(failed));
+                ToFailureActionResult);
         }
+
+        private ActionResult ToFailureActionResult(FailedResult failed)
+            => failed.Kind == FailureKind.NotFound ? NotFound(failed) : BadRequest(failed);
 
         [HttpGet("forecast/{myGameId:int}")]
         [EnableRateLimiting(RateLimitPolicies.BroadReads)]

@@ -35,6 +35,7 @@ export type DashboardMediaItem = {
 
 export type DashboardFocusItem = {
   route: string[];
+  queryParams?: Record<string, string | number>;
   actionLabel: string;
   title: string;
   detail: string;

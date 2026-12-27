@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnChanges, SimpleChanges, inject, input, output } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import {
   IonBadge,
@@ -13,6 +14,7 @@ import { firstValueFrom } from 'rxjs';
 
 import { EmptyStateComponent } from 'src/app/shared/components/empty-state/empty-state.component';
 import { DayBucket, PlanningCalendarService } from 'src/app/features/planning/services/planning-calendar.service';
+import { combineDateTime } from 'src/app/features/planning/schedule/domain/weekly-schedule.drafts';
 import { GameForecast, GamingSession, GamingSessionService } from 'src/app/features/planning/services/gaming-session.service';
 import {
   forecastHours,
@@ -58,6 +60,10 @@ export class GameSessionsComponent implements OnChanges {
   readonly sessionsChanged = output<void>();
 
   isLoading = false;
+  isSaving = false;
+  loadFailed = false;
+  confirmingDelete: number | null = null;
+  private revision = 0;
   errorMessage = '';
   sessionRange: SessionRange = 'upcoming';
   sessions: GamingSession[] = [];
@@ -72,8 +78,13 @@ export class GameSessionsComponent implements OnChanges {
   }
 
   async refresh(): Promise<void> {
+    const revision = ++this.revision;
     const id = this.myGameId();
+    this.confirmingDelete = null;
+    this.loadFailed = false;
+    this.errorMessage = '';
     if (id == null) {
+      this.isLoading = false;
       this.sessions = [];
       this.buckets = [];
       this.cdr.markForCheck();
@@ -81,40 +92,47 @@ export class GameSessionsComponent implements OnChanges {
     }
 
     this.isLoading = true;
-    this.errorMessage = '';
     this.cdr.markForCheck();
     try {
-      this.sessions = await firstValueFrom(
+      const sessions = await firstValueFrom(
         this.sessionService.list({
           myGameId: id,
           ...this.sessionWindow(),
         }),
       );
+      if (revision !== this.revision) return;
+      this.sessions = sessions;
       this.rebuildBuckets();
     } catch {
-      this.errorMessage = 'Sessions could not be loaded.';
+      if (revision !== this.revision) return;
+      this.loadFailed = true;
       this.sessions = [];
       this.buckets = [];
     } finally {
-      this.isLoading = false;
-      this.cdr.markForCheck();
+      if (revision === this.revision) {
+        this.isLoading = false;
+        this.cdr.markForCheck();
+      }
     }
   }
 
   async addSession(): Promise<void> {
+    if (this.isSaving) return;
     const id = this.myGameId();
-    const scheduledAt = this.combineDateTime(this.draft.scheduledDate, this.draft.scheduledTime);
+    const scheduledAt = combineDateTime(this.draft.scheduledDate, this.draft.scheduledTime);
 
     if (id == null) {
       this.errorMessage = 'Add this game to your library before planning sessions.';
       return;
     }
 
-    if (!scheduledAt || this.draft.durationMinutes <= 0) {
-      this.errorMessage = 'Pick a date, time, and a duration.';
+    if (!scheduledAt || !Number.isInteger(this.draft.durationMinutes) || this.draft.durationMinutes <= 0) {
+      this.errorMessage = 'Enter a valid date, time and a duration in whole minutes.';
       return;
     }
 
+    this.isSaving = true;
+    this.errorMessage = '';
     try {
       await firstValueFrom(
         this.sessionService.create({
@@ -125,21 +143,38 @@ export class GameSessionsComponent implements OnChanges {
           notes: this.draft.notes.trim() || null,
         }),
       );
+      if (id !== this.myGameId()) return;
       this.draft = this.emptyDraft();
-      this.errorMessage = '';
+      // A successful add should be visible even outside the selected range.
+      const { from, to } = this.sessionWindow();
+      if ((from && scheduledAt < from) || (to && scheduledAt >= to)) this.sessionRange = 'all';
       await this.refresh();
       this.sessionsChanged.emit();
     } catch (error) {
-      this.errorMessage = this.errorTextFrom(error) ?? 'Session could not be saved.';
+      if (id === this.myGameId()) this.errorMessage = this.errorTextFrom(error) ?? 'Session could not be saved.';
     } finally {
+      this.isSaving = false;
       this.cdr.markForCheck();
     }
   }
 
-  async toggleComplete(session: GamingSession): Promise<void> {
+  toggleComplete(session: GamingSession): Promise<void> {
+    return this.changeSession(session, 'toggle');
+  }
+
+  removeSession(session: GamingSession): Promise<void> {
+    return this.changeSession(session, 'remove');
+  }
+
+  private async changeSession(session: GamingSession, action: 'toggle' | 'remove'): Promise<void> {
+    if (this.isSaving || session.myGameId !== this.myGameId()) return;
+    this.isSaving = true;
+    this.errorMessage = '';
     try {
-      await firstValueFrom(
-        this.sessionService.update(session.id, {
+      if (action === 'remove') {
+        await firstValueFrom(this.sessionService.remove(session.id));
+      } else {
+        await firstValueFrom(this.sessionService.update(session.id, {
           id: session.id,
           myGameId: session.myGameId,
           scheduledAt: session.scheduledAt,
@@ -147,25 +182,22 @@ export class GameSessionsComponent implements OnChanges {
           completed: !session.completed,
           completedAt: session.completedAt,
           notes: session.notes,
-        }),
-      );
+        }));
+      }
+      if (session.myGameId !== this.myGameId()) return;
       await this.refresh();
       this.sessionsChanged.emit();
-    } catch {
-      this.errorMessage = 'Could not update session.';
+    } catch (error) {
+      if (session.myGameId !== this.myGameId()) return;
+      if (error instanceof HttpErrorResponse && error.status === 404) {
+        await this.refresh();
+        this.sessionsChanged.emit();
+        this.errorMessage = 'This session is no longer on the schedule.';
+      } else {
+        this.errorMessage = action === 'remove' ? 'Could not delete session.' : 'Could not update session.';
+      }
     } finally {
-      this.cdr.markForCheck();
-    }
-  }
-
-  async removeSession(session: GamingSession): Promise<void> {
-    try {
-      await firstValueFrom(this.sessionService.remove(session.id));
-      await this.refresh();
-      this.sessionsChanged.emit();
-    } catch {
-      this.errorMessage = 'Could not delete session.';
-    } finally {
+      this.isSaving = false;
       this.cdr.markForCheck();
     }
   }
@@ -267,14 +299,6 @@ export class GameSessionsComponent implements OnChanges {
     const future = new Date(today);
     future.setDate(today.getDate() + 60);
     return { from: today, to: future };
-  }
-
-  private combineDateTime(dateString: string, timeString: string): Date | null {
-    if (!dateString || !timeString) return null;
-    const [year, month, day] = dateString.split('-').map(Number);
-    const [hours, minutes] = timeString.split(':').map(Number);
-    if ([year, month, day, hours, minutes].some((value) => Number.isNaN(value))) return null;
-    return new Date(year, month - 1, day, hours, minutes, 0, 0);
   }
 
   private toSessionRange(value: unknown): SessionRange {

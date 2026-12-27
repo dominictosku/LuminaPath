@@ -19,8 +19,13 @@ export interface QuestBoardStateShape {
   library: LibraryGame[];
 
   // ----- load state -----
+  hasBoard: boolean;
   isLoading: boolean;
   errorMessage: string;
+  isCreating: boolean;
+  savingSkills: boolean;
+  busyQuestIds: number[];
+  editError: string;
 
   // ----- shared view / preference state -----
   mode: PageMode;
@@ -59,8 +64,13 @@ export const initialState: QuestBoardStateShape = {
   folders: [],
   achievements: [],
   library: [],
+  hasBoard: false,
   isLoading: true,
   errorMessage: '',
+  isCreating: false,
+  savingSkills: false,
+  busyQuestIds: [],
+  editError: '',
   mode: 'quests',
   filter: 'today',
   searchQuery: '',

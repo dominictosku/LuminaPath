@@ -55,13 +55,21 @@ export class ProfilePage implements OnInit {
   }
 
   async refresh(event?: CustomEvent): Promise<void> {
-    this.isLoading = !event;
+    if (event && (this.state === 'saving' || this.hasChanges)) {
+      void (event.target as HTMLIonRefresherElement | null)?.complete();
+      return;
+    }
+    this.isLoading = true;
     this.cdr.markForCheck();
 
     try {
       const info = await firstValueFrom(this.authService.getUserInfo());
       this.user = info;
       this.applyUserToDraft();
+      if (this.state === 'error') {
+        this.state = 'idle';
+        this.message = '';
+      }
     } catch {
       this.state = 'error';
       this.message = 'Could not load your profile.';
@@ -79,34 +87,35 @@ export class ProfilePage implements OnInit {
 
   get hasChanges(): boolean {
     return (
-      this.draft.userName !== this.user.userName ||
-      this.draft.email !== this.user.email ||
-      Number(this.draft.age) !== Number(this.user.age)
+      this.draft.userName !== (this.user.userName ?? '') ||
+      this.draft.email !== (this.user.email ?? '') ||
+      Number(this.draft.age) !== Number(this.user.age ?? 0)
     );
   }
 
   async save(): Promise<void> {
+    if (this.isLoading || this.state === 'saving') return;
     if (!this.hasChanges) {
       this.state = 'idle';
       this.message = 'Nothing to update.';
       return;
     }
 
-  if (this.emailChanged && !this.draft.currentPassword) {
+    if (this.emailChanged && !this.draft.currentPassword) {
       this.state = 'error';
       this.message = 'Confirm your current password to change email.';
       return;
     }
 
     const update: ProfileUpdate = {};
-    if (this.draft.userName !== this.user.userName) {
+    if (this.draft.userName !== (this.user.userName ?? '')) {
       update.userName = this.draft.userName.trim();
     }
-    if (this.draft.email !== this.user.email) {
+    if (this.emailChanged) {
       update.newEmail = this.draft.email.trim();
       update.oldPassword = this.draft.currentPassword;
     }
-    if (Number(this.draft.age) !== Number(this.user.age)) {
+    if (Number(this.draft.age) !== Number(this.user.age ?? 0)) {
       update.age = Number(this.draft.age);
     }
 

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
   IonButton,
@@ -35,7 +35,7 @@ import {
     SkillTreeComponent,
   ],
 })
-export class SkillTreePage implements OnInit {
+export class SkillTreePage {
   private questBoardService = inject(QuestBoardService);
   private readonly cdr = inject(ChangeDetectorRef);
 
@@ -47,7 +47,7 @@ export class SkillTreePage implements OnInit {
   errorMessage = '';
   toastMessage = '';
 
-  async ngOnInit(): Promise<void> {
+  async ionViewWillEnter(): Promise<void> {
     await this.load();
   }
 
@@ -68,6 +68,10 @@ export class SkillTreePage implements OnInit {
   }
 
   async load(event?: CustomEvent): Promise<void> {
+    if (this.isSaving) {
+      this.completeRefresh(event);
+      return;
+    }
     this.isLoading = true;
     this.errorMessage = '';
     this.cdr.markForCheck();
@@ -84,7 +88,7 @@ export class SkillTreePage implements OnInit {
   }
 
   async handleSkillTreeNodeUnlocked(event: NodeUnlockEvent): Promise<void> {
-    if (this.isSaving) return;
+    if (this.isSaving || this.isLoading) return;
 
     const parsed = parseNodeId(event.nodeId);
     if (!parsed) return;
@@ -104,16 +108,16 @@ export class SkillTreePage implements OnInit {
     skill.unlockedNodes = [...skill.unlockedNodes, parsed.nodeIndex];
     skill.xp += event.xp;
     this.xp += event.xp;
-    this.showToast(`${skill.nodes[parsed.nodeIndex]} unlocked`);
-    await this.persistSkills();
+    if (await this.persistSkills()) this.showToast(`${skill.nodes[parsed.nodeIndex]} unlocked`);
   }
 
   trackBySkill(_: number, skill: QuestSkill): number {
     return skill.id;
   }
 
-  private async persistSkills(): Promise<void> {
+  private async persistSkills(): Promise<boolean> {
     this.isSaving = true;
+    this.errorMessage = '';
     this.cdr.markForCheck();
     try {
       const fallback: QuestBoardState = {
@@ -130,8 +134,11 @@ export class SkillTreePage implements OnInit {
         skills: this.skills,
       };
       this.applyBoard(await this.questBoardService.saveSkills(next));
+      return true;
     } catch {
+      if (this.board) this.applyBoard(this.board);
       this.errorMessage = 'Progress could not be saved.';
+      return false;
     } finally {
       this.isSaving = false;
       this.cdr.markForCheck();

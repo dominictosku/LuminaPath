@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 
-import { startOfDay } from 'src/app/shared/utils/date-helpers';
+import { calendarDay, startOfDay } from 'src/app/shared/utils/date-helpers';
 import { Game } from '../../games/models/games.model';
 import { Quest } from '../../quests/services/quest-board.service';
 import {
@@ -119,7 +119,10 @@ export class PlanningCalendarService {
     if (mode === 'week') {
       next.setDate(next.getDate() + direction * 7);
     } else {
-      next.setMonth(next.getMonth() + direction);
+      const day = next.getDate();
+      next.setMonth(next.getMonth() + direction, 1);
+      const lastDay = new Date(next.getFullYear(), next.getMonth() + 1, 0).getDate();
+      next.setDate(Math.min(day, lastDay));
     }
     return startOfDay(next);
   }
@@ -157,7 +160,7 @@ export class PlanningCalendarService {
     }
 
     for (const game of input.games) {
-      const releaseDate = validDate(game.releaseDate);
+      const releaseDate = validDate(typeof game.releaseDate === 'string' ? calendarDay(game.releaseDate) : game.releaseDate);
       if (!releaseDate || !sameDay(releaseDate, date)) {
         continue;
       }
@@ -178,7 +181,7 @@ export class PlanningCalendarService {
     }
 
     for (const quest of input.quests) {
-      const questDate = validDate(quest.dueDate) ?? validDate(quest.scheduledStartAt);
+      const questDate = validDate(quest.scheduledStartAt) ?? (quest.dueDate && calendarDay(quest.dueDate));
       if (questDate && sameDay(questDate, date)) {
         events.push({
           id: `quest-${quest.id}`,

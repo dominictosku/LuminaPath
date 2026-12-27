@@ -1,5 +1,4 @@
-import { toISODate } from 'src/app/shared/utils/date-helpers';
-
+import { calendarDay, toISODate } from 'src/app/shared/utils/date-helpers';
 import type { QuestEditDraft } from '../components/quest-detail-sheet/quest-detail-sheet.component';
 import type { QuestQuickAddSubmit } from '../components/quest-quick-add/quest-quick-add.component';
 import type { LibraryGame } from '../models/quest-board-view.model';
@@ -41,7 +40,7 @@ export function buildQuestEditDraft(quest: Quest): QuestEditDraft {
     type: quest.type,
     priority: quest.priority,
     recurrence: quest.recurrence,
-    dueDate: quest.dueDate ? toISODate(new Date(quest.dueDate)) : null,
+    dueDate: quest.dueDate ? toISODate(calendarDay(quest.dueDate)) : null,
     tags: (quest.tags ?? []).join(', '),
     myGameId: quest.myGameId ?? null,
     skillId: quest.skillId ?? null,
@@ -181,8 +180,8 @@ export function buildQuestUpdateFromDraft(
     type: draft.type,
     priority: draft.priority,
     recurrence: draft.recurrence,
-    dueDate: draft.dueDate,
-    clearDueDate: draft.dueDate == null,
+    dueDate: draft.dueDate || null,
+    clearDueDate: !draft.dueDate,
     tags: [...tags],
     myGameId: draft.myGameId ?? undefined,
     clearMyGame: draft.myGameId == null,

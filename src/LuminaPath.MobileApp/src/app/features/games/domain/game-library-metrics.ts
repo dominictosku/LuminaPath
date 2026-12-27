@@ -1,3 +1,4 @@
+import { calendarDay } from 'src/app/shared/utils/date-helpers';
 import { Game } from '../models/games.model';
 import { GameStatus } from '../../library/models/library-status.model';
 
@@ -30,5 +31,6 @@ export function progressRatioOfGame(game: Game): number {
 }
 
 export function releaseDateOfGame(game: { releaseDate?: Date | string | null }): Date {
+  if (typeof game.releaseDate === 'string') return calendarDay(game.releaseDate);
   return game.releaseDate ? new Date(game.releaseDate) : new Date(Number.NaN);
 }

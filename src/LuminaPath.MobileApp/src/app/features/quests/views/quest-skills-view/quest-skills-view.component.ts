@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, inject } from '@angular/core';
 
 import { EmptyStateComponent } from 'src/app/shared/components/empty-state/empty-state.component';
 import { SkillTreeComponent } from 'src/app/features/skill-tree/components/skill-tree.component';
@@ -21,6 +21,7 @@ import { SkillForm, SkillModalComponent } from '../../components/skill-modal/ski
 })
 export class QuestSkillsViewComponent {
   protected readonly store = inject(QuestBoardStore);
+  private readonly cdr = inject(ChangeDetectorRef);
 
   protected readonly skillIconOptions = [...SKILL_ICON_OPTIONS];
   protected readonly skillColorOptions = [...SKILL_COLOR_OPTIONS];
@@ -53,22 +54,23 @@ export class QuestSkillsViewComponent {
   }
 
   closeModal(): void {
+    if (this.store.savingSkills()) return;
     this.modalMode = null;
     this.selectedSkillId = null;
     this.editingSkillId = null;
     this.newNodeName = '';
   }
 
-  saveSkill(): void {
+  async saveSkill(): Promise<void> {
     if (!this.newSkill.name.trim()) return;
-    void this.store.saveSkill(this.newSkill, this.editingSkillId);
-    this.closeModal();
+    if (await this.store.saveSkill(this.newSkill, this.editingSkillId)) this.closeModal();
+    this.cdr.markForCheck();
   }
 
-  addNode(): void {
+  async addNode(): Promise<void> {
     if (this.selectedSkillId == null || !this.newNodeName.trim()) return;
-    void this.store.addNode(this.selectedSkillId, this.newNodeName);
-    this.closeModal();
+    if (await this.store.addNode(this.selectedSkillId, this.newNodeName)) this.closeModal();
+    this.cdr.markForCheck();
   }
 
   private emptySkillForm(): SkillForm {

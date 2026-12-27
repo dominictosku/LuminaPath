@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, linkedSignal, output } from '@angular/core';
+import { ModalDirective } from 'src/app/shared/directives/modal.directive';
 import { FormsModule } from '@angular/forms';
 import { IonIcon, IonSegment, IonSegmentButton } from '@ionic/angular/standalone';
 import {
@@ -8,6 +9,7 @@ import {
 import type { Quest, QuestFolder, QuestRecurrence } from '../../../../quests/services/quest-board.service';
 import {
   combineDateTime,
+  clampedDuration,
   type LibraryGameOption,
   type QuestScheduleDraft,
   type SessionScheduleDraft,
@@ -26,7 +28,7 @@ export type SlotActionDraft = {
   templateUrl: './weekly-schedule-modals.component.html',
   styleUrls: ['./weekly-schedule-modals.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, IonIcon, IonSegment, IonSegmentButton],
+  imports: [FormsModule, IonIcon, IonSegment, IonSegmentButton, ModalDirective],
 })
 export class WeeklyScheduleModalsComponent {
   readonly draft = input<QuestScheduleDraft | null>(null);
@@ -38,6 +40,11 @@ export class WeeklyScheduleModalsComponent {
   readonly folderOptions = input<QuestFolder[]>([]);
   readonly gameOptions = input<LibraryGameOption[]>([]);
   readonly isSaving = input(false);
+  protected readonly sessionDuration = clampedDuration;
+  protected readonly confirmDelete = linkedSignal({
+    source: () => this.draft() ?? this.sessionDraft(),
+    computation: () => false,
+  });
 
   readonly closeDraft = output<void>();
   readonly saveDraft = output<void>();

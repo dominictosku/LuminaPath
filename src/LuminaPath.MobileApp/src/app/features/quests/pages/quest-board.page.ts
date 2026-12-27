@@ -1,6 +1,6 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnDestroy, OnInit, ViewEncapsulation, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnDestroy, OnInit, ViewEncapsulation, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { IonContent, IonIcon, IonLabel, IonSegment, IonSegmentButton } from '@ionic/angular/standalone';
 import { Subscription } from 'rxjs';
 
@@ -52,6 +52,8 @@ export class QuestBoardPage implements OnInit, OnDestroy {
   protected readonly store = inject(QuestBoardStore);
   protected readonly feedback = inject(QuestBoardFeedbackService);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly linkedId = signal<number | null>(null);
   private readonly cdr = inject(ChangeDetectorRef);
 
   // Option lists + label lookups the shared detail sheet needs.
@@ -64,12 +66,29 @@ export class QuestBoardPage implements OnInit, OnDestroy {
 
   private routeSub?: Subscription;
 
+  constructor() {
+    effect(() => {
+      const id = this.linkedId();
+      if (!id || this.store.isLoading() || this.store.errorMessage() || this.store.focusQuestId()
+        || this.store.expandedQuestId() === id || !this.router.url.startsWith('/quests')) return;
+      this.linkedId.set(null);
+      void this.router.navigate([], {
+        relativeTo: this.route, queryParams: { questId: null }, queryParamsHandling: 'merge', replaceUrl: true,
+      });
+    });
+  }
+
   ngOnInit(): void {
     // Deep link: ?questId=N opens that quest. The store applies it once the
     // board has loaded (and on every subsequent query-param change).
     this.routeSub = this.route.queryParamMap.subscribe((params) => {
       const questId = Number(params.get('questId'));
-      this.store.focusQuest(Number.isInteger(questId) && questId > 0 ? questId : null);
+      if (params.get('filter') === 'today') this.store.showFocus();
+      if (params.get('mode') === 'skills') this.store.setMode('skills');
+      const id = Number.isInteger(questId) && questId > 0 ? questId : null;
+      if (this.linkedId() && !id) this.store.cancelEdit();
+      this.linkedId.set(id);
+      this.store.focusQuest(id);
       this.cdr.markForCheck();
     });
   }
@@ -80,6 +99,13 @@ export class QuestBoardPage implements OnInit, OnDestroy {
   ionViewWillEnter(): void {
     void this.store.load();
     this.cdr.markForCheck();
+  }
+
+  ionViewWillLeave(): void {
+    this.linkedId.set(null);
+    this.store.focusQuest(null);
+    this.store.cancelEdit();
+    this.store.flushDeletes();
   }
 
   ngOnDestroy(): void {

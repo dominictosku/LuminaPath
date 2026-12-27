@@ -1,61 +1,61 @@
-<div class="modal-backdrop detail-backdrop" role="presentation" tabindex="-1" (click)="dismissed.emit()" (keydown.escape)="dismissed.emit()">
-  <section class="quest-detail-sheet" role="dialog" aria-modal="true" tabindex="-1" (click)="$event.stopPropagation()" (keydown.escape)="dismissed.emit()">
-    <button type="button" class="modal-close" aria-label="Close" (click)="dismissed.emit()">
-      <ion-icon name="close-outline"></ion-icon>
+<dialog appModal class="quest-detail-sheet" [busy]="busy()" (dismiss)="dismissed.emit()" aria-labelledby="quest-heading">
+  <button type="button" class="modal-close" aria-label="Close" [disabled]="busy()" (click)="dismissed.emit()">
+    <ion-icon name="close-outline"></ion-icon>
+  </button>
+  <div class="detail-heading">
+    <span class="eyebrow">
+      <ion-icon [name]="typeIcon()(quest().type)"></ion-icon>
+      {{ typeLabel()(quest().type) }} quest
+    </span>
+    <h2 id="quest-heading">{{ quest().title }}</h2>
+  </div>
+
+  <!-- Tab strip — three views over the same edit draft. The active tab
+       scopes which sub-form renders; switching tabs doesn't lose
+       in-flight changes (the draft lives on the parent). -->
+  <nav class="detail-tabs" role="tablist" aria-label="Quest detail sections">
+    <button
+      type="button"
+      role="tab"
+      class="detail-tabs__btn"
+      [class.detail-tabs__btn--active]="activeTab() === 'details'"
+      [attr.aria-selected]="activeTab() === 'details'"
+      (click)="setTab('details')">
+      Details
     </button>
-    <div class="detail-heading">
-      <span class="eyebrow">
-        <ion-icon [name]="typeIcon()(quest().type)"></ion-icon>
-        {{ typeLabel()(quest().type) }} quest
-      </span>
-      <h2>{{ quest().title }}</h2>
-    </div>
+    <button
+      type="button"
+      role="tab"
+      class="detail-tabs__btn"
+      [class.detail-tabs__btn--active]="activeTab() === 'notes'"
+      [attr.aria-selected]="activeTab() === 'notes'"
+      (click)="setTab('notes')">
+      Notes
+    </button>
+    <button
+      type="button"
+      role="tab"
+      class="detail-tabs__btn"
+      [class.detail-tabs__btn--active]="activeTab() === 'subtasks'"
+      [attr.aria-selected]="activeTab() === 'subtasks'"
+      (click)="setTab('subtasks')">
+      Subtasks
+      @if (quest().subtasks.length) {
+        <span class="detail-tabs__count">
+          {{ subtaskCompletedCount(quest()) }}/{{ quest().subtasks.length }}
+        </span>
+      }
+    </button>
+  </nav>
 
-    <!-- Tab strip — three views over the same edit draft. The active tab
-         scopes which sub-form renders; switching tabs doesn't lose
-         in-flight changes (the draft lives on the parent). -->
-    <nav class="detail-tabs" role="tablist" aria-label="Quest detail sections">
-      <button
-        type="button"
-        role="tab"
-        class="detail-tabs__btn"
-        [class.detail-tabs__btn--active]="activeTab() === 'details'"
-        [attr.aria-selected]="activeTab() === 'details'"
-        (click)="setTab('details')">
-        Details
-      </button>
-      <button
-        type="button"
-        role="tab"
-        class="detail-tabs__btn"
-        [class.detail-tabs__btn--active]="activeTab() === 'notes'"
-        [attr.aria-selected]="activeTab() === 'notes'"
-        (click)="setTab('notes')">
-        Notes
-      </button>
-      <button
-        type="button"
-        role="tab"
-        class="detail-tabs__btn"
-        [class.detail-tabs__btn--active]="activeTab() === 'subtasks'"
-        [attr.aria-selected]="activeTab() === 'subtasks'"
-        (click)="setTab('subtasks')">
-        Subtasks
-        @if (quest().subtasks.length) {
-          <span class="detail-tabs__count">
-            {{ subtaskCompletedCount(quest()) }}/{{ quest().subtasks.length }}
-          </span>
-        }
-      </button>
-    </nav>
-
-    @if (editDraft(); as draft) {
+  @if (editDraft(); as draft) {
+    <fieldset class="quest-edit-fields" [disabled]="busy()">
       <!-- ===== Details tab ============================================= -->
       @if (activeTab() === 'details') {
         <div class="detail-actions">
-          <button type="button" (click)="scheduleToday.emit(quest())">Today</button>
-          <button type="button" (click)="scheduleTomorrow.emit(quest())">Tomorrow</button>
-          <button type="button" (click)="clearDueDate.emit(quest())">Inbox</button>
+          <button type="button" (click)="setDue(0)">Today</button>
+          <button type="button" (click)="setDue(1)">Tomorrow</button>
+          <button type="button" (click)="setDue(null)">Inbox</button>
         </div>
 
         <label class="edit-field">
@@ -90,7 +90,7 @@
           </label>
           <label class="edit-field edit-field--inline">
             <span>Due date</span>
-            <input type="date" [ngModel]="draft.dueDate" (ngModelChange)="updateDraft('dueDate', $event)" />
+            <input type="date" [ngModel]="draft.dueDate" (ngModelChange)="updateDraft('dueDate', $event || null)" />
           </label>
           @if (folders().length) {
             <label class="edit-field edit-field--inline">
@@ -206,17 +206,18 @@
               [ngModel]="subtaskDraft()(quest().id)"
               (ngModelChange)="setSubtaskDraft.emit({ questId: quest().id, value: $event })"
               (keydown.enter)="addSubtask.emit(quest())" />
-            <button type="button" class="subtask-add-button" aria-label="Add subtask" (click)="addSubtask.emit(quest())">
+            <button type="button" class="subtask-add-button" aria-label="Add subtask" [disabled]="!subtaskDraft()(quest().id).trim()" (click)="addSubtask.emit(quest())">
               <ion-icon name="add-outline"></ion-icon>
             </button>
           </div>
         </div>
       }
 
-      <div class="edit-actions">
-        <ion-button fill="clear" (click)="dismissed.emit()">Cancel</ion-button>
-        <ion-button (click)="save.emit(quest())">Save</ion-button>
-      </div>
-    }
-  </section>
-</div>
+    </fieldset>
+    <div class="edit-actions">
+      @if (error()) { <span role="alert">{{ error() }}</span> }
+      <ion-button fill="clear" [disabled]="busy()" (click)="dismissed.emit()">Cancel</ion-button>
+      <ion-button [disabled]="busy()" (click)="save.emit(quest())">{{ busy() ? 'Saving…' : 'Save' }}</ion-button>
+    </div>
+  }
+</dialog>

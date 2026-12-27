@@ -9,13 +9,13 @@ export function releaseDateOf(item: DashboardMediaItem): Date {
 }
 
 /** "Today" / "Tomorrow" / "N days" relative to today. Empty if release date is invalid. */
-export function daysUntil(item: DashboardMediaItem): string {
+export function daysUntil(item: DashboardMediaItem, now = new Date()): string {
   const date = releaseDateOf(item);
   if (Number.isNaN(date.getTime())) {
     return '';
   }
-  const today = startOfDay(new Date());
-  const days = Math.ceil((date.getTime() - today.getTime()) / 86400000);
+  const today = startOfDay(now);
+  const days = Math.round((startOfDay(date).getTime() - today.getTime()) / 86400000);
   if (days <= 0) return 'Today';
   if (days === 1) return 'Tomorrow';
   return `${days} days`;
@@ -39,6 +39,7 @@ export function playedLabel(item: DashboardMediaItem): string {
 }
 
 export function remainingLabel(item: DashboardMediaItem): string {
+  if (isCompleted(item)) return 'Completed';
   return item.estimatedHours > 0 ? `~${Math.round(item.remainingHours)}h remaining` : 'Length unknown';
 }
 
@@ -54,12 +55,14 @@ export function isCompleted(item: DashboardMediaItem): boolean {
   return item.status === (item.kind === 'Game' ? GameStatus.Completed : WatchStatus.Completed);
 }
 
-/** 0-100 percent. Falls back to 100 for completed items with no estimate, 0 otherwise. */
+/** Completion wins over estimates. Episodic progress uses the actual episode count. */
 export function progressOf(item: DashboardMediaItem): number {
-  const estimated = item.estimatedHours;
-  if (estimated <= 0) {
-    return isCompleted(item) ? 100 : 0;
+  if (isCompleted(item)) return 100;
+  if (item.episodeCount && item.currentEpisode != null) {
+    return Math.min(100, Math.round(100 * item.currentEpisode / item.episodeCount));
   }
+  const estimated = item.estimatedHours;
+  if (estimated <= 0) return 0;
   return Math.min(100, Math.round((item.playedHours / estimated) * 100));
 }
 

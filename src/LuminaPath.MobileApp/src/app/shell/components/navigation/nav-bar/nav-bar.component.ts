@@ -34,6 +34,7 @@ export class NavBarComponent implements OnInit, OnDestroy {
   openMenu: 'media' | 'liveSessions' | 'notifications' | 'apps' | 'profile' | null = null;
   notifications: NotificationItem[] = [];
   notificationsLoading = false;
+  notificationsFailed = false;
   mediaMode: MediaModeOption;
   readonly mediaModes: MediaModeOption[];
   readonly liveSessions = this.liveSessionTracker.sessions;
@@ -49,6 +50,7 @@ export class NavBarComponent implements OnInit, OnDestroy {
       this.notificationsSub?.unsubscribe();
       this.notifications = [];
       this.notificationsLoading = false;
+      this.notificationsFailed = false;
       this.closeMenus();
       this.cdr.markForCheck();
     });
@@ -191,6 +193,7 @@ export class NavBarComponent implements OnInit, OnDestroy {
     }
 
     this.notificationsLoading = true;
+    this.notificationsFailed = false;
     this.notificationsSub?.unsubscribe();
     this.notificationsSub = this.notificationsService.load(forceRefresh).subscribe({
       next: (items) => {
@@ -199,7 +202,7 @@ export class NavBarComponent implements OnInit, OnDestroy {
         this.cdr.markForCheck();
       },
       error: () => {
-        this.notifications = [];
+        this.notificationsFailed = true;
         this.notificationsLoading = false;
         this.cdr.markForCheck();
       },

@@ -57,6 +57,11 @@ export const WeeklyScheduleStore = signalStore(
         }
       },
 
+      invalidateOverview(): void {
+        overviewRevision++;
+        patchState(store, { overviewRange: null, overviewLoading: false });
+      },
+
       async loadOverview(range: SessionWindow, refresh = false) {
         const revision = ++overviewRevision;
         if (!refresh && sessionWindowContains(store.overviewRange(), range)) {

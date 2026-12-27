@@ -1,6 +1,8 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, model, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ViewEncapsulation, computed, inject, input, model, output, signal } from '@angular/core';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { FormsModule } from '@angular/forms';
+import { addDays, toISODate } from 'src/app/shared/utils/date-helpers';
+import { ModalDirective } from 'src/app/shared/directives/modal.directive';
 import { IonButton, IonIcon } from '@ionic/angular/standalone';
 
 import {
@@ -42,13 +44,17 @@ type RecurrenceOption = { value: QuestRecurrence; label: string };
 @Component({
   selector: 'app-quest-detail-sheet',
   templateUrl: './quest-detail-sheet.component.html',
-  imports: [FormsModule, IonButton, IonIcon],
+  styleUrl: './quest-detail-sheet.component.scss',
+  encapsulation: ViewEncapsulation.None,
+  imports: [FormsModule, IonButton, IonIcon, ModalDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class QuestDetailSheetComponent {
   private sanitizer = inject(DomSanitizer);
 
   readonly quest = input.required<Quest>();
+  readonly busy = input(false);
+  readonly error = input('');
   readonly editDraft = model.required<QuestEditDraft | null>();
   readonly typeOptions = input<TypeOption[]>([]);
   readonly priorityOptions = input<PriorityOption[]>([]);
@@ -66,9 +72,6 @@ export class QuestDetailSheetComponent {
   readonly setSubtaskDraft = output<{ questId: number; value: string }>();
 
   readonly dismissed = output<void>();
-  readonly scheduleToday = output<Quest>();
-  readonly scheduleTomorrow = output<Quest>();
-  readonly clearDueDate = output<Quest>();
   readonly save = output<Quest>();
   readonly toggleSubtask = output<{ quest: Quest; subtask: QuestSubtask }>();
   readonly deleteSubtask = output<{ quest: Quest; subtask: QuestSubtask }>();
@@ -97,6 +100,10 @@ export class QuestDetailSheetComponent {
 
   protected toggleNotesEdit(): void {
     this.notesEditing.update((on) => !on);
+  }
+
+  protected setDue(days: number | null): void {
+    this.updateDraft('dueDate', days === null ? null : toISODate(addDays(new Date(), days)));
   }
 
   updateDraft<K extends keyof QuestEditDraft>(key: K, value: QuestEditDraft[K]): void {

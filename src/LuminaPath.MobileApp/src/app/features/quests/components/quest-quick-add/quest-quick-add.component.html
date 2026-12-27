@@ -1,4 +1,4 @@
-<section class="quick-add-card">
+<section class="quick-add-card" [attr.aria-busy]="pending()" [attr.inert]="pending() ? '' : null">
   <div class="quick-add-row">
     <input
       type="text"
@@ -6,7 +6,7 @@
       placeholder="Capture a quest"
       [(ngModel)]="quickAddTitle"
       (keydown.enter)="submit()" />
-    <ion-button (click)="submit()" aria-label="Add quest">
+    <ion-button (click)="submit()" aria-label="Add quest" [disabled]="pending() || !quickAddTitle.trim()">
       <ion-icon slot="icon-only" name="add-outline"></ion-icon>
     </ion-button>
   </div>
@@ -40,7 +40,7 @@
       </label>
       <label class="meta-chip">
         <ion-icon name="calendar-outline"></ion-icon>
-        <input type="date" [(ngModel)]="quickAddDue" />
+        <input type="date" [ngModel]="quickAddDue" (ngModelChange)="quickAddDue = $event || null" />
         @if (quickAddDue) {
           <button type="button" class="meta-chip-clear" aria-label="Clear due date" (click)="setDuePreset('none')">
             <ion-icon name="close-outline"></ion-icon>

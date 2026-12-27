@@ -40,15 +40,18 @@
 </ion-content>
 
 <ion-footer>
+  @if (sendError) {
+    <div class="ion-padding-horizontal" role="alert">{{ sendError }}</div>
+  }
   <ion-toolbar>
     <div class="chat-input-row">
       <ion-input
         [(ngModel)]="draft"
         placeholder="Type a message"
         (keydown.enter)="send()"
-        [disabled]="isSending || !!errorMessage">
+        [disabled]="isLoading || isSending || !!errorMessage">
       </ion-input>
-      <ion-button aria-label="Send message" (click)="send()" [disabled]="isSending || !draft.trim() || !!errorMessage">
+      <ion-button aria-label="Send message" (click)="send()" [disabled]="isLoading || isSending || !draft.trim() || !!errorMessage">
         <ion-icon slot="icon-only" name="send-outline"></ion-icon>
       </ion-button>
     </div>

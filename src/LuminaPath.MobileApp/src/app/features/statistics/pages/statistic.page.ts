@@ -11,7 +11,7 @@ import {
 // declare which icons they render, so the page is responsible for ensuring
 // every name used by any descendant template (including ones bound from
 // data like `StatMetric.icon` and `HealthFlag.icon`) is registered here.
-import { catchError, forkJoin, of } from 'rxjs';
+import { catchError, finalize, forkJoin, of, Subscription } from 'rxjs';
 
 import { MediaFilter } from 'src/app/core/entities/media-filter';
 import { AnimeService } from '../../anime/services/anime.service';
@@ -149,12 +149,26 @@ export class StatisticPage implements OnInit {
    */
   psnTrophyTotals: PsnTrophyTotals | null = null;
 
-  constructor() {
-    // Only the page's own "error" notice uses an icon here; sub-components
-    // register their own icons in their constructors.
+  private entered = false;
+  private dataRequest?: Subscription;
+  private trophiesRequest?: Subscription;
+  hasSnapshot = false;
+
+  ionViewWillEnter(): void {
+    if (this.entered) this.refreshPage();
+    this.entered = true;
+  }
+
+  ionViewWillLeave(): void {
+    this.dataRequest?.unsubscribe();
+    this.trophiesRequest?.unsubscribe();
   }
 
   ngOnInit(): void {
+    this.refreshPage();
+  }
+
+  private refreshPage(): void {
     this.loadStatistic();
     this.loadPsnTrophies();
   }
@@ -165,13 +179,14 @@ export class StatisticPage implements OnInit {
    * Failures are silent because PSN totals are nice-to-have, not blocking.
    */
   private loadPsnTrophies(event?: CustomEvent): void {
+    this.trophiesRequest?.unsubscribe();
     const cached = this.cache.get<PsnTrophyTotals>(PSN_TROPHY_CACHE_KEY);
     if (cached) {
       this.psnTrophyTotals = cached;
       if (!event && this.cache.isFresh(PSN_TROPHY_CACHE_KEY)) return;
     }
 
-    this.statisticService.getPsnTrophyTotals().subscribe({
+    this.trophiesRequest = this.statisticService.getPsnTrophyTotals().subscribe({
       next: (totals) => {
         this.psnTrophyTotals = totals;
         this.cache.set(PSN_TROPHY_CACHE_KEY, totals);
@@ -187,7 +202,9 @@ export class StatisticPage implements OnInit {
     });
   }
 
-  loadStatistic(event?: CustomEvent): void {
+  loadStatistic(event?: CustomEvent, force = false): void {
+    this.dataRequest?.unsubscribe();
+    this.errorMessage = '';
     // Pull-to-refresh should re-fetch the trophy totals too, otherwise
     // a user who just synced PSN won't see the new counts until they
     // navigate away and back.
@@ -195,28 +212,28 @@ export class StatisticPage implements OnInit {
     // Stale-while-revalidate: paint cached items immediately so repeat
     // visits don't flash skeletons across 13 sub-components.
     const cached = this.cache.get<StatisticSnapshot>(STATISTIC_CACHE_KEY);
+    this.hasSnapshot = !!cached;
     if (cached) {
       this.items = cached.items;
       this.releasePlanGames = cached.releasePlanGames;
       this.buildStatistics(cached.summary);
       this.isLoading = false;
-      if (!event && this.cache.isFresh(STATISTIC_CACHE_KEY)) {
+      if (!event && !force && this.cache.isFresh(STATISTIC_CACHE_KEY)) {
         return;
       }
     } else {
-      this.isLoading = !event;
+      this.isLoading = true;
     }
-    this.errorMessage = '';
 
     const filter = new MediaFilter();
     filter.MyMedia = true;
-    forkJoin({
+    this.dataRequest = forkJoin({
       summary: this.queries.summary().pipe(catchError(() => of(null))),
       games: collectMediaPages(this.gameService),
       animes: collectMediaPages(this.animeService, filter),
       movies: collectMediaPages(this.movieService, filter),
       series: collectMediaPages(this.seriesService, filter),
-    }).subscribe({
+    }).pipe(finalize(() => this.completeRefresh(event))).subscribe({
       next: ({ summary, games, animes, movies, series }) => {
         this.releasePlanGames = games.data ?? [];
         this.items = [
@@ -229,24 +246,16 @@ export class StatisticPage implements OnInit {
           summary, items: this.items,
           releasePlanGames: this.releasePlanGames,
         });
+        this.hasSnapshot = true;
         this.buildStatistics(summary);
         this.isLoading = false;
-        this.completeRefresh(event);
         this.cdr.markForCheck();
       },
       error: () => {
-        // Keep the cached paint if we had one; only wipe on a true cold
-        // error. Suppress the error text when cached data is still on
-        // screen — the OfflineBanner covers it and a second alarm reads
-        // as duplicate noise.
-        if (!cached) {
-          this.items = [];
-          this.releasePlanGames = [];
-          this.buildStatistics();
-          this.errorMessage = 'Statistic data could not be loaded.';
-        }
+        this.errorMessage = cached
+          ? 'Refresh failed. Showing your last saved statistics.'
+          : 'Statistics could not be loaded.';
         this.isLoading = false;
-        this.completeRefresh(event);
         this.cdr.markForCheck();
       },
     });

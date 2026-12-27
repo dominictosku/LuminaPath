@@ -1,4 +1,4 @@
-import { addDays, startOfDay, toISODate } from 'src/app/shared/utils/date-helpers';
+import { addDays, calendarDay, startOfDay, toISODate } from 'src/app/shared/utils/date-helpers';
 
 export type CalendarRecurrence = 'none' | 'daily' | 'weekly' | 'monthly';
 
@@ -143,7 +143,7 @@ export function materializedOccurrenceKey(item: ScheduledRecurringItem): string 
     return null;
   }
 
-  const occurrenceDate = validDate(item.seriesOccurrenceDate);
+  const occurrenceDate = item.seriesOccurrenceDate && validDate(calendarDay(item.seriesOccurrenceDate));
   if (occurrenceDate) {
     return dateKey(occurrenceDate);
   }
@@ -153,7 +153,7 @@ export function materializedOccurrenceKey(item: ScheduledRecurringItem): string 
     return dateKey(scheduledDate);
   }
 
-  const dueDate = validDate(item.dueDate);
+  const dueDate = item.dueDate && validDate(calendarDay(item.dueDate));
   return dueDate ? dateKey(dueDate) : null;
 }
 

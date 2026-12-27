@@ -95,6 +95,16 @@ describe('GamingSessionService', () => {
     req.flush(null);
   });
 
+  it('accepts deletion in another tab and invalidates stale reminders', () => {
+    let changes = 0;
+    service.changed$.subscribe(() => changes++);
+    let removed = false;
+    service.remove(3).subscribe(() => removed = true);
+    httpMock.expectOne(`${endpoint}/3`).flush(null, { status: 404, statusText: 'Not found' });
+    expect(removed).toBe(true);
+    expect(changes).toBe(1);
+  });
+
   it('forecast GETs /gamingsessions/forecast/{myGameId}', () => {
     let received: GameForecast | undefined;
     service.forecast(42).subscribe((value) => (received = value));

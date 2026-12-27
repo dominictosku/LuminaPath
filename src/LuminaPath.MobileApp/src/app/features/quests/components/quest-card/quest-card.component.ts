@@ -93,7 +93,7 @@ export class QuestCardComponent {
     const quest = this.quest();
     if (quest.completed) return false;
     const tomorrow = toISODate(addDays(startOfDay(new Date()), 1));
-    return quest.dueDate !== tomorrow;
+    return quest.dueDate?.slice(0, 10) !== tomorrow;
   });
   readonly canMoveToInbox = computed(
     () => !this.quest().completed && Boolean(this.quest().dueDate),

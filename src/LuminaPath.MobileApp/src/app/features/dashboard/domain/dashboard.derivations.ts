@@ -1,7 +1,8 @@
 import { GamingSession } from '../../planning/services/gaming-session.service';
 import { Quest, QuestBoardState } from '../../quests/services/quest-board.service';
 import { GameStatus, isGameBacklogStatus } from '../../library/models/library-status.model';
-import { addDays, startOfDay } from 'src/app/shared/utils/date-helpers';
+import { startOfDay, toISODate } from 'src/app/shared/utils/date-helpers';
+import { isDueByEndOfToday } from '../../quests/util/quest-due';
 
 import {
   DashboardActivityItem,
@@ -98,6 +99,7 @@ export function buildMetrics(input: MetricsInput): DashboardMetric[] {
 
 export type FocusInput = {
   sessions: GamingSession[];
+  sessionsUnavailable?: boolean;
   board: QuestBoardState | null;
   upcomingReleases: DashboardMediaItem[];
   backlogItems: DashboardMediaItem[];
@@ -106,34 +108,33 @@ export type FocusInput = {
 
 export function buildFocusItems(input: FocusInput): DashboardFocusItem[] {
   const now = input.now ?? new Date();
-  const today = startOfDay(now);
   const session = nextSession(input.sessions, now);
   const opens = openQuests(input.board);
-  const dueQuests = opens.filter(
-    (quest) => quest.dueDate && new Date(quest.dueDate) <= addDays(today, 1),
-  ).length;
+  const dueQuests = opens.filter(quest => isDueByEndOfToday(quest, now)).length;
   const nextRelease = input.upcomingReleases[0] ?? null;
   const backlogPick = input.backlogItems[0] ?? null;
 
   return [
     {
       route: ['/weekly-schedule'],
-      actionLabel: session ? 'View session' : 'Plan a session',
-      title: session?.gameName ?? 'Plan a session',
-      detail: session
-        ? `${formatShortDateTime(session.scheduledAt)} · ${Math.round(session.durationMinutes / 60 * 10) / 10}h`
+      queryParams: session ? { sessionId: session.id, date: toISODate(new Date(session.scheduledAt)) } : undefined,
+      actionLabel: session ? 'View session' : 'Open schedule',
+      title: input.sessionsUnavailable ? 'Open schedule' : session ? session.gameName || 'Gaming session' : 'Plan a session',
+      detail: input.sessionsUnavailable ? 'Sessions unavailable' : session
+        ? `${formatShortDateTime(session.scheduledAt)} · ${session.durationMinutes} min`
         : 'No gaming session scheduled in the next two weeks',
       icon: 'calendar-clear-outline',
       tone: 'blue',
     },
     {
       route: ['/quests'],
+      queryParams: dueQuests ? { filter: 'today' } : undefined,
       actionLabel: 'Open quests',
-      title: dueQuests
-        ? `${dueQuests} quest${dueQuests === 1 ? '' : 's'} need attention`
+      title: !input.board ? 'Open quests' : dueQuests
+        ? dueQuests === 1 ? '1 quest needs attention' : `${dueQuests} quests need attention`
         : 'Quest board is calm',
-      detail: dueQuests
-        ? 'Due today or already waiting'
+      detail: !input.board ? 'Quest counts unavailable' : dueQuests
+        ? 'Due today or overdue'
         : `${opens.length} open quest${opens.length === 1 ? '' : 's'}`,
       icon: dueQuests ? 'alert-circle-outline' : 'checkbox-outline',
       tone: dueQuests ? 'amber' : 'green',
@@ -143,8 +144,8 @@ export function buildFocusItems(input: FocusInput): DashboardFocusItem[] {
       actionLabel: nextRelease ? 'View release' : 'Explore releases',
       title: nextRelease?.name ?? 'No upcoming release',
       detail: nextRelease
-        ? `${daysUntil(nextRelease)} · ${nextRelease.kind}`
-        : 'Nothing dated in the loaded catalog',
+        ? `${daysUntil(nextRelease, now)} · ${nextRelease.kind}`
+        : 'Explore the release calendar',
       icon: 'sparkles-outline',
       tone: 'rose',
     },
@@ -179,7 +180,7 @@ export function buildActivityItems(input: ActivityInput): DashboardActivityItem[
 
   if (session) {
     items.push({
-      title: session.gameName ?? 'Generic gaming time',
+      title: session.gameName || 'Gaming session',
       detail: `Session ${formatShortDateTime(session.scheduledAt)}`,
       icon: 'time-outline',
     });
@@ -196,7 +197,7 @@ export function buildActivityItems(input: ActivityInput): DashboardActivityItem[
   for (const release of input.upcomingReleases.slice(0, 2)) {
     items.push({
       title: release.name,
-      detail: `Releases ${daysUntil(release)} · ${release.kind}`,
+      detail: `Releases ${daysUntil(release, now)} · ${release.kind}`,
       icon: 'calendar-clear-outline',
     });
   }

@@ -100,7 +100,7 @@ export function formatTimeRange(startAt: string, endAt: string): string {
   if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
     return '';
   }
-  return `${formatTime(start)} - ${formatTime(end)}`;
+  return `${timeLabelFromMinutes(minutesSinceDayStart(start))}–${timeLabelFromMinutes(minutesSinceDayStart(end))}`;
 }
 
 export function eventTop(startAt: string): number {
@@ -147,11 +147,4 @@ export function layoutOverlappingBlocks<T extends WeekScheduleBlock>(blocks: T[]
   }
 
   return sorted;
-}
-
-function formatTime(date: Date): string {
-  return new Intl.DateTimeFormat('en', {
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(date);
 }

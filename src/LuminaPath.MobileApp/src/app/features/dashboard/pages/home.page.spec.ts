@@ -273,5 +273,32 @@ describe('HomePage', () => {
     expect(component.games).toEqual([ownedGame]);
     expect(component.releasePlanGames).toEqual([]);
     expect(component.errorMessage).toBe('');
+    expect(component.partialError).toContain('release calendar');
+  });
+
+  it('does not cache an unavailable quest board as an empty one', async () => {
+    questBoardService.getBoard.mockRejectedValueOnce(new Error('offline'));
+    fixture.detectChanges();
+    await flushMicrotasks();
+    expect(component.focusItems[1].detail).toBe('Quest counts unavailable');
+    component.loadDashboard();
+    await flushMicrotasks();
+    expect(questBoardService.getBoard).toHaveBeenCalledTimes(2);
+    expect(component.partialError).toBe('');
+    expect(component.focusItems[1].detail).toBe('0 open quests');
+  });
+
+  it('counts all active titles and leaves completed and dropped items out of remaining time', async () => {
+    const games = Array.from({ length: 6 }, (_, id) => ({ id, name: 'Game ' + id, playtime: 5, myGames: { status: 2 } }));
+    gameService.getAll.mockReturnValue(of(pageOf(games as never[])));
+    movieService.getAll.mockReturnValue(of(pageOf([
+      { id: 7, name: 'Completed', expectedWatchTimeMinutes: 180, myMovies: { status: 3 } },
+      { id: 8, name: 'Dropped', myMovies: { status: 4 } },
+    ] as never[])));
+    fixture.detectChanges();
+    await flushMicrotasks();
+    expect(component.playingItems.length).toBe(4);
+    expect(component.metrics[1].value).toBe('6');
+    expect(component.metrics[3].value).toBe('30h');
   });
 });

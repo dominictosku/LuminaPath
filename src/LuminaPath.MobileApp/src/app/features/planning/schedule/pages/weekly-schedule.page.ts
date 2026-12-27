@@ -1,6 +1,9 @@
 import { WeeklyScheduleDraftService } from '../services/weekly-schedule-draft.service';
 import { WeeklyScheduleStore } from '../state/weekly-schedule.store';
-import { AfterViewInit, ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, ViewChild, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, Injector, ViewChild, afterNextRender, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, ParamMap, Router } from '@angular/router';
+import { calendarDay } from 'src/app/shared/utils/date-helpers';
 import { IonContent, IonIcon, IonSpinner } from '@ionic/angular/standalone';
 import { firstValueFrom } from 'rxjs';
 
@@ -32,6 +35,7 @@ import {
   eventHeight,
   eventTop,
   formatTimeRange,
+  layoutOverlappingBlocks,
   minutesSinceDayStart,
   shiftWeek,
   startOfWeek,
@@ -41,7 +45,6 @@ import {
 import {
   buildWeeklyScheduleBlocksByDay,
   folderColor as scheduleFolderColor,
-  isScheduledQuest,
   type WeeklyScheduleCalendarGroupId,
 } from '../domain/weekly-schedule.builder';
 import {
@@ -79,7 +82,7 @@ type CalendarGroupId = WeeklyScheduleCalendarGroupId;
 type ScheduleViewMode = 'planner' | 'overview';
 type ScheduleLoadOptions = {
   autoScrollCalendar?: boolean;
-  restoreCalendarScrollTop?: number;
+  restoreScroll?: { top: number; left: number };
   refresh?: boolean;
 };
 
@@ -98,7 +101,10 @@ type ScheduleLoadOptions = {
     WeeklyScheduleSidebarComponent,
   ],
 })
-export class WeeklySchedulePage implements AfterViewInit {
+export class WeeklySchedulePage {
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly injector = inject(Injector);
   private readonly drafts = inject(WeeklyScheduleDraftService);
   private questService = inject(QuestBoardService);
   private sessionService = inject(GamingSessionService);
@@ -132,6 +138,10 @@ export class WeeklySchedulePage implements AfterViewInit {
   protected overviewTitle = '';
   protected overviewDays: PlanningCalendarDay[] = [];
   protected errorMessage = '';
+  protected weekError = '';
+  protected overviewError = '';
+  protected sidebarOpen = false;
+  protected questCount = 0;
   protected questSearch = '';
   protected gameSearch = '';
   protected draft: QuestScheduleDraft | null = null;
@@ -147,45 +157,103 @@ export class WeeklySchedulePage implements AfterViewInit {
   };
 
   private readonly defaultCalendarStartMinutes = 6 * 60;
-  private calendarAutoScrollQueued = false;
+  private focusDay = new Date();
+  private linkedSessionId: number | null = null;
+  private active = false;
   protected blocksByDay = new Map<string, WeekScheduleBlock[]>();
 
   @ViewChild('calendarScroll') private calendarScroll?: ElementRef<HTMLElement>;
 
+  constructor() {
+    // An in-page reminder changes only the query string, so Ionic doesn't
+    // call ionViewWillEnter again.
+    this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe(params => {
+      if (!this.active) return;
+      if (this.readSessionLink(params)) {
+        void this.load({ autoScrollCalendar: true, refresh: true });
+      } else if (this.linkedSessionId !== null) {
+        this.linkedSessionId = null;
+        this.closeSessionDraft();
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  private readSessionLink(params: ParamMap): boolean {
+    const id = Number(params.get('sessionId'));
+    const date = params.get('date') ?? '';
+    const day = calendarDay(date);
+    if (!Number.isSafeInteger(id) || id <= 0 || dateKey(day) !== date) return false;
+    this.linkedSessionId = id;
+    this.viewMode = 'planner';
+    this.focusDay = day;
+    this.weekAnchor = startOfWeek(day);
+    this.groupVisibility.sessions = true;
+    return true;
+  }
+
   async ionViewWillEnter(): Promise<void> {
+    this.active = true;
+    this.readSessionLink(this.route.snapshot.queryParamMap);
     await this.load({ autoScrollCalendar: true, refresh: true });
   }
 
-  ngAfterViewInit(): void {
-    this.queueCalendarAutoScroll();
+  ionViewWillLeave(): void {
+    this.active = false;
+    this.linkedSessionId = null;
+    this.closeSlotActions();
+    this.closeDraft();
+    this.closeSessionDraft();
+    this.clearSelection();
+    this.drag.endDrag();
+  }
+
+  protected retryLoad(): void {
+    void this.load({ autoScrollCalendar: true, refresh: true });
   }
 
   protected async load(options: ScheduleLoadOptions = {}): Promise<void> {
     this.errorMessage = '';
-    if (options.refresh) void this.refreshOverviewCalendar(true);
+    this.weekError = '';
+    this.title = weekTitle(this.weekAnchor);
+    if (options.refresh) {
+      this.store.invalidateOverview();
+      if (this.viewMode === 'overview') void this.refreshOverviewCalendar();
+    }
     try {
       if (!await this.store.loadWeek(weekSessionWindow(this.weekAnchor), options.refresh)) return;
       this.rebuildCalendar();
-      this.buildOverviewCalendar();
-      if (options.restoreCalendarScrollTop !== undefined) {
-        this.queueCalendarScrollRestore(options.restoreCalendarScrollTop);
+      if (this.viewMode === 'overview') this.buildOverviewCalendar();
+      if (this.linkedSessionId !== null && this.active) {
+        const session = this.store.sessions().find(item => item.id === this.linkedSessionId);
+        if (session) {
+          this.focusDay = new Date(session.scheduledAt);
+          this.openSessionById(session.id);
+        } else {
+          this.errorMessage = 'This session is no longer scheduled for that week.';
+          this.sessionService.invalidate();
+          this.clearSessionLink();
+        }
       }
-      if (options.autoScrollCalendar) this.queueCalendarAutoScroll();
+      if (options.restoreScroll) this.queueCalendarScroll(options.restoreScroll);
+      if (options.autoScrollCalendar) this.queueCalendarScroll();
     } catch {
-      this.errorMessage = 'Weekly schedule could not be loaded.';
+      this.weekError = 'Weekly schedule could not be loaded.';
     } finally {
       this.cdr.markForCheck();
     }
   }
 
   protected async shift(direction: -1 | 1): Promise<void> {
-    const scrollTop = this.calendarScroll?.nativeElement.scrollTop ?? 0;
+    const scroll = this.calendarScroll?.nativeElement;
     this.weekAnchor = shiftWeek(this.weekAnchor, direction);
-    await this.load({ restoreCalendarScrollTop: scrollTop });
+    this.focusDay = this.weekAnchor;
+    await this.load({ restoreScroll: { top: scroll?.scrollTop ?? 0, left: scroll?.scrollLeft ?? 0 } });
   }
 
   protected async today(): Promise<void> {
-    this.weekAnchor = startOfWeek(new Date());
+    this.focusDay = new Date();
+    this.weekAnchor = startOfWeek(this.focusDay);
     await this.load({ autoScrollCalendar: true });
   }
 
@@ -195,10 +263,11 @@ export class WeeklySchedulePage implements AfterViewInit {
     }
 
     this.viewMode = mode;
+    this.errorMessage = '';
     if (mode === 'planner') {
-      this.queueCalendarAutoScroll();
-    }
-    if (mode === 'overview' && this.overviewDays.length === 0) {
+      await this.showPlannerDate(this.overviewAnchor);
+    } else {
+      this.overviewAnchor = this.focusDay;
       await this.refreshOverviewCalendar();
     }
   }
@@ -224,12 +293,17 @@ export class WeeklySchedulePage implements AfterViewInit {
 
   protected async openPlannerDay(day: PlanningCalendarDay): Promise<void> {
     this.viewMode = 'planner';
-    const nextAnchor = startOfWeek(day.date);
+    await this.showPlannerDate(day.date);
+  }
+
+  private async showPlannerDate(date: Date): Promise<void> {
+    this.focusDay = date;
+    const nextAnchor = startOfWeek(date);
     const sameWeek = dateKey(nextAnchor) === dateKey(startOfWeek(this.weekAnchor));
     this.weekAnchor = nextAnchor;
-    if (sameWeek) {
+    if (sameWeek && !this.weekError && !this.isLoading) {
       this.rebuildCalendar();
-      this.queueCalendarAutoScroll();
+      this.queueCalendarScroll();
       this.cdr.markForCheck();
       return;
     }
@@ -254,7 +328,9 @@ export class WeeklySchedulePage implements AfterViewInit {
       return;
     }
 
-    await this.openPlannerDay(day);
+    if (event.kind === 'release') {
+      void this.router.navigate(['/library'], { queryParams: { mediaKind: 'games', mediaId: event.sourceId } });
+    }
   }
 
   protected toggleGroup(group: CalendarGroupId): void {
@@ -270,7 +346,7 @@ export class WeeklySchedulePage implements AfterViewInit {
       {
         id: 'quests',
         label: 'Scheduled quests',
-        count: this.store.quests().filter(isScheduledQuest).length,
+        count: this.questCount,
         color: '#7c3aed',
         icon: 'sparkles-outline',
       },
@@ -308,6 +384,7 @@ export class WeeklySchedulePage implements AfterViewInit {
   }
 
   protected openSlotActions(day: WeekScheduleDay, minutes: number): void {
+    this.errorMessage = '';
     const selectedQuest = this.pendingQuestId == null
       ? null
       : this.store.quests().find((quest) => quest.id === this.pendingQuestId) ?? null;
@@ -333,7 +410,6 @@ export class WeeklySchedulePage implements AfterViewInit {
     const { day, minutes, quest } = this.slotActionDraft;
     this.slotActionDraft = null;
     if (quest) {
-      this.pendingQuestId = null;
       await this.scheduleQuestAt(quest, day.date, minutes);
       return;
     }
@@ -367,6 +443,16 @@ export class WeeklySchedulePage implements AfterViewInit {
   protected closeSessionDraft(): void {
     this.sessionDraft = null;
     this.sessionDraftError = '';
+    this.clearSessionLink();
+  }
+
+  private clearSessionLink(): void {
+    if (!this.linkedSessionId) return;
+    this.linkedSessionId = null;
+    void this.router.navigate([], {
+      relativeTo: this.route, queryParams: { sessionId: null, date: null },
+      queryParamsHandling: 'merge', replaceUrl: true,
+    });
   }
 
   protected async saveDraft(): Promise<void> {
@@ -388,6 +474,10 @@ export class WeeklySchedulePage implements AfterViewInit {
     try {
       const result = await this.drafts.saveQuest(this.draft, range);
       if (result) {
+        if (this.draft?.mode === 'create') {
+          this.clearSelection();
+          this.groupVisibility.quests = true;
+        }
         this.applyQuestMutation(result);
       }
       this.closeDraft();
@@ -419,10 +509,11 @@ export class WeeklySchedulePage implements AfterViewInit {
 
   protected async deleteDraftQuest(): Promise<void> {
     if (!this.draft || this.draft.mode !== 'edit' || this.draft.questId == null || this.isSaving) return;
+    const id = this.draft.questId;
     this.isSaving = true;
     try {
-      await this.questService.deleteQuest(this.draft.questId);
-      this.removeQuest(this.draft.questId);
+      await this.questService.deleteQuest(id);
+      this.removeQuest(id);
       this.closeDraft();
     } catch {
       this.draftError = 'Quest could not be deleted.';
@@ -488,19 +579,23 @@ export class WeeklySchedulePage implements AfterViewInit {
     this.sessionDraftError = '';
   }
 
-  protected async saveSessionDraft(): Promise<void> {
+  protected async saveSessionDraft(toggleComplete = false): Promise<void> {
     if (!this.sessionDraft || this.isSaving) return;
-    const draft = this.sessionDraft;
+    const draft = { ...this.sessionDraft };
+    if (toggleComplete) draft.completed = !draft.completed;
 
     const scheduledAt = combineDateTime(draft.scheduledDate, draft.startTime);
-    if (!scheduledAt || draft.durationMinutes <= 0) {
-      this.sessionDraftError = 'Pick a valid date, time, and duration.';
+    if (!scheduledAt || !Number.isInteger(draft.durationMinutes) || draft.durationMinutes <= 0) {
+      this.sessionDraftError = 'Enter a valid date, time and a duration in whole minutes.';
       return;
     }
 
     const session = this.store.sessions().find((item) => item.id === draft.sessionId)
       ?? this.store.overviewSessions().find((item) => item.id === draft.sessionId);
-    if (!session) return;
+    if (!session) {
+      this.sessionDraftError = 'This session is no longer on the schedule.';
+      return;
+    }
 
     this.isSaving = true;
     this.sessionDraftError = '';
@@ -508,18 +603,18 @@ export class WeeklySchedulePage implements AfterViewInit {
       const updated = await this.drafts.saveSession(session, draft, scheduledAt);
       this.upsertSession(updated);
       this.closeSessionDraft();
-    } catch {
-      this.sessionDraftError = 'Gaming session could not be saved.';
+    } catch (error) {
+      if (isMissing(error)) {
+        this.removeSession(session.id);
+        this.closeSessionDraft();
+        this.errorMessage = 'This session is no longer on the schedule.';
+      } else {
+        this.sessionDraftError = 'Gaming session could not be saved.';
+      }
     } finally {
       this.isSaving = false;
       this.cdr.markForCheck();
     }
-  }
-
-  protected async toggleSessionDraftComplete(): Promise<void> {
-    if (!this.sessionDraft || this.isSaving) return;
-    this.sessionDraft.completed = !this.sessionDraft.completed;
-    await this.saveSessionDraft();
   }
 
   protected async deleteSessionDraft(): Promise<void> {
@@ -539,6 +634,7 @@ export class WeeklySchedulePage implements AfterViewInit {
   }
 
   protected selectGameForNextSlot(game: LibraryGameOption): void {
+    this.sidebarOpen = false;
     this.pendingGameId = this.pendingGameId === game.myGameId ? null : game.myGameId;
     if (this.pendingGameId !== null) {
       this.pendingQuestId = null;
@@ -546,10 +642,21 @@ export class WeeklySchedulePage implements AfterViewInit {
   }
 
   protected selectQuestForNextSlot(quest: Quest): void {
+    this.sidebarOpen = false;
     this.pendingQuestId = this.pendingQuestId === quest.id ? null : quest.id;
     if (this.pendingQuestId !== null) {
       this.pendingGameId = null;
     }
+  }
+
+  protected get selectedName(): string | undefined {
+    if (this.pendingGameId !== null) return this.store.games().find(item => item.myGameId === this.pendingGameId)?.gameName;
+    if (this.pendingQuestId !== null) return this.store.quests().find(item => item.id === this.pendingQuestId)?.title;
+    return undefined;
+  }
+
+  protected clearSelection(): void {
+    this.pendingQuestId = this.pendingGameId = null;
   }
 
   protected dragQuest(event: DragEvent, quest: Quest): void {
@@ -675,13 +782,19 @@ export class WeeklySchedulePage implements AfterViewInit {
   private rebuildCalendar(): void {
     this.weekDays = buildWeekDays(this.weekAnchor);
     this.title = weekTitle(this.weekAnchor);
-    this.blocksByDay = buildWeeklyScheduleBlocksByDay({
+    const blocks = buildWeeklyScheduleBlocksByDay({
       days: this.weekDays,
       quests: this.store.quests(),
       sessions: this.store.sessions(),
       folders: this.store.folders(),
-      groupVisibility: this.groupVisibility,
+      groupVisibility: { quests: true, sessions: this.groupVisibility.sessions },
     });
+    this.questCount = 0;
+    for (const [day, entries] of blocks) {
+      this.questCount += entries.filter(item => item.kind === 'quest').length;
+      if (!this.groupVisibility.quests) blocks.set(day, layoutOverlappingBlocks(entries.filter(item => item.kind === 'session')));
+    }
+    this.blocksByDay = blocks;
   }
 
   private buildOverviewCalendar(): void {
@@ -697,12 +810,12 @@ export class WeeklySchedulePage implements AfterViewInit {
   }
 
   private async refreshOverviewCalendar(refresh = false): Promise<void> {
-    this.errorMessage = '';
+    this.overviewError = '';
     try {
       const range = overviewSessionWindow(this.overviewMode, this.overviewAnchor);
       if (await this.store.loadOverview(range, refresh)) this.buildOverviewCalendar();
     } catch {
-      this.errorMessage = 'Calendar sessions could not be loaded.';
+      this.overviewError = 'Calendar overview could not be loaded.';
     } finally {
       this.cdr.markForCheck();
     }
@@ -798,6 +911,7 @@ export class WeeklySchedulePage implements AfterViewInit {
   }
 
   private async scheduleQuestAt(quest: Quest, day: Date, minutes: number): Promise<void> {
+    this.errorMessage = '';
     const start = dateAtMinutes(day, minutes);
     const end = new Date(start);
     end.setMinutes(start.getMinutes() + clampedDuration(minutes, questDurationMinutes(quest)));
@@ -814,6 +928,8 @@ export class WeeklySchedulePage implements AfterViewInit {
         scheduledEndAt: end.toISOString(),
         editScope: 'occurrence',
       });
+      if (this.pendingQuestId === quest.id) this.pendingQuestId = null;
+      this.groupVisibility.quests = true;
       this.applyQuestMutation(result);
     } catch {
       this.store.upsertQuest(quest);
@@ -833,6 +949,7 @@ export class WeeklySchedulePage implements AfterViewInit {
   }
 
   private async createSessionAt(myGameId: number | null, day: Date, minutes: number): Promise<void> {
+    this.errorMessage = '';
     const start = dateAtMinutes(day, minutes);
     const durationMinutes = clampedDuration(minutes, 90);
     try {
@@ -843,6 +960,8 @@ export class WeeklySchedulePage implements AfterViewInit {
         completed: false,
         notes: null,
       }));
+      if (this.pendingGameId === myGameId) this.pendingGameId = null;
+      this.groupVisibility.sessions = true;
       this.upsertSession(created);
     } catch {
       this.errorMessage = 'Gaming session could not be planned.';
@@ -870,11 +989,14 @@ export class WeeklySchedulePage implements AfterViewInit {
         notes: session.notes,
       }));
       this.upsertSession(updated);
-    } catch {
-      this.store.upsertSession(session, weekSessionWindow(this.weekAnchor));
-      this.rebuildCalendar();
-      this.buildOverviewCalendar();
-      this.errorMessage = 'Gaming session could not be rescheduled.';
+    } catch (error) {
+      if (isMissing(error)) {
+        this.removeSession(session.id);
+        this.errorMessage = 'This session is no longer on the schedule.';
+      } else {
+        this.upsertSession(session);
+        this.errorMessage = 'Gaming session could not be rescheduled.';
+      }
     } finally {
       this.cdr.markForCheck();
     }
@@ -893,6 +1015,7 @@ export class WeeklySchedulePage implements AfterViewInit {
   }
 
   private removeQuest(questId: number): void {
+    if (this.pendingQuestId === questId) this.pendingQuestId = null;
     this.store.removeQuest(questId);
     this.refreshViews();
   }
@@ -909,43 +1032,31 @@ export class WeeklySchedulePage implements AfterViewInit {
 
   private refreshViews(): void {
     this.rebuildCalendar();
-    this.buildOverviewCalendar();
+    if (this.viewMode === 'overview') this.buildOverviewCalendar();
     this.cdr.markForCheck();
   }
 
-  private queueCalendarAutoScroll(): void {
-    if (this.calendarAutoScrollQueued) {
-      return;
-    }
-
-    this.calendarAutoScrollQueued = true;
-    setTimeout(() => {
-      this.calendarAutoScrollQueued = false;
-      this.scrollCalendarToHelpfulTime();
-    });
-  }
-
-  private queueCalendarScrollRestore(scrollTop: number): void {
-    setTimeout(() => {
+  /** A load swaps the grid for a spinner. Wait for the new columns to exist
+   * before restoring the viewport or centring a selected day. */
+  private queueCalendarScroll(restore?: { top: number; left: number }): void {
+    afterNextRender(() => {
       const scroller = this.calendarScroll?.nativeElement;
-      if (!scroller || this.isLoading || this.viewMode !== 'planner') {
+      if (!scroller || this.isLoading || this.viewMode !== 'planner') return;
+      if (restore) {
+        scroller.scrollTop = restore.top;
+        scroller.scrollLeft = restore.left;
         return;
       }
 
-      const maxScrollTop = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
-      scroller.scrollTop = Math.min(Math.max(0, scrollTop), maxScrollTop);
-    });
-  }
-
-  private scrollCalendarToHelpfulTime(): void {
-    const scroller = this.calendarScroll?.nativeElement;
-    if (!scroller || this.isLoading || this.viewMode !== 'planner') {
-      return;
-    }
-
-    const targetTop = this.slotTop(this.calendarScrollTargetMinutes());
-    const maxScrollTop = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
-    scroller.scrollTop = Math.min(Math.max(0, targetTop), maxScrollTop);
+      const index = this.weekDays.findIndex(day => day.key === dateKey(this.focusDay));
+      const gutter = scroller.querySelector<HTMLElement>('.time-gutter')?.offsetWidth ?? 0;
+      const dayWidth = (scroller.scrollWidth - gutter) / this.weekDays.length;
+      scroller.scrollLeft = Math.max(0, (index + .5) * dayWidth - (scroller.clientWidth - gutter) / 2);
+      const minutes = this.linkedSessionId
+        ? Math.max(0, minutesSinceDayStart(this.focusDay) - 60)
+        : this.calendarScrollTargetMinutes();
+      scroller.scrollTop = this.slotTop(minutes);
+    }, { injector: this.injector });
   }
 
   private calendarScrollTargetMinutes(): number {
@@ -960,7 +1071,7 @@ export class WeeklySchedulePage implements AfterViewInit {
     const latestUsefulStart = WEEK_END_HOUR * 60 - SLOT_MINUTES;
     const currentMinutes = minutesSinceDayStart(new Date());
     return Math.min(
-      Math.max(fallbackStartMinutes, currentMinutes - leadMinutes),
+      Math.max(visibleStartMinutes, currentMinutes - leadMinutes),
       latestUsefulStart,
     );
   }
@@ -970,4 +1081,8 @@ export class WeeklySchedulePage implements AfterViewInit {
       .formatToParts(new Date())
       .find((part) => part.type === 'timeZoneName')?.value ?? 'Local';
   }
+}
+
+function isMissing(error: unknown): boolean {
+  return !!error && typeof error === 'object' && 'status' in error && error.status === 404;
 }

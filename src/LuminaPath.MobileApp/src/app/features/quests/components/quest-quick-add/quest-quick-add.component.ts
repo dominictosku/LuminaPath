@@ -53,6 +53,7 @@ export class QuestQuickAddComponent {
   readonly skills = input<QuestSkill[]>([]);
   /** Parent-driven pre-fill. Pass a new reference to apply (see type docs). */
   readonly preset = input<QuestQuickAddPreset | null>(null);
+  readonly pending = input(false);
 
   // Form state two-way bound so the parent can persist preferences across sessions.
   readonly quickAddType = model<QuestType>('sub');
@@ -85,14 +86,14 @@ export class QuestQuickAddComponent {
 
   submit(): void {
     const title = this.quickAddTitle.trim();
-    if (!title) return;
+    if (!title || this.pending()) return;
 
     this.submitQuest.emit({
       title,
       type: this.quickAddType(),
       priority: this.quickAddPriority(),
       recurrence: this.quickAddRecurrence(),
-      dueDate: this.quickAddDue,
+      dueDate: this.quickAddDue || null,
       myGameId: this.quickAddGameId,
       skillId: this.quickAddSkillId,
     });

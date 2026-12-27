@@ -506,6 +506,12 @@ ion-segment-button ion-badge {
   background: var(--surface-solid);
 }
 
+.chat-modal__composer [role=alert] {
+  grid-column: 1 / -1;
+  color: var(--app-danger);
+  font-size: .875rem;
+}
+
 .chat-modal__composer ion-input {
   min-height: 46px;
   --background: var(--friends-bg);

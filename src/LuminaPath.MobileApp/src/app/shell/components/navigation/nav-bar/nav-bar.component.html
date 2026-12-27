@@ -117,13 +117,13 @@
                 <span>Notifications</span>
                 @if (notifications.length) {
                   <strong>{{ notifications.length }} new</strong>
-                } @else {
+                } @else if (!notificationsLoading && !notificationsFailed) {
                   <strong>All clear</strong>
                 }
               </div>
               @for (item of notifications; track trackByNotification($index, item)) {
                 <a
-                  [routerLink]="item.link"
+                  [routerLink]="item.link" [queryParams]="item.queryParams"
                   class="notification-item"
                   (click)="closeMenus()">
                   <ion-icon [name]="item.icon"></ion-icon>
@@ -133,7 +133,12 @@
                   </span>
                 </a>
               }
-              @if (!notifications.length && !notificationsLoading) {
+              @if (notificationsFailed) {
+                <div class="notification-empty" role="alert">
+                  <ion-icon name="alert-circle-outline"></ion-icon>
+                  <span>Couldn’t check for updates.</span>
+                </div>
+              } @else if (!notifications.length && !notificationsLoading) {
                 <div class="notification-empty">
                   <ion-icon name="checkmark-circle-outline"></ion-icon>
                   <span>You're all caught up.</span>

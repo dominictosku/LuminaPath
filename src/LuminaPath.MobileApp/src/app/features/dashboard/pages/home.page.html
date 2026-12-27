@@ -14,16 +14,21 @@
       </div>
     </header>
 
-    @if (errorMessage) {
+    @if (errorMessage || partialError) {
       <section class="notice dash-cell--wide" role="alert">
         <ion-icon name="alert-circle-outline" aria-hidden="true"></ion-icon>
-        <span>{{ errorMessage }}</span>
-        <button type="button" (click)="loadDashboard()">Try again</button>
+        <span>{{ errorMessage || partialError }}</span>
+        <button type="button" (click)="loadDashboard(undefined, true)">Try again</button>
       </section>
     }
 
-    @if (!isLoading) {
-      @if (actionMessage) { <div class="notice notice--success dash-cell--wide" role="status">{{ actionMessage }}</div> }
+    @if (hasData) {
+      @if (actionMessage) {
+        <div class="notice dash-cell--wide" [class.notice--success]="!actionFailed" role="status">
+          <span>{{ actionMessage }}</span>
+          <button type="button" (click)="actionMessage = ''" aria-label="Dismiss message">Dismiss</button>
+        </div>
+      }
       <app-dashboard-hero class="dash-cell dash-cell--main"
         [featuredItem]="featuredItem" [heroProgress]="heroProgress">
       </app-dashboard-hero>
@@ -41,13 +46,15 @@
       <app-dashboard-activity class="dash-cell dash-cell--side" [items]="activityItems"></app-dashboard-activity>
       <app-dashboard-releases class="dash-cell dash-cell--half" [items]="upcomingReleases"></app-dashboard-releases>
       <app-dashboard-backlog class="dash-cell dash-cell--half" [items]="backlogItems"></app-dashboard-backlog>
-    } @else {
+    } @else if (isLoading) {
       <div class="loading-state dash-cell--wide" role="status">
         Loading your library and plans…
       </div>
     }
 
-    <app-release-calendar class="dash-cell dash-cell--wide dashboard-release-calendar"
-      [games]="releasePlanGames" [isLoading]="isLoading"></app-release-calendar>
+    @if (hasData) {
+      <app-release-calendar class="dash-cell dash-cell--wide dashboard-release-calendar"
+        [games]="releasePlanGames" [isLoading]="isLoading"></app-release-calendar>
+    }
   </main>
 </ion-content>

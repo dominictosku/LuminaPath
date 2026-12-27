@@ -65,6 +65,7 @@ export class ChatPage implements OnInit, OnDestroy, AfterViewChecked {
   draft = '';
   isLoading = true;
   errorMessage = '';
+  sendError = '';
   isSending = false;
 
   private shouldScroll = false;
@@ -116,16 +117,16 @@ export class ChatPage implements OnInit, OnDestroy, AfterViewChecked {
 
   async send(): Promise<void> {
     const content = this.draft.trim();
-    if (!content || this.isSending) return;
+    if (!content || this.isSending || this.isLoading || this.errorMessage) return;
+    this.sendError = '';
     this.isSending = true;
     try {
       const result = await sendDirectMessageWithFallback(this.hub, this.messagesService, this.otherUserId, content);
-      if (!result.viaHub && result.message) {
-        this.appendIfNew(result.message);
-      }
-      this.draft = '';
+      if (this.destroyed) return;
+      if (result.message) this.onIncoming(result.message);
+      if (this.draft.trim() === content) this.draft = '';
     } catch {
-      this.errorMessage = 'Failed to send message.';
+      this.sendError = 'Message not sent. Try sending again.';
     } finally {
       this.isSending = false;
       this.cdr.markForCheck();

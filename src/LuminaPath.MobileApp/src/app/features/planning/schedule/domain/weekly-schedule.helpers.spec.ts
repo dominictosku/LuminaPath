@@ -57,9 +57,9 @@ describe('weekly schedule helpers', () => {
   it('formats useful labels for the week and time range', () => {
     expect(weekTitle(new Date(2026, 5, 7))).toBe('Jun 1 - 7, 2026');
     expect(formatTimeRange(
-      new Date(2026, 5, 2, 8, 0).toISOString(),
-      new Date(2026, 5, 2, 9, 30).toISOString(),
-    )).toContain('09:30');
+      new Date(2026, 5, 2, 23, 0).toISOString(),
+      new Date(2026, 5, 3, 0, 0).toISOString(),
+    )).toBe('23:00–00:00');
   });
 });
 

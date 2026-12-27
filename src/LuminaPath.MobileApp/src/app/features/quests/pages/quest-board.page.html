@@ -2,6 +2,15 @@
   <main class="quest-page">
     <h1 class="quest-title">Quests</h1>
 
+    @if (store.errorMessage()) {
+      <div class="quest-notice" role="alert">
+        <span>{{ store.errorMessage() }}</span>
+        <button type="button" (click)="store.load()">Try again</button>
+      </div>
+    } @else if (store.isLoading() && !store.hasBoard()) {
+      <div class="quest-notice" role="status">Loading quests…</div>
+    }
+
     <section class="mode-panel">
       <ion-segment [ngModel]="store.mode()" (ngModelChange)="store.setMode($event)">
         <ion-segment-button value="overview">
@@ -19,17 +28,18 @@
       </ion-segment>
     </section>
 
-    @switch (store.mode()) {
-      @case ('quests') {
-        <app-quest-list-view />
-      }
-      @case ('overview') {
-        <app-quest-folders-view />
-      }
-      @default {
-        <!-- 'skills' and 'tree' share one component (keeps the deferred
-             3D tree mounted while switching between the two tabs). -->
-        <app-quest-skills-view />
+    @if (store.hasBoard()) {
+      @switch (store.mode()) {
+        @case ('quests') {
+          <app-quest-list-view />
+        }
+        @case ('overview') {
+          <app-quest-folders-view />
+        }
+        @default {
+          <!-- Keep the deferred 3D tree mounted while switching between the two tabs. -->
+          <app-quest-skills-view />
+        }
       }
     }
   </main>
@@ -37,6 +47,8 @@
   @if (store.selectedQuest(); as quest) {
     <app-quest-detail-sheet
       [quest]="quest"
+      [busy]="store.busy(quest.id)"
+      [error]="store.editError()"
       [editDraft]="store.editDraft()"
       (editDraftChange)="store.setEditDraft($event)"
       [typeOptions]="typeOptions"
@@ -50,9 +62,6 @@
       [subtaskDraft]="subtaskDraftFn"
       (setSubtaskDraft)="store.setSubtaskDraft($event.questId, $event.value)"
       (dismissed)="store.cancelEdit()"
-      (scheduleToday)="store.scheduleToday($event)"
-      (scheduleTomorrow)="store.scheduleTomorrow($event)"
-      (clearDueDate)="store.clearQuestDueDate($event)"
       (save)="store.saveEdit($event)"
       (toggleSubtask)="store.toggleSubtask($event)"
       (deleteSubtask)="store.deleteSubtask($event)"
@@ -80,7 +89,7 @@
   }
 
   @if (store.pendingDeletes().length) {
-    <div class="undo-toast">
+    <div class="undo-toast" role="status">
       @for (quest of store.pendingDeletes(); track trackByQuest($index, quest)) {
         <div class="undo-toast__row">
           <ion-icon name="trash-outline"></ion-icon>
@@ -92,7 +101,7 @@
   }
 
   @if (feedback.toastMessage(); as toastMessage) {
-    <div class="toast">
+    <div class="toast" role="status">
       <ion-icon name="sparkles"></ion-icon>
       <span>{{ toastMessage }}</span>
     </div>

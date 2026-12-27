@@ -34,7 +34,6 @@ import {
   nextTemporaryId,
 } from './quest-board.state';
 import {
-  buildEditedQuest,
   buildOptimisticQuest,
   buildOptimisticSubtask,
   buildQuestCreateInput,
@@ -100,6 +99,9 @@ export const QuestBoardStore = signalStore(
     /** Timers backing the undo grace period. Not reactive — the rendered
      *  list of pending quests lives in `pendingDeletes` state instead. */
     const deleteTimers = new Map<number, number>();
+    const deleting = new Set<number>();
+    const deletedDuringLoad = new Set<number>();
+    let loadRevision = 0;
 
     // ---- internal helpers -------------------------------------------------
 
@@ -109,6 +111,17 @@ export const QuestBoardStore = signalStore(
 
     const replaceQuestInStore = (id: number, updated: Quest): void => {
       patchState(store, { quests: replaceQuest(store.quests(), id, updated) });
+    };
+
+    const busy = (id: number): boolean => id <= 0 || store.busyQuestIds().includes(id);
+    const startChange = (id: number): void => {
+      patchState(store, { busyQuestIds: [...store.busyQuestIds(), id], editError: '' });
+    };
+    const endChange = (id: number): void => {
+      patchState(store, { busyQuestIds: store.busyQuestIds().filter(key => key !== id) });
+    };
+    const closeEdit = (): void => {
+      patchState(store, { expandedQuestId: null, editDraft: null, editError: '' });
     };
 
     const savePrefs = (): void => {
@@ -123,10 +136,11 @@ export const QuestBoardStore = signalStore(
 
     const applyBoard = (board: QuestBoardState): void => {
       patchState(store, {
+        hasBoard: true,
         xp: board.xp,
         currentStreakDays: board.currentStreakDays,
         longestStreakDays: board.longestStreakDays,
-        quests: board.quests,
+        quests: board.quests.filter(quest => !deleting.has(quest.id) && !deletedDuringLoad.has(quest.id)),
         skills: board.skills,
         folders: board.folders ?? [],
         achievements: board.achievements,
@@ -149,46 +163,60 @@ export const QuestBoardStore = signalStore(
       }
     };
 
-    const loadLibrary = async (): Promise<void> => {
+    const loadLibrary = async (revision: number): Promise<void> => {
       try {
         const library = await firstValueFrom(libraryQueries.gameOptions());
+        if (revision !== loadRevision) return;
         patchState(store, { library: library.map(({ myGameId, gameName }) => ({ myGameId, gameName })) });
       } catch {
-        patchState(store, { library: [] });
+        // Keep any previously loaded choices available during a retry.
       }
     };
 
-    const loadBoard = async (): Promise<void> => {
+    const loadBoard = async (revision: number): Promise<void> => {
+      deletedDuringLoad.clear();
       patchState(store, { isLoading: true, errorMessage: '' });
       try {
-        applyBoard(await service.getBoard());
+        const board = await service.getBoard();
+        if (revision !== loadRevision) return;
+        applyBoard(board);
+        if (store.expandedQuestId() !== null && !store.selectedQuest()) closeEdit();
       } catch {
+        if (revision !== loadRevision) return;
         patchState(store, { errorMessage: 'Quest board could not be loaded.' });
-        feedback.showToast('Quest board could not be loaded.');
       } finally {
-        patchState(store, { isLoading: false });
-        applyFocus();
+        if (revision === loadRevision) {
+          patchState(store, { isLoading: false });
+          applyFocus();
+        }
       }
     };
 
     // ---- inline edit ------------------------------------------------------
 
     const toggleExpand = (quest: Quest): void => {
+      if (busy(quest.id)) return;
       if (store.expandedQuestId() === quest.id) {
-        patchState(store, { expandedQuestId: null, editDraft: null });
+        closeEdit();
         return;
       }
       patchState(store, {
         expandedQuestId: quest.id,
         editDraft: buildQuestEditDraft(quest),
+        editError: '',
       });
     };
 
     const applyFocus = (): void => {
       const id = store.focusQuestId();
-      if (id === null || store.isLoading()) return;
+      if (id === null || store.isLoading() || store.errorMessage()) return;
       const quest = store.quests().find((item) => item.id === id);
-      if (!quest) return;
+      if (!quest) {
+        patchState(store, { focusQuestId: null });
+        closeEdit();
+        feedback.showToast('This quest is no longer available.');
+        return;
+      }
       patchState(store, { mode: 'quests', filter: 'all', tagFilter: null, searchQuery: '', focusQuestId: null });
       if (store.expandedQuestId() !== quest.id) {
         toggleExpand(quest);
@@ -197,12 +225,10 @@ export const QuestBoardStore = signalStore(
 
     // ---- quest scheduling -------------------------------------------------
 
-    const scheduleQuest = async (quest: Quest, dueDate: string | null, label: string): Promise<void> => {
-      const previousDue = quest.dueDate ?? null;
+    const scheduleQuest = async (quest: Quest, dueDate: string | null, label: string): Promise<boolean> => {
+      if (busy(quest.id)) return false;
+      startChange(quest.id);
       replaceQuestInStore(quest.id, { ...quest, dueDate });
-      if (store.expandedQuestId() === quest.id && store.editDraft()) {
-        patchState(store, { editDraft: { ...store.editDraft()!, dueDate } });
-      }
       try {
         const mutation = await service.updateQuest(quest.id, {
           dueDate: dueDate ?? undefined,
@@ -211,16 +237,17 @@ export const QuestBoardStore = signalStore(
         replaceQuestInStore(quest.id, mutation.quest);
         applyMutationMeta(mutation);
         feedback.showToast(label);
+        return true;
       } catch {
         replaceQuestInStore(quest.id, quest);
-        if (store.expandedQuestId() === quest.id && store.editDraft()) {
-          patchState(store, { editDraft: { ...store.editDraft()!, dueDate: previousDue } });
-        }
         feedback.showToast('Could not reschedule quest');
+        return false;
+      } finally {
+        endChange(quest.id);
       }
     };
 
-    const scheduleToday = (quest: Quest): Promise<void> =>
+    const scheduleToday = (quest: Quest): Promise<boolean> =>
       scheduleQuest(quest, toISODate(startOfDay(new Date())), 'Moved to today');
 
     // ---- delete / undo ----------------------------------------------------
@@ -232,9 +259,13 @@ export const QuestBoardStore = signalStore(
       if (!quest) return;
       try {
         await service.deleteQuest(id);
+        // Keep deleted IDs filtered from board reads started before the DELETE finished.
+        if (store.isLoading()) deletedDuringLoad.add(id);
       } catch {
-        patchState(store, { quests: [quest, ...store.quests()] });
+        patchState(store, { quests: [quest, ...store.quests().filter(item => item.id !== id)] });
         feedback.showToast('Could not delete quest');
+      } finally {
+        deleting.delete(id);
       }
     };
 
@@ -251,7 +282,8 @@ export const QuestBoardStore = signalStore(
         });
       },
       async load(): Promise<void> {
-        await Promise.all([loadBoard(), loadLibrary()]);
+        const revision = ++loadRevision;
+        await Promise.all([loadBoard(revision), loadLibrary(revision)]);
       },
 
       // ===== shared view state =============================================
@@ -272,6 +304,12 @@ export const QuestBoardStore = signalStore(
       },
       clearSearch(): void {
         patchState(store, { searchQuery: '' });
+      },
+      clearFilters(): void {
+        patchState(store, { searchQuery: '', tagFilter: null });
+      },
+      showFocus(): void {
+        patchState(store, { mode: 'quests', filter: 'today', searchQuery: '', tagFilter: null });
       },
       selectTag(tag: string): void {
         patchState(store, { tagFilter: store.tagFilter() === tag ? null : tag });
@@ -323,16 +361,18 @@ export const QuestBoardStore = signalStore(
 
       // ===== inline edit ===================================================
       toggleExpand,
-      cancelEdit(): void {
-        patchState(store, { expandedQuestId: null, editDraft: null });
-      },
+      busy,
+      cancelEdit: closeEdit,
       setEditDraft(draft: QuestEditDraft | null): void {
-        patchState(store, { editDraft: draft });
+        patchState(store, { editDraft: draft, editError: '' });
       },
 
       // ===== quest CRUD ====================================================
       async createQuest(payload: QuestQuickAddSubmit): Promise<void> {
+        if (store.isCreating() || !payload.title.trim()) return;
         patchState(store, {
+          isCreating: true,
+          quickAddPreset: null,
           quickAddType: payload.type,
           quickAddPriority: payload.priority,
           quickAddRecurrence: payload.recurrence,
@@ -353,14 +393,26 @@ export const QuestBoardStore = signalStore(
           const mutation = await service.createQuest(buildQuestCreateInput(payload));
           replaceQuestInStore(tempId, mutation.quest);
           applyMutationMeta(mutation);
+          if (!store.visibleQuests().some(item => item.id === mutation.quest.id)) {
+            const target = !mutation.quest.dueDate ? 'Inbox' :
+              mutation.quest.dueDate.slice(0, 10) > toISODate(new Date()) ? 'Upcoming' : 'Focus';
+            feedback.showToast('Quest added to ' + target);
+          }
           savePrefs();
         } catch {
-          patchState(store, { quests: store.quests().filter((q) => q.id !== tempId) });
+          patchState(store, {
+            quests: store.quests().filter((q) => q.id !== tempId),
+            quickAddPreset: { ...payload },
+          });
           feedback.showToast('Could not save quest');
+        } finally {
+          patchState(store, { isCreating: false });
         }
       },
 
       async toggleQuest(quest: Quest): Promise<void> {
+        if (busy(quest.id)) return;
+        startChange(quest.id);
         const completed = !quest.completed;
         replaceQuestInStore(quest.id, {
           ...quest,
@@ -389,59 +441,55 @@ export const QuestBoardStore = signalStore(
         } catch {
           replaceQuestInStore(quest.id, quest);
           feedback.showToast('Could not update quest');
+        } finally {
+          endChange(quest.id);
         }
       },
 
       async saveEdit(quest: Quest): Promise<void> {
         const draft = store.editDraft();
-        if (!draft) return;
+        if (!draft || busy(quest.id) || store.expandedQuestId() !== quest.id) return;
         const title = draft.title.trim();
-        if (!title) return;
+        if (!title) {
+          patchState(store, { editError: 'Enter a title to save this quest.' });
+          return;
+        }
 
         const tags = parseQuestTags(draft.tags);
-        const draftFolder = draft.folderId == null ? null : store.folders().find((f) => f.id === draft.folderId) ?? null;
-        const notes = draft.notes.trim() ? draft.notes.trim() : null;
-
-        replaceQuestInStore(
-          quest.id,
-          buildEditedQuest(
-            quest,
-            draft,
-            tags,
-            notes,
-            draft.myGameId == null ? null : gameNameForId(draft.myGameId),
-            draft.skillId == null ? null : skillNameForId(draft.skillId),
-            draftFolder,
-          ),
-        );
-        patchState(store, { expandedQuestId: null, editDraft: null });
-
+        startChange(quest.id);
         try {
-          const mutation = await service.updateQuest(quest.id, buildQuestUpdateFromDraft(draft, tags, notes));
+          // The PATCH contract treats null as unchanged and an empty string as clear.
+          const mutation = await service.updateQuest(quest.id, buildQuestUpdateFromDraft(draft, tags, draft.notes.trim()));
           replaceQuestInStore(quest.id, mutation.quest);
           applyMutationMeta(mutation);
+          if (store.editDraft() === draft) closeEdit();
         } catch {
-          replaceQuestInStore(quest.id, quest);
-          feedback.showToast('Could not save changes');
+          if (store.expandedQuestId() === quest.id) {
+            patchState(store, { editError: 'Could not save changes. Please try again.' });
+          }
+        } finally {
+          endChange(quest.id);
         }
       },
 
       scheduleToday,
-      scheduleTomorrow(quest: Quest): Promise<void> {
+      scheduleTomorrow(quest: Quest): Promise<boolean> {
         return scheduleQuest(quest, toISODate(addDays(startOfDay(new Date()), 1)), 'Moved to tomorrow');
       },
-      clearQuestDueDate(quest: Quest): Promise<void> {
+      clearQuestDueDate(quest: Quest): Promise<boolean> {
         return scheduleQuest(quest, null, 'Moved to inbox');
       },
       async pullNextQuestToToday(): Promise<void> {
         const quest = store.nextQueuedQuest();
-        if (!quest) return;
-        await scheduleToday(quest);
+        if (!quest || !await scheduleToday(quest)) return;
         patchState(store, { filter: 'today' });
         savePrefs();
       },
 
       beginDelete(quest: Quest): void {
+        if (busy(quest.id) || deleting.has(quest.id)) return;
+        deleting.add(quest.id);
+        if (store.expandedQuestId() === quest.id) closeEdit();
         patchState(store, {
           quests: store.quests().filter((q) => q.id !== quest.id),
           pendingDeletes: [...store.pendingDeletes(), quest],
@@ -457,6 +505,7 @@ export const QuestBoardStore = signalStore(
         deleteTimers.delete(id);
         const quest = store.pendingDeletes().find((q) => q.id === id);
         if (!quest) return;
+        deleting.delete(id);
         patchState(store, {
           pendingDeletes: store.pendingDeletes().filter((q) => q.id !== id),
           quests: [quest, ...store.quests()],
@@ -468,7 +517,8 @@ export const QuestBoardStore = signalStore(
        *  indices within `sectionQuests` (the section's visible quests). */
       async reorderQuests(from: number, to: number, sectionQuests: Quest[]): Promise<void> {
         const moved = sectionQuests[from];
-        if (!moved) return;
+        if (!moved || from === to || sectionQuests.some(item => busy(item.id))) return;
+        const previousOrder = new Map(store.quests().map(item => [item.id, item.sortOrder]));
         const reordered = [...sectionQuests];
         reordered.splice(from, 1);
         reordered.splice(to, 0, moved);
@@ -482,6 +532,9 @@ export const QuestBoardStore = signalStore(
         try {
           await service.reorderQuests(reordered.map((q, index) => ({ id: q.id, sortOrder: index, type: q.type })));
         } catch {
+          patchState(store, { quests: store.quests().map(item => ({
+            ...item, sortOrder: previousOrder.get(item.id) ?? item.sortOrder,
+          })) });
           feedback.showToast('Could not save order');
         }
       },
@@ -489,7 +542,8 @@ export const QuestBoardStore = signalStore(
       // ===== subtasks ======================================================
       async addSubtask(quest: Quest): Promise<void> {
         const draft = (store.newSubtaskTitle()[quest.id] ?? '').trim();
-        if (!draft) return;
+        if (!draft || busy(quest.id)) return;
+        startChange(quest.id);
 
         const optimistic = buildOptimisticSubtask(nextTemporaryId(), draft, quest.subtasks.length);
         replaceQuestInStore(quest.id, { ...quest, subtasks: [...quest.subtasks, optimistic] });
@@ -501,10 +555,17 @@ export const QuestBoardStore = signalStore(
           applyMutationMeta(mutation);
         } catch {
           replaceQuestInStore(quest.id, quest);
-          feedback.showToast('Could not add subtask');
+          patchState(store, {
+            editError: 'Could not add subtask. Please try again.',
+            newSubtaskTitle: { ...store.newSubtaskTitle(), [quest.id]: draft },
+          });
+        } finally {
+          endChange(quest.id);
         }
       },
       async toggleSubtask({ quest, subtask }: { quest: Quest; subtask: QuestSubtask }): Promise<void> {
+        if (busy(quest.id)) return;
+        startChange(quest.id);
         const completed = !subtask.completed;
         const updatedSubtask: QuestSubtask = {
           ...subtask,
@@ -522,23 +583,30 @@ export const QuestBoardStore = signalStore(
           applyMutationMeta(mutation);
         } catch {
           replaceQuestInStore(quest.id, quest);
-          feedback.showToast('Could not update subtask');
+          patchState(store, { editError: 'Could not update subtask.' });
+        } finally {
+          endChange(quest.id);
         }
       },
       async deleteSubtask({ quest, subtask }: { quest: Quest; subtask: QuestSubtask }): Promise<void> {
+        if (busy(quest.id)) return;
+        startChange(quest.id);
         replaceQuestInStore(quest.id, { ...quest, subtasks: quest.subtasks.filter((s) => s.id !== subtask.id) });
         try {
           await service.deleteSubtask(quest.id, subtask.id);
         } catch {
           replaceQuestInStore(quest.id, quest);
-          feedback.showToast('Could not delete subtask');
+          patchState(store, { editError: 'Could not delete subtask.' });
+        } finally {
+          endChange(quest.id);
         }
       },
 
-      /** Release the pending-delete timers (called from the store's onDestroy). */
-      clearDeleteTimers(): void {
-        for (const timer of deleteTimers.values()) {
+      /** Leaving the board removes access to Undo. Finish pending deletes. */
+      flushDeletes(): void {
+        for (const [id, timer] of deleteTimers) {
           window.clearTimeout(timer);
+          void commitDelete(id);
         }
         deleteTimers.clear();
       },
@@ -554,7 +622,7 @@ export const QuestBoardStore = signalStore(
       store.loadPrefs();
     },
     onDestroy(store) {
-      store.clearDeleteTimers();
+      store.flushDeletes();
     },
   }),
 );

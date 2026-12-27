@@ -1,6 +1,7 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, Subject, catchError, of, tap, throwError } from 'rxjs';
+import { RequestCache } from 'src/app/shared/services/request-cache.service';
 import { ApiEndpointService } from 'src/app/shared/services/api-endpoint.service';
 
 export type GamingSession = {
@@ -37,6 +38,15 @@ export type GameForecast = {
 
 @Injectable({ providedIn: 'root' })
 export class GamingSessionService {
+  private readonly cache = inject(RequestCache);
+  private readonly changes = new Subject<void>();
+  readonly changed$ = this.changes.asObservable();
+
+  invalidate(): void {
+    this.cache.invalidate('home:dashboard');
+    this.changes.next();
+  }
+
   private http = inject(HttpClient);
   private apiEndpoint = inject(ApiEndpointService);
 
@@ -57,15 +67,26 @@ export class GamingSessionService {
   }
 
   create(draft: GamingSessionDraft): Observable<GamingSession> {
-    return this.http.post<GamingSession>(this.apiEndpoint.url('gamingsessions'), this.toApi(draft), this.httpConfig);
+    return this.http.post<GamingSession>(this.apiEndpoint.url('gamingsessions'), this.toApi(draft), this.httpConfig)
+      .pipe(tap(() => this.invalidate()));
   }
 
   update(id: number, draft: GamingSessionDraft): Observable<GamingSession> {
-    return this.http.put<GamingSession>(this.apiEndpoint.url(`gamingsessions/${id}`), this.toApi({ ...draft, id }), this.httpConfig);
+    return this.http.put<GamingSession>(this.apiEndpoint.url(`gamingsessions/${id}`), this.toApi({ ...draft, id }), this.httpConfig)
+      .pipe(tap({
+        next: () => this.invalidate(),
+        error: error => {
+          if (error instanceof HttpErrorResponse && error.status === 404) this.invalidate();
+        },
+      }));
   }
 
   remove(id: number): Observable<void> {
-    return this.http.delete<void>(this.apiEndpoint.url(`gamingsessions/${id}`), this.httpConfig);
+    return this.http.delete<void>(this.apiEndpoint.url(`gamingsessions/${id}`), this.httpConfig).pipe(
+      catchError(error => error instanceof HttpErrorResponse && error.status === 404
+        ? of(undefined) : throwError(() => error)),
+      tap(() => this.invalidate()),
+    );
   }
 
   forecast(myGameId: number): Observable<GameForecast> {

@@ -10,10 +10,10 @@
       </div>
 
       <div class="schedule-view-toggle" aria-label="Schedule view">
-        <button type="button" [class.active]="viewMode === 'planner'" (click)="setViewMode('planner')">
+        <button type="button" [attr.aria-pressed]="viewMode === 'planner'" [class.active]="viewMode === 'planner'" (click)="setViewMode('planner')">
           Planner
         </button>
-        <button type="button" [class.active]="viewMode === 'overview'" (click)="setViewMode('overview')">
+        <button type="button" [attr.aria-pressed]="viewMode === 'overview'" [class.active]="viewMode === 'overview'" (click)="setViewMode('overview')">
           Overview
         </button>
       </div>
@@ -31,16 +31,30 @@
       }
     </header>
 
-    @if (errorMessage) {
-      <section class="schedule-alert">
+    @let loadError = weekError || (viewMode === 'overview' && overviewError);
+    @if (loadError || errorMessage) {
+      <section class="schedule-alert" role="alert">
         <ion-icon name="alert-circle-outline"></ion-icon>
-        <span>{{ errorMessage }}</span>
+        <span>{{ loadError || errorMessage }}</span>
+        @if (loadError) {
+          <button type="button" (click)="retryLoad()">Try again</button>
+        } @else {
+          <button type="button" (click)="errorMessage = ''">Dismiss</button>
+        }
       </section>
     }
 
-    @if (viewMode === 'planner') {
+    @if (viewMode === 'planner' && !weekError) {
       <section class="weekly-schedule-layout">
+        <button class="sidebar-toggle" type="button" aria-controls="schedule-sidebar"
+          [attr.aria-expanded]="sidebarOpen" (click)="sidebarOpen = !sidebarOpen">
+          <ion-icon name="options-outline" aria-hidden="true"></ion-icon>
+          Calendars, quests &amp; games
+          <ion-icon [name]="sidebarOpen ? 'chevron-up-outline' : 'chevron-down-outline'" aria-hidden="true"></ion-icon>
+        </button>
         <app-weekly-schedule-sidebar
+          id="schedule-sidebar"
+          [class.sidebar-open]="sidebarOpen"
           [calendarGroups]="calendarGroups()"
           [groupVisibility]="groupVisibility"
           [questGroups]="sidebarQuestGroups()"
@@ -58,9 +72,15 @@
           (startGameDrag)="drag.dragGame($event.event, $event.game)"
           (endDrag)="drag.endDrag()" />
 
-        <section class="week-calendar">
+        <section class="week-calendar" aria-label="Weekly planner">
+          @if (selectedName; as name) {
+            <div class="schedule-selection" role="status">
+              <span>Pick a time for <strong>{{ name }}</strong></span>
+              <button type="button" (click)="clearSelection()">Clear</button>
+            </div>
+          }
           @if (isLoading) {
-            <div class="schedule-loading">
+            <div class="schedule-loading" role="status" aria-label="Loading week">
               <ion-spinner name="crescent"></ion-spinner>
             </div>
           } @else {
@@ -115,6 +135,8 @@
                             [class.schedule-block--dragging]="drag.isDraggingItem(block.id)"
                             draggable="true"
                             role="button"
+                            [attr.aria-label]="block.title + ', ' + day.label + ' ' + day.dayNumber + ', ' + formatBlockTime(block) + (block.completed ? ', completed' : '')"
+                            [attr.title]="block.title + ' · ' + formatBlockTime(block)"
                             tabindex="0"
                             [style.--block-color]="block.color"
                             [style.top.px]="blockTop(block)"
@@ -150,7 +172,7 @@
       </section>
     }
 
-    @if (viewMode === 'overview') {
+    @if (viewMode === 'overview' && !loadError) {
       <app-weekly-schedule-overview
         [isLoading]="isLoading"
         [isOverviewLoading]="isOverviewLoading"
@@ -181,7 +203,7 @@
       (deleteDraftQuest)="deleteDraftQuest()"
       (closeSessionDraft)="closeSessionDraft()"
       (saveSessionDraft)="saveSessionDraft()"
-      (toggleSessionDraftComplete)="toggleSessionDraftComplete()"
+      (toggleSessionDraftComplete)="saveSessionDraft(true)"
       (deleteSessionDraft)="deleteSessionDraft()"
       (closeSlotActions)="closeSlotActions()"
       (planQuestFromSlot)="planQuestFromSlot()"

@@ -1,5 +1,5 @@
 <ion-content [fullscreen]="true" class="profile-shell">
-  <ion-refresher slot="fixed" (ionRefresh)="refresh($event)">
+  <ion-refresher slot="fixed" [disabled]="isLoading || hasChanges || state === 'saving'" (ionRefresh)="refresh($event)">
     <ion-refresher-content></ion-refresher-content>
   </ion-refresher>
 
@@ -20,7 +20,7 @@
     }
 
     @if (!isLoading) {
-      <form class="profile-form" (ngSubmit)="save()" novalidate>
+      <form class="profile-form" (ngSubmit)="save()" [attr.inert]="state === 'saving' ? '' : null" novalidate>
         <h2>Personal info</h2>
         <label>
           <span>
@@ -77,6 +77,7 @@
                   @if (message) {
                     <span
                       class="profile-form__message"
+                      role="status"
                       [class.profile-form__message--error]="state === 'error'"
                       [class.profile-form__message--success]="state === 'success'"
                       >

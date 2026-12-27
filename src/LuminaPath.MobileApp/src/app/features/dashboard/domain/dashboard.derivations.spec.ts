@@ -195,9 +195,22 @@ describe('dashboard.derivations', () => {
 
       expect(cards.length).toBe(4);
       expect(cards[0].title).toBe('Hades');
+      expect(cards[0].queryParams).toEqual({ sessionId: 9, date: '2026-05-22' });
+      expect(cards[1].title).toBe('1 quest needs attention');
+      expect(cards[1].queryParams).toEqual({ filter: 'today' });
       expect(cards[1].tone).toBe('amber');     // due quests > 0
       expect(cards[2].title).toBe('Game X');
       expect(cards[3].title).toBe('Backlog Y');
+    });
+
+    it('keeps tomorrow out of Focus and labels a session without a game', () => {
+      const cards = buildFocusItems({
+        sessions: [session()], board: board([quest({ dueDate: '2026-05-23T00:00:00Z' })]),
+        upcomingReleases: [], backlogItems: [], now: NOW,
+      });
+      expect(cards[0].title).toBe('Gaming session');
+      expect(cards[1].detail).toBe('1 open quest');
+      expect(cards[1].tone).toBe('green');
     });
 
     it('uses calm fallbacks when nothing is queued', () => {

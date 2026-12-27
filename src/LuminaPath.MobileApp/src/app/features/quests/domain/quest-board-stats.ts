@@ -1,4 +1,4 @@
-import { addDays, startOfDay } from 'src/app/shared/utils/date-helpers';
+import { addDays, calendarDay, startOfDay } from 'src/app/shared/utils/date-helpers';
 
 import { Quest, QuestSkill } from '../services/quest-board.service';
 
@@ -37,12 +37,12 @@ export function buildQuestBoardStats(
     unlockedNodeCount: skills.reduce((sum, skill) => sum + skill.unlockedNodes.length, 0),
     todayCount: quests.filter((quest) => {
       if (quest.completed || !quest.dueDate) return false;
-      const due = new Date(quest.dueDate);
+      const due = calendarDay(quest.dueDate);
       return due >= today && due < tomorrow;
     }).length,
     overdueCount: quests.filter((quest) => {
       if (quest.completed || !quest.dueDate) return false;
-      return new Date(quest.dueDate) < today;
+      return calendarDay(quest.dueDate) < today;
     }).length,
   };
 }

@@ -46,6 +46,7 @@
                 class="sidebar-quest"
                 [class.sidebar-quest--scheduled]="quest.scheduledStartAt"
                 [class.sidebar-quest--active]="pendingQuestId() === quest.id"
+                [attr.aria-pressed]="pendingQuestId() === quest.id"
                 [class.sidebar-item--dragging]="isDraggingItem('quest-' + quest.id)"
                 draggable="true"
                 role="button"
@@ -79,7 +80,7 @@
       } @empty {
         <div class="sidebar-empty">
           <ion-icon name="checkmark-circle-outline"></ion-icon>
-          <span>No open quests</span>
+          <span>{{ questSearch().trim() ? 'No matching quests' : 'No open quests' }}</span>
         </div>
       }
     </div>
@@ -102,6 +103,7 @@
         <article
           class="sidebar-game"
           [class.sidebar-game--active]="pendingGameId() === game.myGameId"
+          [attr.aria-pressed]="pendingGameId() === game.myGameId"
           [class.sidebar-item--dragging]="isDraggingItem('game-' + game.myGameId)"
           draggable="true"
           role="button"

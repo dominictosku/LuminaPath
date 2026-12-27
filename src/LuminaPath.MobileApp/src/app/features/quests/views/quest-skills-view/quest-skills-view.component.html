@@ -1,5 +1,7 @@
 @if (store.mode() === 'skills') {
   <app-skills-list
+    [attr.inert]="store.savingSkills() ? '' : null"
+    [attr.aria-busy]="store.savingSkills()"
     [skills]="store.skills()"
     [activeLinkedQuestCount]="activeLinkedQuestCountFn"
     [linkedQuestCount]="linkedQuestCountFn"
@@ -37,6 +39,8 @@
 
 @if (modalMode) {
   <app-skill-modal
+    [attr.inert]="store.savingSkills() ? '' : null"
+    [attr.aria-busy]="store.savingSkills()"
     [mode]="modalMode"
     [editingSkillId]="editingSkillId"
     [(skillForm)]="newSkill"

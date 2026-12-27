@@ -15,7 +15,7 @@ import {
   IonIcon,
   IonSkeletonText,
 } from '@ionic/angular/standalone';
-import { forkJoin } from 'rxjs';
+import { forkJoin, Subscription } from 'rxjs';
 import { platformLabelFromValue } from '../../games/models/games.model';
 import { mediaImageUrl } from 'src/app/shared/utils/media-url';
 import { MediaModeOption, MediaModeService } from 'src/app/shared/services/media-mode.service';
@@ -26,7 +26,7 @@ import { GameStatus } from '../../library/models/library-status.model';
 import { MediaLibraryFacade } from '../../library/services/media-library.facade';
 import { BrowseGroup, BrowseItem, BrowseKind } from '../models/browse.model';
 import { BrowseService } from '../services/browse.service';
-import { addMonths, startOfMonth } from 'src/app/shared/utils/date-helpers';
+import { addMonths, calendarDay, startOfMonth } from 'src/app/shared/utils/date-helpers';
 import { extractErrorMessage } from 'src/app/shared/utils/extract-error';
 import { capitalize, formatHoursMinutes, formatShortDate } from 'src/app/shared/utils/format';
 
@@ -114,8 +114,13 @@ export class BrowsePage implements OnInit {
     this.load();
   }
 
+  private hasEntered = false;
+  private loadRequest?: Subscription;
 
-
+  ionViewWillEnter(): void {
+    if (this.hasEntered) this.load(true);
+    this.hasEntered = true;
+  }
 
   get selectedGroup(): BrowseGroup {
     return this.selectedKind === 'games'
@@ -202,12 +207,13 @@ export class BrowsePage implements OnInit {
     this.selectedAnimeSeason = this.startOfSeason(now);
   }
 
-  load(): void {
+  load(keepPeriod = false): void {
+    this.loadRequest?.unsubscribe();
     this.isLoading = true;
     this.errorMessage = '';
     this.successMessage = '';
 
-    forkJoin({
+    this.loadRequest = forkJoin({
       games: this.browseService.getGameReleases(),
       animes: this.browseService.getAnimeReleases(),
     })
@@ -216,8 +222,10 @@ export class BrowsePage implements OnInit {
       next: ({ games, animes }) => {
         this.games = games ?? [];
         this.animes = animes ?? [];
-        this.selectedGameMonth = this.latestMonth(this.games) ?? startOfMonth(new Date());
-        this.selectedAnimeSeason = this.latestSeason(this.animes) ?? this.startOfSeason(new Date());
+        if (!keepPeriod) {
+          this.selectedGameMonth = this.latestMonth(this.games) ?? startOfMonth(new Date());
+          this.selectedAnimeSeason = this.latestSeason(this.animes) ?? this.startOfSeason(new Date());
+        }
         this.isLoading = false;
         this.cdr.markForCheck();
       },
@@ -251,6 +259,7 @@ export class BrowsePage implements OnInit {
     }
 
     this.isAddDialogOpen = false;
+    this.errorMessage = '';
     this.selectedItem = null;
     this.selectedMedia = null;
   }
@@ -259,7 +268,7 @@ export class BrowsePage implements OnInit {
     const item = this.selectedItem;
     const media = this.selectedMedia;
 
-  if (!item || !media || this.isAdding(item)) {
+    if (!item || !media || this.isAdding(item)) {
       return;
     }
 
@@ -274,7 +283,7 @@ export class BrowsePage implements OnInit {
       ? this.mediaLibrary.updateLibraryEntry(existingEntry.id, media.id, details)
       : this.mediaLibrary.addToLibrary(media.id, details);
 
-    request.subscribe({
+    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (libraryEntry) => {
         this.mediaStore.setLibraryEntry(item.id, libraryEntry, item.kind);
         item.libraryEntry = libraryEntry;
@@ -471,7 +480,7 @@ export class BrowsePage implements OnInit {
       return null;
     }
 
-    const date = new Date(item.releaseDate);
+    const date = typeof item.releaseDate === 'string' ? calendarDay(item.releaseDate) : item.releaseDate;
     return Number.isNaN(date.getTime()) ? null : date;
   }
 

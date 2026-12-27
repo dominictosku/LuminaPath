@@ -85,6 +85,10 @@ describe('weekly schedule drafts', () => {
       end: expect.any(Date),
     }));
     expect(questDraftRange({ ...draft, endTime: '11:00' })).toBeNull();
+    expect(questDraftRange({ ...draft, startTime: '23:30', endTime: '00:00' })?.end)
+      .toEqual(new Date(2026, 5, 12));
+    expect(combineDateTime('2026-02-31', '12:30')).toBeNull();
+    expect(combineDateTime('2026-02-01', '25:60')).toBeNull();
   });
 
   it('clamps durations to the visible schedule day', () => {

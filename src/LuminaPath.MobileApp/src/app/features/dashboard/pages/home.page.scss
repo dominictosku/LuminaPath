@@ -116,6 +116,8 @@ a:focus-visible, button:focus-visible {
 }
 
 .notice button {
+  flex: none;
+  min-height: 44px;
   margin-left: auto;
   padding: 10px 14px;
   border-radius: 8px;

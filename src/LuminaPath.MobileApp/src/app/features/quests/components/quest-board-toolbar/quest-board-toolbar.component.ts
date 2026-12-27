@@ -58,6 +58,7 @@ export class QuestBoardToolbarComponent implements OnDestroy {
     effect(() => {
       const next = this.searchQuery();
       if (next !== this.inputValue) {
+        this.cancelDebounce();
         this.inputValue = next;
         this.cdr.markForCheck();
       }
@@ -66,9 +67,7 @@ export class QuestBoardToolbarComponent implements OnDestroy {
 
   onInput(value: string): void {
     this.inputValue = value;
-    if (this.debounceTimer !== undefined) {
-      window.clearTimeout(this.debounceTimer);
-    }
+    this.cancelDebounce();
     this.debounceTimer = window.setTimeout(() => {
       this.debounceTimer = undefined;
       this.searchQuery.set(value);
@@ -76,8 +75,19 @@ export class QuestBoardToolbarComponent implements OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.cancelDebounce();
+  }
+
+  clearSearch(): void {
+    this.cancelDebounce();
+    this.inputValue = '';
+    this.searchClear.emit();
+  }
+
+  private cancelDebounce(): void {
     if (this.debounceTimer !== undefined) {
       window.clearTimeout(this.debounceTimer);
+      this.debounceTimer = undefined;
     }
   }
 

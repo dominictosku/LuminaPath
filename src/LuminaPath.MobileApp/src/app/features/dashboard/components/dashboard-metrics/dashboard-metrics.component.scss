@@ -94,7 +94,7 @@
   }
 }
 
-@media (max-width: 380px) {
+@media (max-width: 480px), (min-width: 761px) and (max-width: 980px) {
   .metric__icon {
     width: 28px;
     height: 32px;
@@ -102,5 +102,11 @@
   .metric {
     gap: 8px;
     padding: 14px;
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .metric strong {
+    font-size: 1.1rem;
+    overflow-wrap: anywhere;
   }
 }

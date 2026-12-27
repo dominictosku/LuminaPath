@@ -172,4 +172,18 @@ describe('PlanningCalendarService', () => {
     expect(service.shiftAnchor(new Date(2026, 5, 4), 'month', -1).toDateString())
       .toBe(new Date(2026, 4, 4).toDateString());
   });
+
+  it('does not skip a short month when the current day is the 31st', () => {
+    expect(service.shiftAnchor(new Date(2026, 0, 31), 'month', 1)).toEqual(new Date(2026, 1, 28));
+    expect(service.shiftAnchor(new Date(2024, 2, 31), 'month', -1)).toEqual(new Date(2024, 1, 29));
+  });
+
+  it('places a scheduled quest on its local start day even when its due date differs', () => {
+    const date = new Date(2026, 5, 11, 23, 30);
+    const calendar = service.build({
+      mode: 'week', anchor: date, sessions: [], games: [],
+      quests: [makeQuest({ scheduledStartAt: date.toISOString(), dueDate: '2026-06-12' })],
+    });
+    expect(calendar.days.filter(day => day.events.length).map(day => day.key)).toEqual(['2026-06-11']);
+  });
 });

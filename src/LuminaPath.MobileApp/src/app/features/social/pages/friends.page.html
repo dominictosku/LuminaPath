@@ -299,7 +299,12 @@
             <p>Type a username or email to find people you can add.</p>
           </div>
         }
-        @if (searchQuery && !isSearching && !searchResults.length) {
+        @if (searchError) {
+          <div class="notice notice--error" role="alert">
+            {{ searchError }}
+            <ion-button fill="clear" (click)="onSearchChange(searchQuery)">Retry</ion-button>
+          </div>
+        } @else if (searchQuery.trim() && !isSearching && !searchResults.length) {
           <div class="empty-state">
             <ion-icon name="search-outline"></ion-icon>
             <h3>No matches</h3>
@@ -363,13 +368,14 @@
         }
       </div>
       <footer class="chat-modal__composer">
+        @if (sendError) { <span role="alert">{{ sendError }}</span> }
         <ion-input
           [(ngModel)]="draft"
           placeholder="Type a message"
           (keydown.enter)="send()"
-          [disabled]="isSending || !!chatErrorMessage">
+          [disabled]="isChatLoading || isSending || !!chatErrorMessage">
         </ion-input>
-        <ion-button (click)="send()" [disabled]="isSending || !draft.trim() || !!chatErrorMessage" aria-label="Send message">
+        <ion-button (click)="send()" [disabled]="isChatLoading || isSending || !draft.trim() || !!chatErrorMessage" aria-label="Send message">
           <ion-icon slot="icon-only" name="send-outline"></ion-icon>
         </ion-button>
       </footer>

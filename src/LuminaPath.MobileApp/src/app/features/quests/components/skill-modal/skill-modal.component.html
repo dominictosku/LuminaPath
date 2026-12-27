@@ -39,7 +39,7 @@
           </button>
         }
       </div>
-      <ion-button expand="block" (click)="saveSkill.emit()">
+      <ion-button expand="block" [disabled]="!skillForm().name.trim()" (click)="saveSkill.emit()">
         {{ editingSkillId() === null ? 'Add Skill' : 'Save Skill' }}
       </ion-button>
     } @else {
@@ -52,7 +52,7 @@
         <span>Node name</span>
         <input type="text" placeholder="30 day streak, first portrait..." [(ngModel)]="nodeName" />
       </label>
-      <ion-button expand="block" (click)="addNode.emit()">Add Node</ion-button>
+      <ion-button expand="block" [disabled]="!nodeName().trim()" (click)="addNode.emit()">Add Node</ion-button>
     }
   </section>
 </div>

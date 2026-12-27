@@ -7,7 +7,7 @@
 
   <div class="focus-grid">
     @for (item of items(); track trackByFocus($index, item)) {
-      <a class="focus-card focus-card--{{ item.tone }}" [routerLink]="item.route"
+      <a class="focus-card focus-card--{{ item.tone }}" [routerLink]="item.route" [queryParams]="item.queryParams"
         [attr.aria-label]="item.title + '. ' + item.detail + '. ' + item.actionLabel">
         <div class="focus-card__icon">
           <ion-icon [name]="item.icon"></ion-icon>

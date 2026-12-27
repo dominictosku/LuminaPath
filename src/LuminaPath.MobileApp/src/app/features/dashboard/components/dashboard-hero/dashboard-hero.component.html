@@ -6,7 +6,7 @@
       <p>{{ item.kind }} · {{ subtitle() }}</p>
       <div class="hero__progress">
         <span>{{ playedSummary() }}</span>
-        @if (item.estimatedHours > 0) {
+        @if (item.estimatedHours > 0 || (item.episodeCount && item.currentEpisode !== null && item.currentEpisode !== undefined)) {
           <progress [value]="heroProgress()" max="100" aria-label="Estimated completion"></progress>
         }
       </div>

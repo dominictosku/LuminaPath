@@ -15,6 +15,7 @@ app-statistic {
   color: var(--ink);
 }
 
+:where(app-statistic) {
 .statistic-shell {
   --background: var(--page-bg);
 }
@@ -24,6 +25,7 @@ app-statistic {
   gap: 16px;
   padding: 16px 14px 98px;
 }
+.statistic-page > h1 { grid-column: 1 / -1; }
 
 /*
  * Make each Angular sub-component "transparent" to layout so the inner
@@ -625,8 +627,16 @@ ion-progress-bar {
   background: transparent;
 }
 
+.notice button {
+  color: inherit;
+  background: var(--surface);
+  padding: 10px 14px;
+  border-radius: 10px;
+  min-height: 44px;
+  flex: none;
+}
 .notice {
-  color: #fecdd3;
+  color: var(--app-danger);
   background: rgba(127, 29, 29, 0.36);
 }
 
@@ -665,4 +675,5 @@ ion-progress-bar {
   .breakdown-grid {
     grid-template-columns: 1fr;
   }
+}
 }

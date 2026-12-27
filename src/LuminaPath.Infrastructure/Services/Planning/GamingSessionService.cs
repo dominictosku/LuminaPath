@@ -108,7 +108,7 @@ namespace LuminaPath.Infrastructure.Services.ModelServices
 
             if (session == null)
             {
-                return new FailedResult("Session not found.");
+                return FailedResult.NotFound("Session not found.");
             }
 
             if (dto.MyGameId.HasValue && !await UserOwnsMyGame(dbContext, userId, dto.MyGameId.Value))
@@ -148,7 +148,7 @@ namespace LuminaPath.Infrastructure.Services.ModelServices
 
             if (session == null)
             {
-                return new FailedResult("Session not found.");
+                return FailedResult.NotFound("Session not found.");
             }
 
             dbContext.GamingSessions.Remove(session);

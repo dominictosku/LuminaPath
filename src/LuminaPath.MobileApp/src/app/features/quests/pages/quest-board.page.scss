@@ -19,6 +19,9 @@ app-quest-board {
   --success: var(--app-success);
 }
 
+// These shared component styles use ViewEncapsulation.None. Keep generic
+// headings, form fields and Ionic controls scoped to this route.
+:where(app-quest-board) {
 .quest-shell { --background: var(--quest-bg); background: var(--quest-bg); }
 .quest-page {
   display: grid;
@@ -113,15 +116,6 @@ ion-segment {
   border-radius: var(--app-panel-radius);
   background: var(--solid);
 }
-/* Scrollable segments (mode-panel + board-toolbar on mobile) need a
-   sensible per-button min-width so each label stays tappable rather
-   than collapsing to icon-only. The horizontal scrollbar Ionic adds is
-   thin/native so it doesn't eat layout. */
-ion-segment[scrollable] ion-segment-button {
-  min-width: 96px;
-  --padding-start: 14px;
-  --padding-end: 14px;
-}
 ion-segment-button {
   --border-radius: 13px;
   --color: var(--muted);
@@ -194,8 +188,7 @@ input, textarea, select { min-width: 0; color: var(--ink); }
   font-size: .82rem;
   font-weight: 700;
 }
-.quick-date--active, .tag-chip--active, .detail-actions button:hover { border-color: var(--accent); background: var(--accent); color: #fff; }
-.empty-actions button { background: var(--accent); color: #fff; }
+.quick-date--active, .tag-chip--active, .detail-actions button:hover { border-color: var(--accent); background: var(--accent); color: var(--app-on-primary); }
 /* No `margin-left: auto` — that pushed "More" to the right edge of the
    chip row, which on narrow viewports ended up clipped/cut off because
    the auto-margin tried to claim slack the row didn't have. Distinct
@@ -216,7 +209,13 @@ input, textarea, select { min-width: 0; color: var(--ink); }
 }
 
 .board-toolbar ion-segment { border: 1px solid var(--line); background: var(--solid); }
-.board-toolbar ion-segment-button { min-height: 54px; }
+.board-toolbar ion-segment-button {
+  min-height: 54px;
+  min-width: 0;
+  flex: 1 1 auto;
+  --padding-start: 4px;
+  --padding-end: 4px;
+}
 .board-toolbar ion-segment-button ion-badge { margin-top: 3px; font-size: .64rem; }
 
 /* Search field + view-mode toggle share a row. Grid (not flex) keeps
@@ -321,44 +320,23 @@ input, textarea, select { min-width: 0; color: var(--ink); }
   inset: 0;
   z-index: 1100;
   display: grid;
-  align-items: end;
-  /* Reserve space for the chrome:
-     - Top: the floating nav-bar (position:fixed at the top) is
-       --app-nav-offset tall (88px desktop / 76px mobile) plus its own
-       margin. Add a small gap so the sheet doesn't kiss the bar.
-     - Bottom: the floating tab-bar lives ~100px above the viewport
-       bottom (74px tall + 12px gap + iOS safe area). Match it so
-       SAVE/Cancel stay tappable instead of sliding behind the bar. */
-  padding:
-    calc(var(--app-nav-offset, 88px) + 16px)
-    18px
-    calc(110px + env(safe-area-inset-bottom));
-  background: rgba(15,23,42,.44);
+  place-items: center;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  padding: calc(var(--app-nav-offset, 64px) + 12px) 12px calc(16px + env(safe-area-inset-bottom));
+  background: rgba(15,23,42,.55);
 }
 .quest-modal, .quest-detail-sheet {
   position: relative;
   width: min(560px, 100%);
-  /* Explicit calc rather than `100%` because percentage heights on grid
-     items against auto-sized tracks are unreliable. Mirrors the
-     backdrop's padding so the sheet never extends behind nav/tab bars. */
-  max-height: calc(
-    100vh
-    - var(--app-nav-offset, 88px)
-    - 16px
-    - 110px
-    - env(safe-area-inset-bottom)
-  );
+  max-height: 100%;
   margin-inline: auto;
   overflow: auto;
   padding: 22px;
   border-radius: var(--app-panel-radius);
   background: var(--solid);
-}
-.quest-detail-sheet { width: min(760px, 100%); }
-.quest-modal h2, .quest-detail-sheet h2 { color: var(--ink); font-size: 1.45rem; font-weight: 850; line-height: 1.15; }
+}.quest-modal h2, .quest-detail-sheet h2 { color: var(--ink); font-size: 1.45rem; font-weight: 850; line-height: 1.15; }
 .modal-close { position: absolute; top: 14px; right: 14px; color: var(--muted); background: rgba(148,163,184,.12); }
-.detail-heading { padding-right: 42px; }
-.detail-heading p { line-height: 1.45; }
 .edit-field > span, label span { font-weight: 750; }
 .edit-field input, .edit-field select, .edit-field textarea, label input {
   min-height: 44px;
@@ -366,17 +344,6 @@ input, textarea, select { min-width: 0; color: var(--ink); }
   border-radius: 13px;
   outline: 0;
 }
-.edit-field textarea { resize: vertical; }
-.edit-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.edit-actions { display: flex; justify-content: flex-end; gap: 8px; }
-
-.subtask-list { display: grid; gap: 6px; margin: 6px 0 8px; padding: 0; list-style: none; }
-.subtask { display: grid; grid-template-columns: 28px 1fr 28px; gap: 8px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 13px; background: var(--field); }
-.subtask--done { opacity: .62; }
-.subtask-toggle, .subtask-delete, .subtask-add-button { width: 28px; height: 28px; border-radius: 9px; color: var(--accent); background: transparent; }
-.subtask-add { display: grid; grid-template-columns: 1fr 38px; gap: 7px; }
-.subtask-add input { min-height: 38px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--solid); outline: 0; }
-
 .choice-row {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -445,187 +412,37 @@ input, textarea, select { min-width: 0; color: var(--ink); }
 
 .achievement-toast, .undo-toast, .toast { position: fixed; left: 50%; transform: translateX(-50%); z-index: 1200; color: #fff; background: rgba(15,23,42,.94); border-radius: var(--app-panel-radius); padding: 12px; }
 .achievement-toast { bottom: calc(150px + env(safe-area-inset-bottom)); display: grid; grid-template-columns: 56px 1fr; gap: 14px; }
-.undo-toast { bottom: calc(90px + env(safe-area-inset-bottom)); display: grid; gap: 8px; pointer-events: none; }
-.toast { bottom: calc(100px + env(safe-area-inset-bottom)); }
+.undo-toast {
+  bottom: calc(72px + env(safe-area-inset-bottom));
+  display: grid;
+  gap: 8px;
+  width: min(440px, 92%);
+  max-height: 45dvh;
+  overflow: auto;
+  border: 1px solid var(--line);
+}
+.undo-toast__row, .quest-notice { display: flex; align-items: center; gap: 10px; }
+.undo-toast__row span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.undo-toast__row ion-icon { flex: none; }
+.quest-notice { background: var(--surface); padding: 10px 14px; border-radius: var(--app-panel-radius); }
+.undo-toast__row button, .quest-notice button, .empty-actions button {
+  min-height: 42px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 700;
+}
+.undo-toast__row button, .quest-notice button { margin-left: auto; flex: none; }
+.undo-toast__row button { color: #bfdbfe; background: #1e3a5f; }
+.toast { bottom: calc(100px + env(safe-area-inset-bottom)); width: max-content; max-width: 90%; pointer-events: none; }
+.undo-toast + .toast { display: none; }
+[aria-busy=true] { opacity: .7; }
 
 @media (min-width: 760px) {
   .quest-page { width: min(1180px, calc(100% - 40px)); margin-inline: auto; padding-top: 24px; }
   .quest-board { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
-  .modal-backdrop { align-items: center; }
-}
 
-/* ============================================================================
-   DETAIL SHEET TABS + markdown-rendered notes
-   ============================================================================ */
-
-.detail-tabs {
-  display: flex;
-  gap: 4px;
-  padding: 4px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: var(--solid);
-  margin-bottom: 6px;
-}
-.detail-tabs__btn {
-  flex: 1;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 38px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 11px;
-  background: transparent;
-  color: var(--muted);
-  font: inherit;
-  font-weight: 760;
-  cursor: pointer;
-  transition: color 0.15s ease, background 0.15s ease;
-}
-.detail-tabs__btn:hover { color: var(--ink); }
-.detail-tabs__btn--active {
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-.detail-tabs__count {
-  padding: 1px 7px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
-  font-size: 0.72rem;
-  font-weight: 800;
-}
-
-/* ----- Notes tab --------------------------------------------------------- */
-
-.notes-tab {
-  display: grid;
-  gap: 10px;
-}
-.notes-tab__view {
-  position: relative;
-  min-height: 80px;
-  padding: 14px 16px;
-  border: 1px dashed var(--line);
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.03);
-  cursor: text;
-  transition: border-color 180ms ease, background 180ms ease;
-}
-.notes-tab__view:hover,
-.notes-tab__view:focus {
-  border-color: var(--accent);
-  background: rgba(255, 255, 255, 0.05);
-  outline: 0;
-}
-.notes-tab__empty {
-  display: grid;
-  justify-items: center;
-  gap: 6px;
-  padding: 16px 0;
-  color: var(--muted);
-  text-align: center;
-
-  ion-icon { font-size: 1.4rem; color: var(--accent); }
-  p { margin: 0; font-size: 0.88rem; }
-}
-
-.notes-tab__toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  margin-left: 6px;
-  padding: 3px 9px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-size: 0.72rem;
-  font-weight: 800;
-  cursor: pointer;
-  text-transform: none;
-  letter-spacing: 0;
-
-  ion-icon { font-size: 0.84rem; }
-}
-.notes-tab__view .notes-tab__toggle {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-}
-
-/* Rendered markdown — re-style for the dark sheet. Marked outputs raw
-   HTML (h1-h6, p, ul/ol, code, pre, blockquote, a) — clamp font sizes
-   and colour them against the surface. */
-.notes-tab__rendered {
-  color: var(--ink);
-  font-size: 0.94rem;
-  line-height: 1.55;
-
-  h1, h2, h3, h4, h5, h6 {
-    margin: 14px 0 4px;
-    color: var(--ink);
-    font-weight: 800;
-    line-height: 1.2;
-  }
-  h1 { font-size: 1.25rem; }
-  h2 { font-size: 1.12rem; }
-  h3 { font-size: 1rem; }
-  h4, h5, h6 { font-size: 0.92rem; }
-  h1:first-child, h2:first-child, h3:first-child { margin-top: 0; }
-
-  p { margin: 0 0 8px; }
-  p:last-child { margin-bottom: 0; }
-
-  ul, ol { margin: 0 0 8px; padding-left: 22px; }
-  li { margin: 2px 0; }
-  li > input[type="checkbox"] { margin-right: 6px; }
-
-  a {
-    color: var(--accent);
-    text-decoration: underline;
-    text-decoration-color: color-mix(in srgb, var(--accent) 44%, transparent);
-  }
-  a:hover { text-decoration-color: var(--accent); }
-
-  code {
-    padding: 1px 6px;
-    border-radius: 6px;
-    background: rgba(255, 255, 255, 0.07);
-    color: #fde68a;
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 0.86em;
-  }
-  pre {
-    margin: 8px 0;
-    padding: 12px 14px;
-    border: 1px solid var(--line);
-    border-radius: 12px;
-    background: rgba(0, 0, 0, 0.32);
-    overflow-x: auto;
-
-    code {
-      padding: 0;
-      background: transparent;
-      color: var(--ink);
-      font-size: 0.86rem;
-    }
-  }
-
-  blockquote {
-    margin: 8px 0;
-    padding: 6px 12px;
-    border-left: 3px solid var(--accent);
-    background: rgba(255, 255, 255, 0.03);
-    color: var(--muted);
-  }
-
-  hr {
-    margin: 12px 0;
-    border: 0;
-    border-top: 1px solid var(--line);
-  }
 }
 
 @media (max-width: 759px) {
@@ -638,5 +455,15 @@ input, textarea, select { min-width: 0; color: var(--ink); }
     font-size: .75rem;
     letter-spacing: 0;
   }
+  .board-toolbar ion-segment-button { font-size: .75rem; letter-spacing: 0; }
   .board-toolbar ion-segment-button ion-icon { display: none; }
+  .choice-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .quest-modal { padding: 16px; }
+  .quick-date-row { gap: 5px; }
+  .quick-date { flex: auto; padding-inline: 6px; min-height: 40px; }
+  .quick-date--tools ion-icon:first-child { display: none; }
+}
+@media (max-width: 385px) {
+  .board-toolbar ion-segment-button { font-size: .7rem; }
+}
 }

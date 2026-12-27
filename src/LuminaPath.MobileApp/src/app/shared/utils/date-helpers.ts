@@ -34,6 +34,14 @@ export function toISODate(date: Date): string {
   return `${year}-${month}-${day}`;
 }
 
+/** Date-only fields may come back as midnight UTC. Keep that calendar
+ * date local, but respect offsets for timestamps that represent instants. */
+export function calendarDay(value: string): Date {
+  return /^\d{4}-\d{2}-\d{2}(?:T00:00:00(?:\.0+)?Z?)?$/.test(value)
+    ? new Date(value.slice(0, 10) + 'T00:00:00')
+    : startOfDay(new Date(value));
+}
+
 /**
  * Coerce a Date/ISO-string/nullish into a `YYYY-MM-DD` value for an
  * `<input type="date">`. Returns '' for empty or invalid input.

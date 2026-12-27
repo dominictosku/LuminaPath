@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, catchError, combineLatest, finalize, map, of, shareReplay, takeUntil } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { SessionScope } from 'src/app/core/auth/services/session-scope.service';
-import { startOfDay } from 'src/app/shared/utils/date-helpers';
+import { addDays, calendarDay, startOfDay, toISODate } from 'src/app/shared/utils/date-helpers';
 import { GamingSession, GamingSessionService } from 'src/app/features/planning/services/gaming-session.service';
 
 export type NotificationKind = 'release' | 'session' | 'released' | 'friend-request' | 'direct-message' | 'quest';
@@ -17,6 +17,7 @@ export interface NotificationItem {
   title: string;
   body: string;
   link: string;
+  queryParams?: Record<string, string | number>;
   sortAt: number;
   active?: boolean;
   firstSeenAt?: string;
@@ -85,6 +86,7 @@ export class NotificationsService {
 
   constructor() {
     this.session.changed$.pipe(takeUntilDestroyed()).subscribe(() => this.invalidate());
+    this.sessionService.changed$.pipe(takeUntilDestroyed()).subscribe(() => this.invalidate());
   }
 
   load(forceRefresh = false): Observable<NotificationItem[]> {
@@ -118,20 +120,25 @@ export class NotificationsService {
     horizon.setDate(today.getDate() + RELEASE_WINDOW_DAYS + 1);
 
     const games$ = this.library.releaseAlerts(today).pipe(
-      catchError(() => of([] as CalendarRelease[])),
+      catchError(() => of(null)),
     );
     const sessions$ = this.sessionService.list({ from: today, to: horizon }).pipe(
-      catchError(() => of([] as GamingSession[])),
+      catchError(() => of(null)),
     );
 
     const request$ = combineLatest([games$, sessions$]).pipe(
       map(([games, sessions]) => {
-        const built = this.build(games, sessions, today);
+        const built = this.build(games ?? [], sessions ?? [], today);
         const activeItems = this.filterEnabled(built);
-        this.upsertHistory(activeItems);
-        this.cachedActiveItems = built;
+        if (this.inFlightActive$ !== request$) return activeItems;
+        // Keep usable reminders, but never cache an incomplete response or
+        // tell the user they're all caught up after a failed check.
+        const incomplete = games === null || sessions === null;
+        this.cachedActiveItems = incomplete ? null : built;
         this.cachedActiveAt = Date.now();
-        return activeItems.sort((a, b) => a.sortAt - b.sortAt);
+        if (incomplete && !activeItems.length) throw new Error('Unable to check notifications.');
+        this.upsertHistory(activeItems);
+        return activeItems;
       }),
       takeUntil(this.session.changed$),
       finalize(() => {
@@ -144,8 +151,8 @@ export class NotificationsService {
     return request$.pipe(map(slice));
   }
 
-  loadFeed(): Observable<NotificationItem[]> {
-    return this.loadActive().pipe(
+  loadFeed(forceRefresh = false): Observable<NotificationItem[]> {
+    return this.loadActive(undefined, forceRefresh).pipe(
       map((activeItems) => {
         const activeIds = new Set(activeItems.map((item) => item.id));
         return this.filterEnabled(this.readHistory())
@@ -185,7 +192,7 @@ export class NotificationsService {
     const items: NotificationItem[] = [];
 
     for (const game of games) {
-      const releaseAt = new Date(game.releaseDate).getTime();
+      const releaseAt = calendarDay(game.releaseDate).getTime();
       if (Number.isNaN(releaseAt) || releaseAt < now) continue;
 
       const days = Math.round((releaseAt - now) / DAY_MS);
@@ -214,7 +221,7 @@ export class NotificationsService {
     const items: NotificationItem[] = [];
 
     for (const game of games) {
-      const releaseAt = new Date(game.releaseDate).getTime();
+      const releaseAt = calendarDay(game.releaseDate).getTime();
       if (Number.isNaN(releaseAt) || releaseAt >= now) continue;
 
       items.push({
@@ -234,7 +241,7 @@ export class NotificationsService {
 
   private todaySessionItems(sessions: GamingSession[], today: Date): NotificationItem[] {
     const startOfToday = today.getTime();
-    const startOfTomorrow = startOfToday + DAY_MS;
+    const startOfTomorrow = addDays(today, 1).getTime();
     const items: NotificationItem[] = [];
 
     for (const session of sessions) {
@@ -256,6 +263,7 @@ export class NotificationsService {
         title,
         body: `${session.durationMinutes} min planned today.`,
         link: '/weekly-schedule',
+        queryParams: { sessionId: session.id, date: toISODate(today) },
         sortAt: at,
       });
     }

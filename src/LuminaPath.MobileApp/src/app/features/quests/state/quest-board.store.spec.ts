@@ -2,6 +2,7 @@ import { LibraryQueryService } from 'src/app/features/library/services/library-q
 import { SpyObj, createSpyObj } from 'src/app/testing/vitest-helpers';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
+import { toISODate } from 'src/app/shared/utils/date-helpers';
 
 import { QuestBoardStore } from './quest-board.store';
 import {
@@ -14,7 +15,7 @@ import {
 import { QuestBoardFeedbackService } from '../services/quest-board-feedback.service';
 
 function isoDate(date: Date): string {
-  return date.toISOString().slice(0, 10);
+  return toISODate(date);
 }
 
 function addDays(date: Date, days: number): Date {
@@ -301,5 +302,119 @@ describe('QuestBoardStore', () => {
       { id: 2, sortOrder: 0, type: 'sub' },
       { id: 1, sortOrder: 1, type: 'sub' },
     ]);
+  });
+
+  it('keeps a deleted quest out of refreshed boards and undoes it exactly once', async () => {
+    const quest = makeQuest();
+    questBoardService.getBoard.mockResolvedValue(makeBoard({ quests: [quest] }));
+    const store = await load();
+    store.toggleExpand(quest);
+    store.beginDelete(quest);
+    store.beginDelete(quest);
+    await store.load();
+    expect(store.selectedQuest()).toBeNull();
+    expect(store.quests()).toEqual([]);
+    expect(store.pendingDeletes()).toHaveLength(1);
+    store.undoDelete(quest.id);
+    store.flushDeletes();
+    expect(store.quests()).toEqual([quest]);
+    expect(questBoardService.deleteQuest).not.toHaveBeenCalled();
+  });
+
+  it('does not restore a deleted quest from an earlier board request', async () => {
+    const quest = makeQuest();
+    const board = makeBoard({ quests: [quest] });
+    questBoardService.getBoard.mockResolvedValue(board);
+    const store = await load();
+    let resolve!: (board: QuestBoardState) => void;
+    questBoardService.getBoard.mockReturnValueOnce(new Promise(done => resolve = done));
+    const refresh = store.load();
+    store.beginDelete(quest);
+    store.flushDeletes();
+    await Promise.resolve();
+    resolve(board);
+    await refresh;
+    expect(store.quests()).toEqual([]);
+  });
+
+  it('finishes pending deletes on exit and restores the row if deletion fails', async () => {
+    const quest = makeQuest();
+    questBoardService.getBoard.mockResolvedValue(makeBoard({ quests: [quest] }));
+    questBoardService.deleteQuest.mockRejectedValueOnce(new Error('offline'));
+    const store = await load();
+    store.beginDelete(quest);
+    store.flushDeletes();
+    await Promise.resolve();
+    expect(questBoardService.deleteQuest).toHaveBeenCalledOnce();
+    expect(store.pendingDeletes()).toEqual([]);
+    expect(store.quests()).toEqual([quest]);
+  });
+
+  it('saves only once and does not close a different draft when a response arrives late', async () => {
+    const quests = [makeQuest(), makeQuest({ id: 2, title: 'Other quest' })];
+    questBoardService.getBoard.mockResolvedValue(makeBoard({ quests }));
+    const store = await load();
+    store.toggleExpand(quests[0]);
+    store.setEditDraft({ ...store.editDraft()!, title: 'Updated' });
+    const saving = store.saveEdit(quests[0]);
+    void store.saveEdit(quests[0]);
+    store.toggleExpand(quests[1]);
+    await saving;
+    expect(questBoardService.updateQuest).toHaveBeenCalledOnce();
+    expect(store.quests()[0].title).toBe('Updated');
+    expect(store.editDraft()?.title).toBe('Other quest');
+  });
+
+  it('preserves failed quick capture and subtask text for retry', async () => {
+    const quest = makeQuest();
+    questBoardService.getBoard.mockResolvedValue(makeBoard({ quests: [quest] }));
+    questBoardService.createQuest.mockRejectedValueOnce(new Error('offline'));
+    questBoardService.addSubtask.mockRejectedValueOnce(new Error('offline'));
+    const store = await load();
+    await store.createQuest({
+      title: 'Save me', type: 'main', priority: 'high', recurrence: 'none',
+      dueDate: null, myGameId: 42, skillId: null,
+    });
+    expect(store.quickAddPreset()).toMatchObject({ title: 'Save me', myGameId: 42 });
+    expect(store.quests()).toEqual([quest]);
+    store.toggleExpand(quest);
+    store.setSubtaskDraft(quest.id, 'Buy milk');
+    await store.addSubtask(quest);
+    expect(store.subtaskDraft(quest.id)).toBe('Buy milk');
+    expect(store.editError()).toContain('subtask');
+  });
+
+  it('leaves the active filter and order intact after failed scheduling and reorder', async () => {
+    const quests = [makeQuest(), makeQuest({ id: 2, priority: 'high', sortOrder: 1 })];
+    questBoardService.getBoard.mockResolvedValue(makeBoard({ quests }));
+    questBoardService.updateQuest.mockRejectedValueOnce(new Error('offline'));
+    questBoardService.reorderQuests.mockRejectedValueOnce(new Error('offline'));
+    const store = await load();
+    store.setFilter('inbox');
+    await store.pullNextQuestToToday();
+    expect(store.filter()).toBe('inbox');
+    await store.reorderQuests(0, 1, quests);
+    expect(store.visibleQuests().map(item => item.id)).toEqual([1, 2]);
+  });
+
+  it('never replaces the skill list from a failed board load', async () => {
+    questBoardService.getBoard.mockRejectedValueOnce(new Error('offline'));
+    const store = await load();
+    expect(store.hasBoard()).toBe(false);
+    expect(await store.saveSkill({ name: 'Sketch', icon: 'star', color: '#123' }, null)).toBe(false);
+    expect(questBoardService.saveSkills).not.toHaveBeenCalled();
+  });
+
+  it('does not award XP or add a skill if the server rejects the change', async () => {
+    const skill = makeSkill({ nodes: ['Read'] });
+    questBoardService.getBoard.mockResolvedValue(makeBoard({ xp: 8, skills: [skill] }));
+    questBoardService.saveSkills.mockRejectedValue(new Error('offline'));
+    const store = await load();
+    await store.trainSkill(skill);
+    await store.unlockNode({ skill, nodeIndex: 0 });
+    expect(await store.saveSkill({ name: 'Sketch', icon: 'star', color: '#123' }, null)).toBe(false);
+    expect(store.skills()).toEqual([skill]);
+    expect(store.xp()).toBe(8);
+    expect(store.savingSkills()).toBe(false);
   });
 });
