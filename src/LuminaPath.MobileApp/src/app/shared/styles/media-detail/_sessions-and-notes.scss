@@ -117,46 +117,16 @@
   height: 38px;
 }
 
-.admin-action-button--danger {
-  --color: var(--ion-color-danger, #dc2626);
+.details-header ion-buttons ion-button.admin-action-button--danger {
+  --color: var(--app-danger);
 }
 
-.library-card {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  align-items: center;
-  padding: 18px;
-
-  h2,
-  p {
-    margin: 4px 0 0;
-  }
-
-  h2 {
-    font-family: Manrope, sans-serif;
-    font-size: 18px;
-    font-weight: 600;
-  }
-
-  p {
-    color: var(--muted);
-    font-size: 14px;
-  }
-
-  ion-badge {
-    flex: 0 0 auto;
-    --background: var(--accent-soft);
-    --color: var(--accent);
-    border-radius: 8px;
-    padding: 6px 10px;
-    font-size: 12px;
-    font-weight: 600;
-  }
-
-  &--owned ion-badge {
-    --background: rgba(74, 222, 128, 0.16);
-    --color: #bbf7d0;
+.progress-panel {
+  ion-progress-bar {
+    --background: var(--card-border);
+    --progress-background: linear-gradient(90deg, var(--accent), var(--accent-strong));
+    height: 8px;
+    border-radius: 999px;
   }
 }
 

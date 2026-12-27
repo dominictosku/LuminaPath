@@ -214,6 +214,7 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
   private scrollElement?: HTMLElement;
   private warmedPage = 0;
   private readonly toolbarRef = viewChild(LibraryToolbarComponent, { read: ElementRef });
+  private readonly toolbar = viewChild(LibraryToolbarComponent);
   private readonly contentRef = viewChild<IonContent>(IonContent);
   private readonly listAnchorRef = viewChild<ElementRef<HTMLElement>>('listAnchor');
 
@@ -245,6 +246,12 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
 
   constructor() {
     this.mediaMode = this.mediaModeService.mode();
+    // Reconcile changes that affect search results, page boundaries or sorting.
+    // Only the visible tab may issue the request, and only once per bulk edit.
+    effect(() => {
+      if (!this.viewActive() || !this.mediaStore.needsRefresh() || this.bulk.isBulkMutating) return;
+      untracked(() => this.loadGames());
+    });
     effect(() => {
       const mode = this.mediaModeService.mode();
       untracked(() => {
@@ -493,6 +500,7 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
   }
 
   clearFilters(apply = true) {
+    this.toolbar()?.cancelPendingSearch();
     this.searchTerm = '';
     this.ownershipFilter = this.isDiscover ? 'all' : 'mine';
     this.priorities = [];
@@ -537,6 +545,7 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
   }
 
   applyPreset(preset: LibraryFilterPreset): void {
+    this.toolbar()?.cancelPendingSearch();
     this.searchTerm = preset.searchTerm ?? '';
     this.ownershipFilter = this.isDiscover ? 'all' : 'mine';
     this.priorities = !this.isDiscover && Array.isArray(preset.priorities)
@@ -603,9 +612,6 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
     try {
       if (existingMyGame) {
         await this.mediaStore.updateLibraryEntry(existingMyGame.id, game.id, details);
-        if (this.priorities.length || this.sortMode.startsWith('priority-')) {
-          this.loadGames();
-        }
         this.successMessage = `${game.name} was saved.`;
       } else {
         await this.mediaStore.addToLibrary(game.id, details);
@@ -653,7 +659,8 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
   }
 
   private clearEditRoute(): void {
-    if (!this.route?.snapshot.queryParamMap.has('editMediaId')) return;
+    if (!this.routeEditorOpen) return;
+    this.routeEditorOpen = false;
     void this.router.navigate([this.isDiscover ? '/discover' : '/library'], {
       queryParams: { editMediaId: null, mediaKind: null },
       queryParamsHandling: 'merge', replaceUrl: true,
@@ -672,16 +679,18 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
 
   openDetails(game: MediaItem): void {
     if (this.isAdding(game)) return;
+    this.successMessage = '';
     this.isAddDialogOpen = false;
     this.selectedGame = null;
     void this.router.navigate([this.isDiscover ? '/discover' : '/library'], {
       queryParams: { mediaKind: game.kind, mediaId: game.id, editMediaId: null },
       queryParamsHandling: 'merge',
-      replaceUrl: this.route?.snapshot.queryParamMap.has('editMediaId'),
+      replaceUrl: this.routeEditorOpen,
     });
   }
 
   closeDetails(): void {
+    if (!this.isDetailOpen()) return;
     this.isDetailOpen.set(false);
     this.clearDetailRoute();
   }

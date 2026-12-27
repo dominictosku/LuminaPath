@@ -81,7 +81,7 @@
           <h2>{{ best.name }}</h2>
           <p>{{ remainingLabel(best) }} · {{ progressOf(best) }}% complete · {{ statusLabel(best) }}</p>
         </div>
-        <ion-button size="small" (click)="setSmartFilter('best')">Focus</ion-button>
+        <ion-button size="small" (click)="openDetails(best)">View details</ion-button>
       </section>
     }
 
@@ -110,7 +110,7 @@
       </section>
     }
 
-    @if (!isLoading) {
+    @if (!isLoading && (filteredGames().length || showingPrevious() || bulk.selectionMode || creator.canCreate || sortMode !== 'title')) {
       <section class="results-heading">
         <div>
           <h2 aria-live="polite">
@@ -128,13 +128,15 @@
           @if (creator.canCreate) {
             <ion-button fill="clear" size="small" aria-label="Create new catalog entry" (click)="creator.open()">Create media</ion-button>
           }
-          @if (!isDiscover && bulk.visibleLibraryItems.length) {
+          @if (!isDiscover && (bulk.selectionMode || bulk.visibleLibraryItems.length)) {
             <ion-button fill="clear" size="small" (click)="bulk.toggleSelectionMode()">
               <ion-icon slot="start" name="checkbox-outline"></ion-icon>
               {{ bulk.selectionMode ? 'Done' : 'Select' }}
             </ion-button>
           }
-          <ion-button fill="clear" size="small" (click)="clearFilters()">Reset</ion-button>
+          @if (hasActiveFilters || sortMode !== 'title') {
+            <ion-button fill="clear" size="small" (click)="clearFilters()">Reset</ion-button>
+          }
         </div>
       </section>
     }
@@ -253,15 +255,15 @@
 
     @if (!isLoading && !errorMessage && !filteredGames().length) {
       <section class="empty-state">
-        <ion-icon name="game-controller-outline"></ion-icon>
+        <ion-icon [name]="mediaMode.icon" aria-hidden="true"></ion-icon>
         @if (hasActiveFilters) {
           <h2>No matching titles</h2>
           <p>Try a different search or remove a filter.</p>
           <ion-button fill="outline" (click)="clearFilters()">Clear filters</ion-button>
         } @else if (!isDiscover) {
-          <h2>Your {{ mediaMode.label.toLowerCase() }} library starts here</h2>
-          <p>Save a title you love, then track your progress as you go.</p>
-          <ion-button (click)="browseMedia()">Find your first title</ion-button>
+          <h2>No {{ mediaMode.label.toLowerCase() }} saved yet</h2>
+          <p>Add a title from Discover to track your progress here.</p>
+          <ion-button (click)="browseMedia()">Browse {{ mediaMode.label.toLowerCase() }}</ion-button>
         } @else {
           <h2>No {{ mediaMode.label.toLowerCase() }} in the catalog yet</h2>
           <p>Try another media type or explore upcoming releases.</p>
@@ -320,7 +322,7 @@
       @if (activeDetail(); as detail) {
         @switch (detail.kind) {
           @case ('games') {
-            <app-my-game-details (catalogChanged)="loadGames()" class="ion-page" [gameId]="detail.id" [isModal]="true" (dismiss)="closeDetails()" />
+            <app-my-game-details class="ion-page" [gameId]="detail.id" [isModal]="true" (dismiss)="closeDetails()" />
           }
           @case ('movies') {
             <app-movie-details class="ion-page" [movieId]="detail.id" [isModal]="true" (dismiss)="closeDetails()" />

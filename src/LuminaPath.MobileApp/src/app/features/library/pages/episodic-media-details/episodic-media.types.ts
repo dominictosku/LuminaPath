@@ -20,6 +20,7 @@ export interface EpisodicLibraryEntry {
   endDate: Date | string | null;
   timeSpend: number | null;
   currentEpisode: number | null;
+  currentWatchTimeMinutes?: number | null;
 }
 
 export interface EpisodicMediaView {
@@ -84,7 +85,6 @@ export interface EpisodicMediaConfig {
   replayLabel: string;
   errorIcon: string;
   progressEyebrowIcon: string;
-  seasonRouteBase: string;
   fourthMetaLabel: string;
   fourthMetaSource: FourthMetaSource;
   perEpisodeSuffix?: string;

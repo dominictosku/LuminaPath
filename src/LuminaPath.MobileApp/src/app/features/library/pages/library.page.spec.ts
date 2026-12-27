@@ -481,6 +481,39 @@ describe('LibraryPage', () => {
     expect(component.isAddDialogOpen).toBe(true);
   });
 
+  it('refreshes the filtered list when a status change moves the title out of it', async () => {
+    const item = makeGame({ id: 7, libraryEntry: makeEntry({ id: 9, status: GameStatus.Playing }) });
+    await configure(of(pageOf([item])));
+    component.statusFilter = String(GameStatus.Playing);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    mediaLibrary.getAll.mockReturnValue(of(pageOf([])));
+    mediaLibrary.updateLibraryEntry.mockReturnValue(of(makeEntry({ id: 9, status: GameStatus.Completed })));
+    component.openGameListDialog(item);
+    component.addGameForm.status = GameStatus.Completed;
+    await component.submitAddGame();
+    await fixture.whenStable();
+    expect(mediaLibrary.getAll).toHaveBeenCalledTimes(2);
+    expect(mediaLibrary.getAll.mock.lastCall![0]?.Status).toBe(GameStatus.Playing);
+    expect(component.filteredGames()).toEqual([]);
+    expect(component.resultCount).toBe(0);
+  });
+
+  it('refills the current query after a removal shifts an unloaded page boundary', async () => {
+    const item = makeGame({ id: 7, libraryEntry: makeEntry({ id: 9 }) });
+    const next = makeGame({ id: 8, libraryEntry: makeEntry({ id: 10 }) });
+    await configure(of({ ...pageOf([item], 1, 2), totalCount: 2 }));
+    component.searchTerm = 'trail';
+    fixture.detectChanges();
+    await fixture.whenStable();
+    mediaLibrary.getAll.mockReturnValue(of(pageOf([next])));
+    TestBed.inject(MediaStore).libraryEntryRemoved(item.id, 'games');
+    await fixture.whenStable();
+    expect(mediaLibrary.getAll.mock.lastCall![0]?.SearchString).toBe('trail');
+    expect(component.filteredGames()).toEqual([next]);
+    expect(component.hasMorePages).toBe(false);
+  });
+
   it('submitAddGame ignores re-entry while a request is in-flight', async () => {
     const game = makeGame({ id: 7, name: 'Hades' });
     await configure(of(pageOf([game])));
@@ -569,6 +602,7 @@ describe('LibraryPage', () => {
     await fixture.whenStable();
     TestBed.flushEffects();
 
+    component.bulk.toggleSelectionMode();
     component.bulk.toggleItemSelection(owned);
     component.bulk.toggleItemSelection(catalog);
     await component.bulk.bulkRemoveFromLibrary();
@@ -579,6 +613,25 @@ describe('LibraryPage', () => {
     expect(component.games.find((game) => game.id === 8)).toBeTruthy();
     expect(component.successMessage).toBe('1 game removed from your library.');
     expect(component.filteredGames()).toEqual([]);
+    expect(component.bulk.selectionMode).toBe(false);
+  });
+
+  it('never applies pending bulk removals to the next media type', async () => {
+    const first = makeGame({ id: 1, libraryEntry: makeEntry({ id: 11 }) });
+    const second = makeGame({ id: 2, libraryEntry: makeEntry({ id: 12 }) });
+    await configure(of(pageOf([first, second])));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    TestBed.flushEffects();
+    component.bulk.selectVisible();
+    expect(component.bulk.selectedCount).toBe(2);
+    const pending = new Subject<void>();
+    mediaLibrary.removeFromLibrary.mockReturnValue(pending);
+    const removal = component.bulk.bulkRemoveFromLibrary();
+    TestBed.inject(MediaModeService).select('movies');
+    pending.next();
+    await removal;
+    expect(mediaLibrary.removeFromLibrary).toHaveBeenCalledExactlyOnceWith(11);
   });
 
   it('Add media navigates to the full catalog without changing Library filters', async () => {

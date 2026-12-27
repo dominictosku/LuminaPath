@@ -4,6 +4,7 @@ import { of, Subject, throwError } from 'rxjs';
 
 import { SessionScope } from 'src/app/core/auth/services/session-scope.service';
 import { RequestCache } from 'src/app/shared/services/request-cache.service';
+import { LiveSessionTrackerService } from 'src/app/shared/services/live-session-tracker.service';
 import { MediaStore } from './media.store';
 import { MediaLibraryFacade } from '../services/media-library.facade';
 import { MediaModeService } from 'src/app/shared/services/media-mode.service';
@@ -468,6 +469,66 @@ describe('MediaStore', () => {
   });
 
   describe('removeItem and findById', () => {
+    it('evicts deleted children, stale searches and live sessions without touching other kinds', async () => {
+      const cache = TestBed.inject(RequestCache);
+      const tracker = TestBed.inject(LiveSessionTrackerService);
+      const games = [makeItem({ id: 1 }), makeItem({ id: 2 }), makeItem({ id: 3 })];
+      facade.getAll.mockReturnValue(of(pageOf(games)));
+      await store.loadCatalog();
+      cache.set('library:query:games:old-filter', games);
+      cache.set('media:games:1', games[0]);
+      cache.set('media:games:2', games[1]);
+      cache.set('media:movies:1', 'movie');
+      tracker.start({ gameId: 2, myGameId: 22, gameName: 'DLC', startedAt: new Date().toISOString(), notes: '' });
+      store.removeItem(1, 'games', [2]);
+      expect(store.items()).toEqual([games[2]]);
+      expect(store.totalCount()).toBe(1);
+      expect(tracker.get(2)).toBeNull();
+      expect(cache.get('media:games:1')).toBeUndefined();
+      expect(cache.get('media:games:2')).toBeUndefined();
+      expect(cache.get('media:movies:1')).toBe('movie');
+      expect(cache.get('library:query:games:old-filter')).toBeUndefined();
+      store.clear();
+      facade.getAll.mockReturnValue(throwError(() => new Error('offline')));
+      await store.loadCatalog();
+      expect(store.items()).toEqual([games[2]]);
+    });
+
+    it('ignores a late response from a list refresh started before deletion', async () => {
+      facade.getAll.mockReturnValueOnce(of(pageOf([makeItem()])));
+      await store.loadCatalog();
+      const stale = new Subject<PaginateResult<MediaItem>>();
+      facade.getAll.mockReturnValueOnce(stale);
+      const loading = store.loadCatalog();
+      store.removeItem(1, 'games');
+      stale.next(pageOf([makeItem()]));
+      await loading;
+      expect(store.items()).toEqual([]);
+      expect(store.needsRefresh()).toBe(true);
+      expect(store.isRefreshing()).toBe(false);
+      facade.getAll.mockReturnValueOnce(of(pageOf([])));
+      await store.loadCatalog();
+      expect(store.needsRefresh()).toBe(false);
+    });
+
+    it('invalidates a deep-linked title and its parent even after switching media kinds', async () => {
+      const cache = TestBed.inject(RequestCache);
+      cache.set('media:series:1', 'season');
+      cache.set('media:series:2', 'parent');
+      cache.set('library:list:series', ['season']);
+      cache.set('library:collection:series', { total: 1 });
+      const item = makeItem({ id: 1, libraryEntry: makeEntry() });
+      facade.getAll.mockReturnValue(of(pageOf([item])));
+      await store.loadCatalog();
+      store.removeItem(1, 'series', [], 2);
+      expect(store.items()).toEqual([item]);
+      expect(store.totalCount()).toBe(1);
+      expect(cache.get('media:series:1')).toBeUndefined();
+      expect(cache.get('media:series:2')).toBeUndefined();
+      expect(cache.get('library:list:series')).toBeUndefined();
+      expect(cache.get('library:collection:series')).toBeUndefined();
+    });
+
     it('removeItem drops the entity', () => {
       store.upsertItem(makeItem({ id: 5 }));
       store.upsertItem(makeItem({ id: 6 }));

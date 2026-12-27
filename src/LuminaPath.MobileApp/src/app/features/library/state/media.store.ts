@@ -2,7 +2,7 @@ import { computed, DestroyRef, effect, inject, untracked } from '@angular/core';
 import { signalStore, withComputed, withHooks, withMethods, withState, patchState } from '@ngrx/signals';
 import {
   setAllEntities,
-  removeEntity,
+  removeEntities,
   updateEntity,
   upsertEntity,
   upsertEntities,
@@ -14,6 +14,7 @@ import { SessionScope } from 'src/app/core/auth/services/session-scope.service';
 import { MediaFilter } from 'src/app/core/entities/media-filter';
 import { MediaModeService } from 'src/app/shared/services/media-mode.service';
 import { RequestCache } from 'src/app/shared/services/request-cache.service';
+import { LiveSessionTrackerService } from 'src/app/shared/services/live-session-tracker.service';
 import { extractErrorMessage } from 'src/app/shared/utils/extract-error';
 import {
   LibraryEntryDetails,
@@ -46,6 +47,7 @@ interface MediaListState {
   isLoading: boolean;
   isRefreshing: boolean;
   showingPrevious: boolean;
+  needsRefresh: boolean;
   collectionRevision: number;
   isMutating: boolean;
   error: string | null;
@@ -59,6 +61,7 @@ const initialMediaState: MediaListState = {
   isLoading: false,
   isRefreshing: false,
   showingPrevious: false,
+  needsRefresh: false,
   collectionRevision: 0,
   isMutating: false,
   error: null,
@@ -82,6 +85,7 @@ export const MediaStore = signalStore(
     const facade = inject(MediaLibraryFacade);
     const mediaMode = inject(MediaModeService);
     const cache = inject(RequestCache);
+    const liveSessions = inject(LiveSessionTrackerService);
     let requestRevision = 0;
     let sessionRevision = 0;
     inject(SessionScope).changed$.pipe(takeUntilDestroyed()).subscribe(() => {
@@ -110,6 +114,7 @@ export const MediaStore = signalStore(
     }
     inject(DestroyRef).onDestroy(cancelPending);
     let activeOwnership = 'all';
+    let activeFilter: MediaFilter | undefined;
     const queryKey = (kind: MediaKind, filter = new MediaFilter()) =>
       `library:query:${kind}:${JSON.stringify({ ...filter, Paging: { ...filter.Paging, PageIndex: 1 } })}`;
     const isCurrentRequest = (revision: number, kind: MediaKind) =>
@@ -128,10 +133,61 @@ export const MediaStore = signalStore(
      *  cold launch / when offline. */
     const listCacheKey = (kind: MediaKind) => `library:list:${kind}`;
 
+    function invalidateSnapshots(kind: MediaKind, ...ids: (number | null | undefined)[]): void {
+      for (const id of ids) {
+        if (id) cache.invalidate(`media:${kind}:${id}`);
+      }
+      cache.invalidate(`library:query:${kind}`);
+      cache.invalidate(listCacheKey(kind));
+    }
+
+    // A pending response can resurrect a deleted title. Removing a row also
+    // shifts the offsets of every subsequent server page.
+    function requestRefresh(): void {
+      cancelPending();
+      activeQuery = null;
+      patchState(store, { needsRefresh: true, isLoading: false, isRefreshing: false });
+    }
+
+    function affectsResults(previous: UserMediaEntry, next: UserMediaEntry): boolean {
+      if (!activeFilter) return false;
+      const { Priorities, SortBy, Status, MediaStatus, SmartFilter } = activeFilter;
+      if (previous.priority !== next.priority && (Priorities.length || SortBy.startsWith('priority-'))) return true;
+      if (previous.rating !== next.rating && SortBy === 'rating-desc') return true;
+      if (previous.status !== next.status && (Status != null || MediaStatus != null || SmartFilter !== 'none')) return true;
+      const progressChanged = previous.timeSpend !== next.timeSpend
+        || (previous.currentEpisode ?? null) !== (next.currentEpisode ?? null)
+        || (previous.currentWatchTimeMinutes ?? null) !== (next.currentWatchTimeMinutes ?? null);
+      return progressChanged && (SmartFilter !== 'none' || ['tracked-desc', 'remaining-asc', 'best-finish'].includes(SortBy));
+    }
+
+    function libraryEntryRemoved(mediaId: number, kind: MediaKind, parentId?: number | null): void {
+      invalidateSnapshots(kind, mediaId, parentId);
+      if (kind === 'games') liveSessions.clear(mediaId);
+      if (store.loadedKind() === kind) {
+        if (store.isLoading() || store.isRefreshing() || (activeOwnership !== 'all' && store.hasMorePages())) {
+          requestRefresh();
+        }
+        patchEntry(mediaId, { libraryEntry: null });
+      }
+      invalidateDerivedCaches();
+    }
+
+    function libraryEntryChanged(kind: MediaKind, mediaId: number, parentId?: number | null, refresh = false): void {
+      invalidateSnapshots(kind, mediaId, parentId);
+      if (store.loadedKind() === kind) {
+        // An entry added from a deep link may not have a row to patch.
+        const missing = activeOwnership === 'mine' && !store.entityMap()[mediaId];
+        if (refresh || missing || store.isLoading() || store.isRefreshing()) requestRefresh();
+      }
+      invalidateDerivedCaches();
+    }
+
     function ensureKind(kind: MediaKind): void {
       if (store.loadedKind() === kind) return;
       cancelPending();
       activeQuery = visibleQuery = null;
+      activeFilter = undefined;
       // Hydrate from cache so cross-page detail navigation (and offline
       // deep-links into /library/<kind>/:id) finds items via findById
       // without waiting for a network refetch.
@@ -145,6 +201,9 @@ export const MediaStore = signalStore(
     function patchEntry(mediaId: number, changes: Pick<MediaItem, 'libraryEntry'>): void {
       const previous = store.entityMap()[mediaId];
       if (!previous) return;
+      if (previous.libraryEntry && changes.libraryEntry && affectsResults(previous.libraryEntry, changes.libraryEntry)) {
+        requestRefresh();
+      }
       const change = Number(!!changes.libraryEntry) - Number(!!previous.libraryEntry);
       const delta = activeOwnership === 'mine' ? change : activeOwnership === 'catalog' ? -change : 0;
       const total = store.totalCount();
@@ -171,6 +230,7 @@ export const MediaStore = signalStore(
     function clear(): void {
       cancelPending();
       activeQuery = visibleQuery = null;
+      activeFilter = undefined;
       patchState(store, setAllEntities<MediaItem>([]), { ...initialMediaState });
     }
 
@@ -207,6 +267,7 @@ export const MediaStore = signalStore(
         cancelPending();
         const revision = requestRevision;
         activeQuery = key;
+        activeFilter = filter;
         activeOwnership = ownership;
         if (!hasCurrent && !retain) {
           visibleQuery = cached ? key : null;
@@ -215,7 +276,7 @@ export const MediaStore = signalStore(
           });
         }
         patchState(store, {
-          isLoading: !hadCached && !retain, isRefreshing: hadCached || retain, showingPrevious: retain, error: null,
+          isLoading: !hadCached && !retain, isRefreshing: hadCached || retain, showingPrevious: retain, needsRefresh: false, error: null,
         });
         try {
           const page = await fetchPage(filter);
@@ -286,9 +347,9 @@ export const MediaStore = signalStore(
         try {
           const entry = await firstValueFrom(facade.addToLibrary(mediaId, details));
           if (session !== sessionRevision) return entry;
+          libraryEntryChanged(kind, mediaId);
           if (store.loadedKind() === kind) patchEntry(mediaId, { libraryEntry: entry });
           patchState(store, { isMutating: false });
-          invalidateDerivedCaches();
           return entry;
         } catch (error) {
           if (session === sessionRevision) patchState(store, { isMutating: false, error: extractError(error) });
@@ -310,9 +371,9 @@ export const MediaStore = signalStore(
             facade.updateLibraryEntry(libraryEntryId, mediaId, details),
           );
           if (session !== sessionRevision) return entry;
+          libraryEntryChanged(kind, mediaId);
           if (store.loadedKind() === kind) patchEntry(mediaId, { libraryEntry: entry });
           patchState(store, { isMutating: false });
-          invalidateDerivedCaches();
           return entry;
         } catch (error) {
           if (session === sessionRevision) patchState(store, { isMutating: false, error: extractError(error) });
@@ -328,9 +389,8 @@ export const MediaStore = signalStore(
         try {
           await firstValueFrom(facade.removeFromLibrary(libraryEntryId));
           if (session !== sessionRevision) return;
-          if (store.loadedKind() === kind) patchEntry(mediaId, { libraryEntry: null });
+          libraryEntryRemoved(mediaId, kind);
           patchState(store, { isMutating: false });
-          invalidateDerivedCaches();
         } catch (error) {
           if (session === sessionRevision) patchState(store, { isMutating: false, error: extractError(error) });
           throw error;
@@ -355,25 +415,37 @@ export const MediaStore = signalStore(
        *  this after a successful add/update/remove via their own services. */
       setLibraryEntry(mediaId: number, entry: UserMediaEntry | null, kind?: MediaKind): void {
         if (!kind || store.loadedKind() === kind) {
-          // A detail or release edit can move a title across filtered pages.
-          if (store.entityMap()[mediaId]?.libraryEntry?.priority !== entry?.priority) {
-            activeQuery = visibleQuery = null;
-          }
           patchEntry(mediaId, { libraryEntry: entry });
         }
         invalidateDerivedCaches();
       },
 
-      /** Drop a cached item entirely. */
-      removeItem(mediaId: number): void {
-        const item = store.entityMap()[mediaId];
-        if (!item) return;
+      libraryEntryRemoved,
+      libraryEntryChanged,
+
+      catalogEdited(kind: MediaKind, ...ids: (number | null | undefined)[]): void {
+        invalidateSnapshots(kind, ...ids);
+        if (store.loadedKind() === kind) requestRefresh();
         invalidateDerivedCaches();
+      },
+
+      /** Remove the catalog title and any children deleted by the server's cascade. */
+      removeItem(mediaId: number, kind = store.loadedKind(), childIds: number[] = [], parentId?: number | null): void {
+        if (!kind) return;
+        const ids = [mediaId, ...childIds];
+        invalidateSnapshots(kind, ...ids, parentId);
+        if (kind === 'games') ids.forEach(id => liveSessions.clear(id));
+        invalidateDerivedCaches();
+        if (store.loadedKind() !== kind) return;
+        if (store.isLoading() || store.isRefreshing() || store.hasMorePages()) requestRefresh();
         const total = store.totalCount();
-        const counted = activeOwnership === 'mine' ? !!item.libraryEntry
-          : activeOwnership === 'catalog' ? !item.libraryEntry : true;
-        patchState(store, removeEntity(mediaId), {
-          totalCount: total !== null && counted ? Math.max(0, total - 1) : total,
+        const counted = ids.filter(id => {
+          const item = store.entityMap()[id];
+          return item && (activeOwnership === 'mine' ? !!item.libraryEntry
+            : activeOwnership === 'catalog' ? !item.libraryEntry : true);
+        }).length;
+        patchState(store, removeEntities(ids), {
+          totalCount: total === null ? null : Math.max(0, total - counted),
         });
         persistCurrentList();
       },

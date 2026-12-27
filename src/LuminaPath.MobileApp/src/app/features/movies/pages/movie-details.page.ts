@@ -1,9 +1,11 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { DetailCoverComponent } from 'src/app/shared/components/media/detail-cover/detail-cover.component';
 import { Location } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
+  DestroyRef,
   EventEmitter,
   Input,
   OnChanges,
@@ -14,23 +16,22 @@ import {
 } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import {
-  AlertController,
   IonBadge,
   IonButton,
-  IonButtons,
   IonContent,
   IonHeader,
   IonIcon,
+  IonProgressBar,
   IonSpinner,
-  IonTitle,
-  IonToolbar,
 } from '@ionic/angular/standalone';
 import { firstValueFrom } from 'rxjs';
 import { Movie } from '../models/movies.model';
+import { MyMovieService } from '../services/my-movie.service';
 import { MovieService } from '../services/movie.service';
 import { AuthService } from 'src/app/core/auth/services/auth.service';
 import { MediaStore } from 'src/app/features/library/state/media.store';
-import { CatalogEditController } from 'src/app/features/library/services/catalog-edit.controller';
+import { MediaDetailToolbarComponent } from 'src/app/features/library/components/media-detail-toolbar/media-detail-toolbar.component';
+import { MediaDetailController } from 'src/app/features/library/services/media-detail.controller';
 import { LibraryCreateDialogComponent } from 'src/app/features/library/components/library-create-dialog/library-create-dialog.component';
 import {
   CreateMediaForm,
@@ -58,13 +59,12 @@ import { CompletionCardService } from 'src/app/shared/services/completion-card.s
   imports: [DetailCoverComponent,
     IonBadge,
     IonButton,
-    IonButtons,
     IonContent,
     IonHeader,
+    MediaDetailToolbarComponent,
     IonIcon,
+    IonProgressBar,
     IonSpinner,
-    IonTitle,
-    IonToolbar,
     DetailTabsComponent,
     LibraryCreateDialogComponent,
     MediaAvailabilityComponent,
@@ -76,12 +76,13 @@ export class MovieDetailsPage implements OnInit, OnChanges {
   @Input() isModal = false;
   @Output() dismiss = new EventEmitter<void>();
 
+  private readonly destroyRef = inject(DestroyRef);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly location = inject(Location);
   private readonly movieService = inject(MovieService);
+  private readonly myMovieService = inject(MyMovieService);
   private readonly mediaStore = inject(MediaStore);
-  private readonly alertController = inject(AlertController);
   private readonly mediaView = inject(MediaLibraryViewService);
   private readonly cache = inject(RequestCache);
   private readonly completionCard = inject(CompletionCardService);
@@ -103,28 +104,22 @@ export class MovieDetailsPage implements OnInit, OnChanges {
   selectedTab: 'overview' | 'gallery' = 'overview';
   completionCardMessage = '';
 
-  /** Owns the admin edit-dialog + delete-confirm flow for the catalog movie. */
-  readonly catalogEdit = new CatalogEditController<Movie>(
-    this.alertController,
-    this.mediaStore,
-    this.router,
-    {
-      canEdit: () => this.canEditCatalog,
-      entity: () => this.movie,
-      id: (movie) => movie.id,
-      name: (movie) => movie.name,
-      isInLibrary: () => this.isInLibrary,
-      toForm: (movie) => this.movieToCreateForm(movie),
-      saveEdit: (movie, name, form) => this.movieService.put(movie.id, this.buildCatalogPut(movie, name, form)),
-      deleteEntity: (movie) => this.movieService.delete(movie.id),
-      reload: (movie) => this.loadMovie(movie.id),
-      reportError: (message) => {
-        this.errorMessage = message;
-        this.cdr.markForCheck();
-      },
-      labels: { singular: 'movie' },
+  readonly actions = new MediaDetailController<Movie>({
+    mode: this.moviesMode,
+    entity: () => this.movie,
+    libraryEntryId: () => this.movie?.myMovies?.id ?? null,
+    removeEntry: id => this.myMovieService.delete(id),
+    removeMessage: 'This permanently removes your watch progress, dates and rating. The movie stays in the catalog.',
+    canEdit: () => this.canEditCatalog,
+    toForm: movie => this.movieToCreateForm(movie),
+    saveEdit: (movie, name, form) => this.movieService.put(movie.id, this.buildCatalogPut(movie, name, form)),
+    deleteEntity: movie => this.movieService.delete(movie.id),
+    reload: movie => this.loadMovie(movie.id, true),
+    close: () => {
+      ++this.detailLoadRevision;
+      this.goBack();
     },
-  );
+  });
 
   async ngOnInit(): Promise<void> {
     const movieId = Number(this.movieId ?? this.route.snapshot.paramMap.get('movieId'));
@@ -199,6 +194,25 @@ export class MovieDetailsPage implements OnInit, OnChanges {
     this.selectedTab = value === 'gallery' ? 'gallery' : 'overview';
   }
 
+  async addToLibrary(): Promise<void> {
+    const id = this.movie?.id;
+    if (!id || this.isInLibrary) return;
+    await this.actions.updateLibrary(
+      () => this.myMovieService.addToLibrary(id, { status: 1, timeSpend: null }),
+      'Could not add this movie to your library. Please try again.',
+    );
+  }
+
+  editTracking(): void {
+    if (!this.movie || this.actions.busy) return;
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { mediaKind: 'movies', mediaId: null, editMediaId: this.movie.id },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  }
+
   async exportCompletionCard(): Promise<void> {
     if (!this.movie || !this.canShareCompletionCard) {
       return;
@@ -227,9 +241,13 @@ export class MovieDetailsPage implements OnInit, OnChanges {
     }
   }
 
-  private async loadMovie(movieId: number): Promise<void> {
+  private async loadMovie(movieId: number, afterEdit = false): Promise<void> {
+    if (this.movie?.id !== movieId) {
+      this.actions.error.set('');
+      this.completionCardMessage = '';
+    }
     const revision = ++this.detailLoadRevision;
-    const cacheKey = `media:${'movies'}:${movieId}`;
+    const cacheKey = `media:movies:${movieId}`;
     const cached = this.movie?.id === movieId
       ? this.movie
       : this.cache.get<Movie>(cacheKey);
@@ -238,13 +256,20 @@ export class MovieDetailsPage implements OnInit, OnChanges {
     this.errorMessage = '';
     try {
       const fresh = await firstValueFrom(this.movieService.get(movieId));
-      if (revision !== this.detailLoadRevision) return;
+      if (this.destroyRef.destroyed || revision !== this.detailLoadRevision) return;
       this.movie = fresh;
       this.cache.set(cacheKey, fresh);
       this.syncMediaStore(movieId);
-    } catch {
-      if (revision === this.detailLoadRevision && !cached) {
+    } catch (error) {
+      if (this.destroyRef.destroyed || revision !== this.detailLoadRevision) return;
+      if (error instanceof HttpErrorResponse && error.status === 404) {
+        this.mediaStore.removeItem(movieId, 'movies');
+        this.movie = null;
+        this.showError('This movie is no longer in the catalog.');
+      } else if (!cached) {
         this.showError('Movie could not be loaded.');
+      } else if (afterEdit) {
+        this.actions.error.set('Changes saved. Reopen this title to refresh its details.');
       }
     } finally {
       if (revision === this.detailLoadRevision) this.isLoading = false;

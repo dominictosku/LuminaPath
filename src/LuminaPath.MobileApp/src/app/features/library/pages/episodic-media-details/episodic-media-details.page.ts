@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { DetailCoverComponent } from 'src/app/shared/components/media/detail-cover/detail-cover.component';
 import { Location } from '@angular/common';
 import {
@@ -16,18 +17,13 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
-  ActionSheetController,
-  AlertController,
   IonBadge,
   IonButton,
-  IonButtons,
   IonContent,
   IonHeader,
   IonIcon,
   IonProgressBar,
   IonSpinner,
-  IonTitle,
-  IonToolbar,
 } from '@ionic/angular/standalone';
 import { firstValueFrom } from 'rxjs';
 import { AuthService } from 'src/app/core/auth/services/auth.service';
@@ -46,7 +42,8 @@ import { LibraryEntryDetails } from '../../models/media-item.model';
 import { watchStatusLabel } from '../../models/library-status.model';
 import { MediaLibraryViewService } from '../../services/media-library-view.service';
 import { MediaStore } from '../../state/media.store';
-import { CatalogEditController } from '../../services/catalog-edit.controller';
+import { MediaDetailToolbarComponent } from 'src/app/features/library/components/media-detail-toolbar/media-detail-toolbar.component';
+import { MediaDetailController } from '../../services/media-detail.controller';
 import { LibraryCreateDialogComponent } from '../../components/library-create-dialog/library-create-dialog.component';
 import {
   CreateMediaForm,
@@ -69,14 +66,12 @@ import {
     RouterLink,
     IonBadge,
     IonButton,
-    IonButtons,
     IonContent,
     IonHeader,
+    MediaDetailToolbarComponent,
     IonIcon,
     IonProgressBar,
     IonSpinner,
-    IonTitle,
-    IonToolbar,
     DetailTabsComponent,
     LibraryCreateDialogComponent,
     MediaAvailabilityComponent,
@@ -93,8 +88,6 @@ export class EpisodicMediaDetailsPage implements OnInit, OnChanges {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly location = inject(Location);
-  private readonly alertController = inject(AlertController);
-  private readonly actionSheetController = inject(ActionSheetController);
   private readonly mediaStore = inject(MediaStore);
   private readonly mediaView = inject(MediaLibraryViewService);
   private readonly cache = inject(RequestCache);
@@ -115,34 +108,29 @@ export class EpisodicMediaDetailsPage implements OnInit, OnChanges {
   private detailLoadRevision = 0;
   isLoading = true;
   errorMessage = '';
-  isUpdatingLibrary = false;
   headerCondensed = false;
   selectedTab: 'overview' | 'gallery' = 'overview';
   completionCardMessage = '';
 
-  /** Owns the admin edit-dialog + delete-confirm flow for the catalog entry. */
-  readonly catalogEdit = new CatalogEditController<EpisodicMediaView>(
-    this.alertController,
-    this.mediaStore,
-    this.router,
-    {
-      canEdit: () => this.canEditCatalog,
-      entity: () => this.media,
-      id: (media) => media.id,
-      name: (media) => media.name,
-      isInLibrary: () => this.isInLibrary,
-      toForm: (media) => this.mediaToCreateForm(media),
-      saveEdit: (media, name, form) =>
-        this.adapter.updateCatalog(media.id, this.buildCatalogPatch(media, name, form), media),
-      deleteEntity: (media) => this.adapter.deleteCatalog(media.id),
-      reload: (media) => this.loadMedia(media.id),
-      reportError: (message) => {
-        this.errorMessage = message;
-        this.cdr.markForCheck();
-      },
-      labels: { singular: this.mediaMode.singular },
+  readonly actions = new MediaDetailController<EpisodicMediaView>({
+    mode: this.mediaMode,
+    entity: () => this.media,
+    libraryEntryId: () => this.libraryEntryId,
+    removeEntry: id => this.adapter.delete(id),
+    removeMessage: this.config.removeMessage + ' The title stays in the catalog.',
+    canEdit: () => this.canEditCatalog,
+    toForm: media => this.mediaToCreateForm(media),
+    saveEdit: (media, name, form) => this.adapter.updateCatalog(media.id, this.buildCatalogPatch(media, name, form), media),
+    deleteEntity: media => this.adapter.deleteCatalog(media.id),
+    parentId: media => media.parentId,
+    childIds: media => media.seasons.map(season => season.id),
+    deleteWarning: media => media.seasons.length ? 'All linked seasons and their library entries will also be deleted.' : '',
+    reload: media => this.loadMedia(media.id, true),
+    close: () => {
+      ++this.detailLoadRevision;
+      this.goBack();
     },
-  );
+  });
 
   private readonly destroyRef = inject(DestroyRef);
 
@@ -279,10 +267,6 @@ export class EpisodicMediaDetailsPage implements OnInit, OnChanges {
     return 'play-forward-outline';
   }
 
-  get primaryActionDisabled(): boolean {
-    return false;
-  }
-
   get canShareCompletionCard(): boolean {
     return this.isInLibrary && Number(this.libraryEntry?.status ?? -1) === 3;
   }
@@ -315,27 +299,12 @@ export class EpisodicMediaDetailsPage implements OnInit, OnChanges {
   }
 
   async addToLibrary(): Promise<void> {
-    const mediaId = this.media?.id;
-    if (!mediaId || this.isUpdatingLibrary) return;
-    this.isUpdatingLibrary = true;
-    try {
-      await firstValueFrom(
-        this.adapter.add(mediaId, {
-          status: 1,
-          timeSpend: null,
-          rating: null,
-          startDate: null,
-          endDate: null,
-          currentEpisode: 0,
-        }),
-      );
-      await this.loadMedia(mediaId);
-    } catch {
-      // silent
-    } finally {
-      this.isUpdatingLibrary = false;
-      this.cdr.markForCheck();
-    }
+    const id = this.media?.id;
+    if (!id || this.isInLibrary) return;
+    await this.actions.updateLibrary(
+      () => this.adapter.add(id, { status: 1, timeSpend: null, currentEpisode: 0 }),
+      'Could not add this title to your library. Please try again.',
+    );
   }
 
   setDetailTab(value: unknown): void {
@@ -373,7 +342,7 @@ export class EpisodicMediaDetailsPage implements OnInit, OnChanges {
   async runPrimaryAction(): Promise<void> {
     const status = Number(this.libraryEntry?.status ?? 1);
     if (status === 3) {
-      await this.updateLibrary({ currentEpisode: 0, status: 2 });
+      await this.updateLibrary({ currentEpisode: 0, status: 2, endDate: null });
       return;
     }
     if (this.totalEpisodes > 0 && this.currentEpisode >= this.totalEpisodes) {
@@ -384,11 +353,11 @@ export class EpisodicMediaDetailsPage implements OnInit, OnChanges {
   }
 
   async watchNextEpisode(): Promise<void> {
-    if (this.isUpdatingLibrary) return;
+    if (this.actions.busy) return;
     const next = this.currentEpisode + 1;
     const total = this.totalEpisodes;
     const reachedEnd = total > 0 && next >= total;
-    const status = reachedEnd ? 3 : Math.max(2, Number(this.libraryEntry?.status ?? 1));
+    const status = reachedEnd ? 3 : 2;
     await this.updateLibrary({
       currentEpisode: next,
       status,
@@ -397,60 +366,13 @@ export class EpisodicMediaDetailsPage implements OnInit, OnChanges {
   }
 
   async markComplete(): Promise<void> {
-    if (this.isUpdatingLibrary) return;
+    if (this.actions.busy) return;
     const total = this.totalEpisodes;
     await this.updateLibrary({
       currentEpisode: total > 0 ? total : this.currentEpisode,
       status: 3,
       endDate: this.libraryEntry?.endDate ? undefined : new Date().toISOString(),
     });
-  }
-
-  async openMoreMenu(): Promise<void> {
-    if (!this.isInLibrary) return;
-
-    const sheet = await this.actionSheetController.create({
-      header: this.media?.name ?? this.config.optionsHeaderFallback,
-      cssClass: 'media-action-sheet',
-      buttons: [
-        {
-          text: 'Remove from library',
-          role: 'destructive',
-          icon: 'trash-outline',
-          handler: () => {
-            void this.confirmRemoveFromLibrary();
-          },
-        },
-        {
-          text: 'Cancel',
-          role: 'cancel',
-        },
-      ],
-    });
-    await sheet.present();
-  }
-
-  async confirmRemoveFromLibrary(): Promise<void> {
-    if (!this.isInLibrary || this.isUpdatingLibrary) return;
-
-    const alert = await this.alertController.create({
-      header: 'Remove from library?',
-      subHeader: this.media?.name ?? undefined,
-      message: this.config.removeMessage,
-      cssClass: 'media-confirm-alert',
-      buttons: [
-        { text: 'Keep', role: 'cancel' },
-        {
-          text: 'Remove',
-          role: 'destructive',
-          cssClass: 'media-confirm-alert__destructive',
-          handler: () => {
-            void this.removeFromLibrary();
-          },
-        },
-      ],
-    });
-    await alert.present();
   }
 
   goBack(): void {
@@ -461,52 +383,30 @@ export class EpisodicMediaDetailsPage implements OnInit, OnChanges {
     goBackOrHome(this.location, this.router);
   }
 
-  private async removeFromLibrary(): Promise<void> {
-    const mediaId = this.media?.id;
-    const libraryEntryId = this.libraryEntryId;
-    if (!mediaId || libraryEntryId == null || this.isUpdatingLibrary) return;
-
-    this.isUpdatingLibrary = true;
-    this.cdr.markForCheck();
-    try {
-      await firstValueFrom(this.adapter.delete(libraryEntryId));
-      await this.loadMedia(mediaId);
-    } catch {
-      // silent
-    } finally {
-      this.isUpdatingLibrary = false;
-      this.cdr.markForCheck();
-    }
-  }
-
   private async updateLibrary(patch: Partial<LibraryEntryDetails>): Promise<void> {
     const mediaId = this.media?.id;
     const libraryEntryId = this.libraryEntryId;
     const entry = this.libraryEntry;
-    if (!mediaId || libraryEntryId == null || entry == null || this.isUpdatingLibrary) return;
+    if (!mediaId || libraryEntryId == null || entry == null || this.actions.busy) return;
 
-    this.isUpdatingLibrary = true;
-    try {
-      await firstValueFrom(
-        this.adapter.update(libraryEntryId, mediaId, {
-          status: patch.status ?? Number(entry.status ?? 1),
-          timeSpend: patch.timeSpend ?? entry.timeSpend ?? null,
-          rating: patch.rating ?? entry.rating ?? null,
-          startDate: patch.startDate ?? serializeDate(entry.startDate),
-          endDate: patch.endDate ?? serializeDate(entry.endDate),
-          currentEpisode: patch.currentEpisode ?? Number(entry.currentEpisode ?? 0),
-        }),
-      );
-      await this.loadMedia(mediaId);
-    } catch {
-      // silent
-    } finally {
-      this.isUpdatingLibrary = false;
-      this.cdr.markForCheck();
-    }
+    await this.actions.updateLibrary(
+      () => this.adapter.update(libraryEntryId, mediaId, {
+        status: patch.status ?? Number(entry.status ?? 1),
+        timeSpend: patch.timeSpend ?? (entry.currentWatchTimeMinutes != null ? entry.currentWatchTimeMinutes / 60 : entry.timeSpend),
+        rating: patch.rating ?? entry.rating ?? null,
+        startDate: patch.startDate ?? serializeDate(entry.startDate),
+        endDate: patch.endDate === undefined ? serializeDate(entry.endDate) : patch.endDate,
+        currentEpisode: patch.currentEpisode ?? Number(entry.currentEpisode ?? 0),
+      }),
+      'Could not save your watch progress. Please try again.',
+    );
   }
 
-  private async loadMedia(mediaId: number): Promise<void> {
+  private async loadMedia(mediaId: number, afterEdit = false): Promise<void> {
+    if (this.media?.id !== mediaId) {
+      this.actions.error.set('');
+      this.completionCardMessage = '';
+    }
     const revision = ++this.detailLoadRevision;
     const cacheKey = `media:${this.config.kind}:${mediaId}`;
     const cached = this.media?.id === mediaId
@@ -517,13 +417,20 @@ export class EpisodicMediaDetailsPage implements OnInit, OnChanges {
     this.errorMessage = '';
     try {
       const fresh = await firstValueFrom(this.adapter.load(mediaId));
-      if (revision !== this.detailLoadRevision) return;
+      if (this.destroyRef.destroyed || revision !== this.detailLoadRevision) return;
       this.media = fresh;
       this.cache.set(cacheKey, fresh);
       this.syncMediaStore(mediaId);
-    } catch {
-      if (revision === this.detailLoadRevision && !cached) {
+    } catch (error) {
+      if (this.destroyRef.destroyed || revision !== this.detailLoadRevision) return;
+      if (error instanceof HttpErrorResponse && error.status === 404) {
+        this.mediaStore.removeItem(mediaId, this.config.kind);
+        this.media = null;
+        this.showError('This title is no longer in the catalog.');
+      } else if (!cached) {
         this.showError(this.config.loadErrorLabel);
+      } else if (afterEdit) {
+        this.actions.error.set('Changes saved. Reopen this title to refresh its details.');
       }
     } finally {
       if (revision === this.detailLoadRevision) this.isLoading = false;
@@ -542,6 +449,7 @@ export class EpisodicMediaDetailsPage implements OnInit, OnChanges {
       status: Number(entry.status ?? 1),
       timeSpend: entry.timeSpend,
       currentEpisode: entry.currentEpisode,
+      currentWatchTimeMinutes: entry.currentWatchTimeMinutes,
     } : null, this.config.kind);
   }
 

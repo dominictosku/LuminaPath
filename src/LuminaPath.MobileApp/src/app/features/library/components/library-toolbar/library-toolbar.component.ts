@@ -87,8 +87,14 @@ export class LibraryToolbarComponent implements OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.cancelPendingSearch();
+  }
+
+  cancelPendingSearch(): void {
     if (this.debounceTimer !== undefined) {
       window.clearTimeout(this.debounceTimer);
+      this.debounceTimer = undefined;
+      this.inputValue = this.searchTerm();
     }
   }
 
@@ -130,19 +136,22 @@ export class LibraryToolbarComponent implements OnDestroy {
     // "best" is special: it pre-configures the other filters so the result
     // is meaningful instead of just changing the sort mode.
     if (next === 'best') {
+      this.cancelPendingSearch();
       this.ownershipFilter.set('mine');
       this.statusFilter.set('all');
       this.platformFilter.set('all');
       this.searchTerm.set('');
       this.sortMode.set('best-finish');
       this.inputValue = '';
+    } else if (this.sortMode() === 'best-finish') {
+      this.sortMode.set('title');
     }
     this.apply.emit();
   }
 
   clearFilter(filter: 'search' | 'status' | 'platform' | 'release' | 'smart'): void {
     if (filter === 'search') {
-      window.clearTimeout(this.debounceTimer);
+      this.cancelPendingSearch();
       this.searchTerm.set('');
       this.inputValue = '';
     }

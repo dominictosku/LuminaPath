@@ -230,6 +230,19 @@ ion-content.quest-shell::part(scroll) {
   scroll-padding-bottom: env(safe-area-inset-bottom);
 }
 
+ion-toast.media-success-toast {
+  --background: var(--app-chrome-bg-strong);
+  --color: var(--app-chrome-text);
+  --border-radius: var(--app-radius);
+  --border-width: 1px;
+  --border-style: solid;
+  --border-color: var(--app-chrome-border);
+  --box-shadow: var(--app-overlay-shadow);
+  --max-width: 360px;
+
+  &::part(icon) { color: var(--app-success); }
+}
+
 ion-alert.media-confirm-alert {
   --background: var(--app-chrome-bg-strong);
   --backdrop-opacity: 0.7;
@@ -255,6 +268,7 @@ ion-alert.media-confirm-alert {
 
   .alert-sub-title {
     margin-top: 6px;
+    overflow-wrap: anywhere;
     color: var(--app-theme-accent);
     font-size: 0.82rem;
     font-weight: 700;
@@ -285,6 +299,8 @@ ion-alert.media-confirm-alert {
     font-weight: 700;
     text-transform: none;
     letter-spacing: 0;
+
+    .alert-button-inner { justify-content: center; }
 
     &.media-confirm-alert__destructive {
       color: var(--app-danger);

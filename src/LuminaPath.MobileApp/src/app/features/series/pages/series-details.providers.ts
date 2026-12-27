@@ -27,7 +27,6 @@ const SERIES_DETAILS_CONFIG: EpisodicMediaConfig = {
   replayLabel: 'Rewatch',
   errorIcon: 'tv-outline',
   progressEyebrowIcon: 'time-outline',
-  seasonRouteBase: '/library/series',
   fourthMetaLabel: 'Per episode',
   fourthMetaSource: 'expectedWatchTimePerEpisodeMinutes',
   perEpisodeSuffix: '/ ep',
@@ -57,6 +56,7 @@ function toView(series: Series): EpisodicMediaView {
           endDate: series.mySeries.endDate,
           timeSpend: series.mySeries.timeSpend,
           currentEpisode: series.mySeries.currentEpisode,
+          currentWatchTimeMinutes: series.mySeries.currentWatchTimeMinutes,
         }
       : null,
   };

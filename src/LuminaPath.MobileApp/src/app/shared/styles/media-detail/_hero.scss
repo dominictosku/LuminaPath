@@ -135,6 +135,26 @@
   height: 38px;
 }
 
+.detail-feedback {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  background: var(--card-bg);
+  border-bottom: 1px solid var(--card-border);
+  color: var(--muted);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+
+  ion-spinner { width: 18px; height: 18px; color: var(--accent); }
+  &[role='alert'] {
+    padding-block: 4px;
+    color: var(--text);
+    border-inline-start: 4px solid var(--ion-color-danger);
+    ion-button { margin-inline-start: auto; --color: var(--text); }
+  }
+}
+
 .details-state {
   min-height: 70vh;
   display: grid;
@@ -179,7 +199,6 @@
 }
 
 .hero-card,
-.library-card,
 .quest-panel {
   border: 1px solid var(--card-border);
   border-radius: 14px;
@@ -392,6 +411,7 @@
     font-weight: 550;
     letter-spacing: 0;
     text-transform: none;
+    ion-icon[slot='start'] { margin-inline-end: 6px; }
   }
 
   .quick-action--primary {

@@ -1,0 +1,41 @@
+@let action = actions();
+@let busy = disabled() || action.busy;
+<ion-toolbar>
+  <ion-buttons slot="start">
+    <ion-button fill="clear" class="back-button" [attr.aria-label]="isModal() ? 'Close' : 'Go back'" (click)="back.emit()">
+      <ion-icon slot="icon-only" [name]="isModal() ? 'close-outline' : 'arrow-back-outline'" />
+    </ion-button>
+  </ion-buttons>
+  <ng-content />
+  <ion-title class="default-title">{{ title() }}</ion-title>
+  @if (canEdit() || inLibrary()) {
+    <ion-buttons slot="end">
+      @if (canEdit()) {
+        <ion-button fill="clear" class="admin-action-button" [attr.aria-label]="'Edit ' + singular()"
+                    [disabled]="busy" (click)="action.openEditDialog()">
+          <ion-icon slot="icon-only" name="create-outline" />
+        </ion-button>
+        <ion-button fill="clear" class="admin-action-button admin-action-button--danger" [attr.aria-label]="'Delete ' + singular()"
+                    [disabled]="busy" (click)="action.confirmDeleteCatalogEntry()">
+          <ion-icon slot="icon-only" name="trash-outline" />
+        </ion-button>
+      }
+      @if (inLibrary()) {
+        <ion-button fill="clear" class="overflow-button" aria-label="More actions"
+                    [disabled]="busy" (click)="action.openMoreMenu()">
+          <ion-icon slot="icon-only" name="ellipsis-vertical" />
+        </ion-button>
+      }
+    </ion-buttons>
+  }
+</ion-toolbar>
+@if (action.error(); as message) {
+  <div class="detail-feedback" role="alert">
+    <span>{{ message }}</span>
+    <ion-button fill="clear" aria-label="Dismiss message" (click)="action.error.set('')">
+      <ion-icon slot="icon-only" name="close-outline" />
+    </ion-button>
+  </div>
+} @else if (action.pending(); as message) {
+  <div class="detail-feedback" role="status"><ion-spinner name="crescent" />{{ message }}</div>
+}

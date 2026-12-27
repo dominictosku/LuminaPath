@@ -268,6 +268,190 @@ test.describe('LuminaPath smoke E2E', () => {
     }
   });
 
+  for (const [kind, label] of [['games', 'game'], ['movies', 'movie'], ['animes', 'anime'], ['series', 'series']]) {
+    test('deleting a catalog ' + label + ' returns to the filtered Discover list', async ({ page }) => {
+      await page.setViewportSize({ width: 360, height: 780 });
+      let deleted = false;
+      await page.route('**/api/manage/roles', route => route.fulfill({ json: { roles: ['Editor'] } }));
+      await page.route('**/api/' + kind + '?*', route => route.fulfill({ json: mediaPage(deleted ? [] : [game]) }));
+      await page.route('**/api/' + kind + '/1', route => {
+        if (route.request().method() !== 'DELETE') return route.fulfill({ json: game });
+        deleted = true;
+        return route.fulfill({ status: 200 });
+      });
+      await page.addInitScript(kind => localStorage.setItem('luminapath.mediaMode', kind), kind);
+      await page.goto('/discover?source=test');
+      const search = page.getByRole('searchbox', { name: 'Search titles' });
+      await search.fill('Trail');
+      await expect(page.getByRole('button', { name: 'Remove search: Trail' })).toBeVisible();
+      await page.getByRole('button', { name: 'Open Star Trail' }).click();
+      await page.getByRole('button', { name: 'Delete ' + label }).click();
+      await page.locator('ion-alert').getByText('Delete', { exact: true }).click();
+      await expect(page.locator('.details-page')).toHaveCount(0);
+      expect(deleted).toBe(true);
+      await expect(page).toHaveURL('/discover?source=test');
+      await expect(search).toHaveValue('Trail');
+      await expect(page.getByText('No matching titles')).toBeVisible();
+      await expect(page.locator('ion-toast')).toContainText('Deleted from the catalog.');
+      await page.goBack();
+      await expect(page).toHaveURL('/discover?source=test');
+      await expect(page.locator('.details-page')).toHaveCount(0);
+    });
+  }
+
+  test('keeps the title open on cancellation and failure, then removes only the library entry', async ({ page }) => {
+    let attempts = 0;
+    const owned = { ...game, myGames: { id: 8, status: 2, gameId: 1 } };
+    await mockOwnedGame(page, 2);
+    await page.route('**/api/mygames/8', route => {
+      expect(route.request().method()).toBe('DELETE');
+      attempts++;
+      return attempts === 1 ? route.fulfill({ status: 409, json: { detail: 'Please retry removal.' } })
+        : route.fulfill({ status: 200 });
+    });
+    await page.route('**/api/games?*', route => route.fulfill({ json: mediaPage(attempts < 2 ? [owned] : []) }));
+    await page.goto('/library?mediaKind=games&mediaId=1');
+    const more = page.getByRole('button', { name: 'More actions' });
+    const confirm = async (button: string) => {
+      await more.click();
+      await page.locator('ion-action-sheet').getByText('Remove from library').click();
+      await page.locator('ion-alert').getByText(button, { exact: true }).click();
+    };
+    await confirm('Keep');
+    await expect(more).toBeVisible();
+    expect(attempts).toBe(0);
+    await confirm('Remove');
+    await expect(page.locator('ion-header [role="alert"]')).toContainText('Please retry removal.');
+    await expect(page.locator('.details-page h1')).toHaveText('Star Trail');
+    await expect(page).toHaveURL('/library?mediaKind=games&mediaId=1');
+    await confirm('Remove');
+    await expect(page).toHaveURL('/library');
+    await expect(page.locator('.details-page')).toHaveCount(0);
+    await expect(page.locator('.empty-state')).toBeVisible();
+    expect(attempts).toBe(2);
+  });
+
+  test('adds a movie, edits tracking and removes it without deleting the Discover card', async ({ page }) => {
+    let entry: Record<string, unknown> | null = null;
+    const movie = () => ({ id: 1, name: game.name, myMovies: entry, expectedWatchTimeMinutes: 120 });
+    await page.route('**/api/movies?*', route => route.fulfill({ json: mediaPage([movie()]) }));
+    await page.route('**/api/movies/1', route => {
+      expect(route.request().method()).toBe('GET');
+      return route.fulfill({ json: movie() });
+    });
+    await page.route(/\/api\/mymovies(\/9)?$/, route => {
+      if (route.request().method() === 'DELETE') {
+        entry = null;
+        return route.fulfill({ status: 200 });
+      }
+      entry = { ...route.request().postDataJSON(), id: 9 };
+      return route.fulfill({ json: entry });
+    });
+    await page.goto('/discover?mediaKind=movies&mediaId=1');
+    await page.getByRole('button', { name: 'Add to library', exact: true }).click();
+    await page.getByRole('button', { name: 'Edit tracking', exact: true }).click();
+    await page.locator('input[name=timeSpend]').fill('1');
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await expect(page).toHaveURL('/discover');
+    await page.getByRole('button', { name: 'Open Star Trail' }).click();
+    await expect(page.locator('.progress-panel')).toContainText('50%');
+    await page.getByRole('button', { name: 'More actions' }).click();
+    await page.locator('ion-action-sheet').getByText('Remove from library').click();
+    await page.locator('ion-alert').getByText('Remove', { exact: true }).click();
+    await expect(page).toHaveURL('/discover');
+    await expect(page.getByRole('button', { name: 'Add to backlog: Star Trail' })).toBeVisible();
+    expect(entry).toBeNull();
+  });
+
+  test('a delayed delete cannot close a different season or leave Discover', async ({ page }) => {
+    let deleted = false;
+    let finishDelete!: () => void;
+    const pending = new Promise<void>(resolve => { finishDelete = resolve; });
+    const season = { id: 2, name: 'A new trail', parentSeriesId: 1, parentSeriesName: game.name };
+    await page.route('**/api/manage/roles', route => route.fulfill({ json: { roles: ['Editor'] } }));
+    await page.route('**/api/series?*', route => route.fulfill({ json: mediaPage([game, season]) }));
+    await page.route('**/api/series/1', route => route.fulfill({ json: { ...game, seasons: deleted ? [] : [season] } }));
+    await page.route('**/api/series/2', async route => {
+      if (route.request().method() !== 'DELETE') return route.fulfill({ json: season });
+      await pending;
+      deleted = true;
+      return route.fulfill({ status: 200 });
+    });
+    await page.goto('/discover?mediaKind=series&mediaId=1');
+    await page.getByRole('link', { name: /A new trail/ }).click();
+    await expect(page).toHaveURL('/discover?mediaKind=series&mediaId=2');
+    await page.getByRole('button', { name: 'Delete series' }).click();
+    await page.locator('ion-alert').getByText('Delete', { exact: true }).click();
+    await expect(page.getByText('Deleting from catalog…')).toBeVisible();
+    await page.getByRole('link', { name: /Season of Star Trail/ }).click();
+    await expect(page.locator('.details-page h1')).toHaveText(game.name);
+    finishDelete();
+    await expect(page.getByText('Deleting from catalog…')).toHaveCount(0);
+    await expect(page).toHaveURL('/discover?mediaKind=series&mediaId=1');
+    await expect(page.locator('.details-page h1')).toHaveText(game.name);
+    await expect(page.getByRole('link', { name: /A new trail/ })).toHaveCount(0);
+  });
+
+  test('an editor can retry a failed catalog delete without losing context', async ({ page }) => {
+    let attempts = 0;
+    await page.setViewportSize({ width: 320, height: 740 });
+    await page.route('**/api/manage/roles', route => route.fulfill({ json: { roles: ['Editor'] } }));
+    await page.route('**/api/movies/1', route => {
+      if (route.request().method() !== 'DELETE') return route.fulfill({ json: game });
+      attempts++;
+      return attempts === 1 ? route.fulfill({ status: 409, json: { detail: 'Could not delete this movie.' } })
+        : route.fulfill({ status: 200 });
+    });
+    await page.goto('/library/movies/1');
+    const remove = async () => {
+      await page.getByRole('button', { name: 'Delete movie' }).click();
+      await page.locator('ion-alert').getByText('Delete', { exact: true }).click();
+    };
+    await remove();
+    await expect(page.locator('ion-header [role="alert"]')).toContainText('Could not delete this movie.');
+    await expect(page.locator('.details-page h1')).toHaveText(game.name);
+    await remove();
+    await expect(page.locator('.details-page')).toHaveCount(0);
+    await expect(page).toHaveURL('/library');
+    expect(attempts).toBe(2);
+  });
+
+  test('editing a movie refreshes its Discover card and keeps the detail open', async ({ page }) => {
+    let movie = { id: 1, name: game.name };
+    await page.route('**/api/manage/roles', route => route.fulfill({ json: { roles: ['Editor'] } }));
+    await page.route('**/api/movies?*', route => route.fulfill({ json: mediaPage([movie]) }));
+    await page.route('**/api/movies/1', route => {
+      if (route.request().method() === 'PUT') movie = route.request().postDataJSON();
+      return route.fulfill({ json: movie });
+    });
+    await page.goto('/discover?mediaKind=movies&mediaId=1');
+    await page.getByRole('button', { name: 'Edit movie' }).click();
+    const editor = page.locator('.create-dialog');
+    await editor.locator('input[name=name]').fill('A New Trail');
+    await editor.locator('ion-button[type=submit]').click();
+    await expect(editor).toHaveCount(0);
+    await expect(page.locator('.details-page h1')).toHaveText('A New Trail');
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Open A New Trail' })).toBeVisible();
+  });
+
+  test('keeps narrow filters usable and discards a pending search on a media switch', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 740 });
+    await page.goto('/library');
+    const search = page.getByRole('searchbox', { name: 'Search titles' });
+    const word = 'ASearchWithoutSpacesThatNeedsToWrapAtTheEdgeOfTheScreen';
+    await search.fill(word);
+    await expect(page.getByRole('button', { name: 'Remove search: ' + word })).toBeVisible();
+    const toolbar = page.locator('app-library-toolbar');
+    expect(await toolbar.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
+    const buttons = toolbar.getByRole('group', { name: 'Media type' }).getByRole('button');
+    expect(await buttons.evaluateAll(tabs => new Set(tabs.map(t => t.getBoundingClientRect().top)).size)).toBe(1);
+    await search.fill('old search');
+    await buttons.filter({ hasText: 'Movies' }).click();
+    await expect(search).toHaveValue('');
+    await expect(page.getByText('No movies saved yet')).toBeVisible();
+  });
+
   test('editor creates, links and unlinks DLC from game details', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 800 });
     const existing = { id: 2, name: 'Orbital', libraryStatus: 4 };

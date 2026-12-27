@@ -14,7 +14,7 @@
       @if (hasParent()) {
         <a
           class="parent-link"
-          [routerLink]="['/library/games', game().parentGameId]">
+          [routerLink]="[]" [queryParams]="{ mediaKind: 'games', mediaId: game().parentGameId }" queryParamsHandling="merge">
           <ion-icon name="return-up-back-outline"></ion-icon>
           DLC of {{ game().parentGameName || 'parent game' }}
         </a>

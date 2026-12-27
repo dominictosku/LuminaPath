@@ -1,10 +1,12 @@
 <ion-header class="details-header" [class.details-header--condensed]="headerCondensed" [class.details-header--modal]="isModal" [translucent]="!isModal">
-  <ion-toolbar>
-    <ion-buttons slot="start">
-      <ion-button fill="clear" class="back-button" [attr.aria-label]="isModal ? 'Close' : 'Go back'" (click)="goBack()">
-        <ion-icon slot="icon-only" [name]="isModal ? 'close-outline' : 'arrow-back-outline'"></ion-icon>
-      </ion-button>
-    </ion-buttons>
+  <app-media-detail-toolbar
+    [title]="media?.name || config.titleFallback"
+    [singular]="mediaMode.singular"
+    [actions]="actions"
+    [isModal]="isModal"
+    [canEdit]="canEditCatalog && !!media"
+    [inLibrary]="isInLibrary"
+    (back)="goBack()">
     @if (media && !isModal) {
       <div class="condensed-title">
         <img [src]="imageUrl()" [alt]="media.name" />
@@ -14,40 +16,7 @@
         </div>
       </div>
     }
-    <ion-title class="default-title">{{ media?.name || config.titleFallback }}</ion-title>
-    @if (canEditCatalog || isInLibrary) {
-      <ion-buttons slot="end">
-        @if (canEditCatalog && media) {
-          <ion-button
-            fill="clear"
-            class="admin-action-button"
-            aria-label="Edit"
-            [disabled]="catalogEdit.isSavingCatalogEdit || catalogEdit.isDeletingCatalogEntry"
-            (click)="catalogEdit.openEditDialog()">
-            <ion-icon slot="icon-only" name="create-outline"></ion-icon>
-          </ion-button>
-          <ion-button
-            fill="clear"
-            class="admin-action-button admin-action-button--danger"
-            aria-label="Delete"
-            [disabled]="catalogEdit.isSavingCatalogEdit || catalogEdit.isDeletingCatalogEntry"
-            (click)="catalogEdit.confirmDeleteCatalogEntry()">
-            <ion-icon slot="icon-only" name="trash-outline"></ion-icon>
-          </ion-button>
-        }
-        @if (isInLibrary) {
-          <ion-button
-            fill="clear"
-            class="overflow-button"
-            aria-label="More actions"
-            [disabled]="isUpdatingLibrary"
-            (click)="openMoreMenu()">
-            <ion-icon slot="icon-only" name="ellipsis-vertical"></ion-icon>
-          </ion-button>
-        }
-      </ion-buttons>
-    }
-  </ion-toolbar>
+  </app-media-detail-toolbar>
 </ion-header>
 
 <ion-content [fullscreen]="!isModal" [scrollEvents]="true" (ionScroll)="onScroll($any($event))" class="details-shell">
@@ -73,7 +42,7 @@
         <div class="hero-backdrop" [style.background-image]="'url(' + imageUrl() + ')'"></div>
         <div class="hero-inner">
           <div class="cover-wrap">
-            <app-detail-cover [url]="imageUrl()" [title]="media.name" icon="tv-outline" />
+            <app-detail-cover [url]="imageUrl()" [title]="media.name" [icon]="mediaMode.icon" />
             <ion-badge class="library-badge" [class.library-badge--owned]="isInLibrary">
               <ion-icon name="library-outline"></ion-icon>
               {{ libraryStatusLabel }}
@@ -86,7 +55,7 @@
             @if (hasParent) {
               <a
                 class="parent-link"
-                [routerLink]="[config.seasonRouteBase, media.parentId]">
+                [routerLink]="[]" [queryParams]="{ mediaKind: config.kind, mediaId: media.parentId }" queryParamsHandling="merge">
                 <ion-icon name="return-up-back-outline"></ion-icon>
                 Season of {{ media.parentName || config.parentLabelFallback }}
               </a>
@@ -127,7 +96,7 @@
           @if (!isInLibrary) {
             <ion-button
               class="quick-action quick-action--primary"
-              [disabled]="isUpdatingLibrary"
+              [disabled]="actions.busy"
               (click)="addToLibrary()">
               <ion-icon slot="start" name="add-outline"></ion-icon>
               Add to library
@@ -135,7 +104,7 @@
           } @else {
             <ion-button
               class="quick-action quick-action--primary"
-              [disabled]="isUpdatingLibrary || primaryActionDisabled"
+              [disabled]="actions.busy"
               (click)="runPrimaryAction()">
               <ion-icon slot="start" [name]="primaryActionIcon"></ion-icon>
               {{ primaryActionLabel }}
@@ -144,7 +113,7 @@
               <ion-button
                 fill="outline"
                 class="quick-action"
-                [disabled]="isUpdatingLibrary"
+                [disabled]="actions.busy"
                 (click)="markComplete()">
                 <ion-icon slot="start" name="checkmark-done-outline"></ion-icon>
                 Mark complete
@@ -154,7 +123,7 @@
               <ion-button
                 fill="outline"
                 class="quick-action"
-                [disabled]="isUpdatingLibrary"
+                [disabled]="actions.busy"
                 (click)="exportCompletionCard()">
                 <ion-icon slot="start" name="download-outline"></ion-icon>
                 Completion card
@@ -179,7 +148,7 @@
               </div>
               @if (totalEpisodes > 0) { <ion-badge>{{ progress }}%</ion-badge> }
             </header>
-            @if (totalEpisodes > 0) { <ion-progress-bar [value]="progress / 100"></ion-progress-bar> }
+            @if (totalEpisodes > 0) { <ion-progress-bar aria-label="Watch progress" [value]="progress / 100" /> }
           </section>
         }
 
@@ -199,7 +168,7 @@
               @for (season of seasons; track season.id) {
                 <a
                   class="dlc-card"
-                  [routerLink]="[config.seasonRouteBase, season.id]">
+                  [routerLink]="[]" [queryParams]="{ mediaKind: config.kind, mediaId: season.id }" queryParamsHandling="merge">
                   @if (season.image) {
                     <img [src]="seasonImageUrl(season)" [alt]="season.name" loading="lazy" decoding="async" />
                   }
@@ -230,14 +199,14 @@
 
   @if (canEditCatalog) {
     <app-library-create-dialog
-      [(isOpen)]="catalogEdit.isEditDialogOpen"
-      [(form)]="catalogEdit.editForm"
+      [(isOpen)]="actions.isEditDialogOpen"
+      [(form)]="actions.editForm"
       [mediaMode]="mediaMode"
       [statusOptions]="watchStatusOptions"
-      [isSaving]="catalogEdit.isSavingCatalogEdit"
-      [errorMessage]="catalogEdit.editErrorMessage"
+      [isSaving]="actions.isSavingCatalogEdit"
+      [errorMessage]="actions.editErrorMessage"
       [isEditing]="true"
-      (dismiss)="catalogEdit.closeEditDialog()"
-      (submitted)="catalogEdit.submitCatalogEdit()" />
+      (dismiss)="actions.closeEditDialog()"
+      (submitted)="actions.submitCatalogEdit()" />
   }
 </ion-content>

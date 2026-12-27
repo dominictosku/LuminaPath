@@ -145,12 +145,14 @@ export class LibraryBulkActions {
     const selected = this.selectedLibraryItems;
     if (!selected.length || this.isBulkMutating) return;
 
+    const mode = this.mediaMode;
     this.isBulkMutating = true;
     try {
       for (const item of selected) {
         const entry = item.libraryEntry;
         if (!entry) continue;
         await this.mediaStore.updateLibraryEntry(entry.id, item.id, this.detailsWithStatus(entry, this.bulkStatusValue));
+        if (this.mediaMode !== mode) return;
       }
       this.onSuccess(this.bulkSuccessMessage(selected.length, 'updated'));
       this.clearSelection();
@@ -170,7 +172,9 @@ export class LibraryBulkActions {
     const count = selected.length;
     const alert = await this.alertController.create({
       header: `Remove ${count} ${count === 1 ? this.mediaMode.singular : this.mediaMode.label.toLowerCase()}?`,
-      message: `This removes the selected ${this.mediaMode.label.toLowerCase()} from your personal library. Catalog entries stay available.`,
+      message: this.mediaMode.id === 'games'
+        ? 'This permanently removes your progress, linked quests, gaming sessions and running timers. The games stay in the catalog.'
+        : 'This permanently removes your watch progress, dates and ratings. The titles stay in the catalog.',
       cssClass: 'media-confirm-alert',
       buttons: [
         { text: 'Keep', role: 'cancel' },
@@ -191,16 +195,19 @@ export class LibraryBulkActions {
     const selected = this.selectedLibraryItems;
     if (!selected.length || this.isBulkMutating) return;
 
+    const mode = this.mediaMode;
     this.isBulkMutating = true;
     try {
       for (const item of selected) {
         const entry = item.libraryEntry;
         if (entry) {
           await this.mediaStore.removeFromLibrary(entry.id, item.id);
+          if (this.mediaMode !== mode) return;
         }
       }
       this.onSuccess(this.bulkSuccessMessage(selected.length, 'removed from your library'));
       this.clearSelection();
+      if (!this.mediaStore.libraryItems().length) this.selectionMode = false;
     } catch (error) {
       this.onError(
         extractErrorMessage(error, `Selected ${this.mediaMode.label.toLowerCase()} could not be removed.`),

@@ -21,7 +21,10 @@ export interface MediaFilterTab { id: string; label: string }
     button { border: 0; background: transparent; color: var(--collection-muted, #9aa8bb); font: inherit; font-size: 13px; padding: 10px 14px; min-height: 40px; border-radius: 6px; cursor: pointer; transition: background .2s, color .2s; }
     button:hover, button.active { color: var(--collection-accent, var(--app-theme-accent)); background: var(--app-theme-accent-soft); }
     button:focus-visible { outline: 2px solid var(--app-theme-accent); outline-offset: 3px; }
-    @media (max-width: 600px) { button { padding-inline: 11px; } }
+    @media (max-width: 600px) {
+      :host { width: 100%; }
+      button { flex: 1; min-height: 44px; padding-inline: 5px; }
+    }
   `,
 })
 export class MediaFilterTabsComponent {

@@ -193,7 +193,7 @@ export class LiveSessionController {
     });
   }
 
-  restore(gameId: number): void {
+  restore(gameId: number, verified = true): void {
     this.clearTimer();
     this.resetState();
     this.message = '';
@@ -205,7 +205,7 @@ export class LiveSessionController {
     }
 
     if (snapshot.myGameId !== this.config.myGameId()) {
-      this.tracker.clear(gameId);
+      if (verified) this.tracker.clear(gameId);
       return;
     }
 

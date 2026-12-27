@@ -13,13 +13,27 @@
   --accent-border: var(--app-theme-accent-border);
 }
 .library-shell { --background: var(--collection-bg); --color: var(--collection-text); }
-.library-page { @include collection.page; gap: 26px; }
+.library-page { @include collection.page; grid-template-columns: minmax(0, 1fr); gap: 26px; }
 app-library-hero, app-library-toolbar { display: block; min-width: 0; }
 @include collection.feedback;
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  ion-icon { color: var(--collection-accent); font-size: 32px; }
+  h2, p { margin: 0; }
+  p { max-width: 36ch; line-height: 1.5; }
+  ion-button { margin-top: 4px; }
+}
+.notice span { overflow-wrap: anywhere; }
+.notice ion-icon { flex-shrink: 0; }
+.notice ion-button { margin-inline-start: auto; }
+.library-page ion-button ion-icon[slot='start'] { margin-inline-end: 6px; }
 .game-grid { @include collection.grid; }
 .results-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .results-heading h2 { margin: 0; color: var(--collection-muted); font-size: 0.9rem; font-weight: 650; }
-.results-heading__actions { display: flex; align-items: center; gap: 8px; }
+.results-heading__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .collection-summary { color: var(--collection-muted); font-size: 12px; margin-top: 18px; }
 .collection-summary summary { cursor: pointer; padding: 6px 0; }
 .collection-summary > div { display: flex; flex-wrap: wrap; gap: 28px; padding: 18px 0 4px; }

@@ -2,9 +2,11 @@ import { SessionScope } from 'src/app/core/auth/services/session-scope.service';
 import { SpyObj, createSpyObj } from 'src/app/testing/vitest-helpers';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Location } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { provideIonicAngular } from '@ionic/angular/standalone';
-import { of, Subject } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
+import { RequestCache } from 'src/app/shared/services/request-cache.service';
 
 import { MyGameDetailsPage } from './my-game-details.page';
 import { GameService } from 'src/app/features/games/services/game.service';
@@ -135,6 +137,27 @@ describe('MyGameDetailsPage', () => {
     expect(component.errorMessage).toBe('');
   });
 
+  it('drops a cached title on a confirmed 404 while keeping it for offline reads', async () => {
+    configure('42');
+    const cache = TestBed.inject(RequestCache);
+    cache.openScope('account-a');
+    cache.set('media:games:42', makeGame({ id: 42, name: 'Star Trail' }));
+    gameService.get.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 0 })))
+      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 404 })));
+    const params = TestBed.inject(ActivatedRoute);
+    const routeChanges = new Subject<ReturnType<typeof convertToParamMap>>();
+    Object.assign(params, { paramMap: routeChanges.asObservable() });
+    component.ngOnInit();
+    routeChanges.next(convertToParamMap({ gameId: '42' }));
+    await Promise.resolve();
+    expect(component.game?.name).toBe('Star Trail');
+    routeChanges.next(convertToParamMap({ gameId: '42' }));
+    await Promise.resolve();
+    expect(component.game).toBeNull();
+    expect(component.errorMessage).toContain('no longer in the catalog');
+    expect(cache.get('media:games:42')).toBeUndefined();
+  });
+
   it('shows game details while trophy and forecast requests are still pending', async () => {
     configure('42', makeGame({ id: 42, name: 'Hades', myGames: makeMyGame(7, 42) }));
     const trophies = new Subject<never[]>();
@@ -262,6 +285,22 @@ describe('MyGameDetailsPage', () => {
     }));
     expect(component.liveSession.active).toBe(false);
     expect(component.liveSession.message).toBe('Logged 1:15:00.');
+  });
+
+  it('keeps a running timer through a cold modal open until the library entry arrives', async () => {
+    const key = 'luminapath.liveSession.games.v2:account-a:42';
+    localStorage.setItem(key, JSON.stringify({ startedAt: new Date().toISOString(), myGameId: 7, notes: 'In progress' }));
+    configure(null);
+    const pending = new Subject<Game>();
+    gameService.get.mockReturnValue(pending);
+    component.isModal = true;
+    component.gameId = 42;
+    component.ngOnInit();
+    expect(localStorage.getItem(key)).toContain('In progress');
+    pending.next(makeGame({ id: 42, myGames: makeMyGame(7, 42) }));
+    await Promise.resolve();
+    expect(component.liveSession.active).toBe(true);
+    expect(component.liveSession.notes).toBe('In progress');
   });
 
   it('restores an active live session for the current library entry', async () => {

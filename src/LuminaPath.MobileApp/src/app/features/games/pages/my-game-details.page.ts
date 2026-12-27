@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { Location } from '@angular/common';
 import {
   ChangeDetectionStrategy,
@@ -18,16 +19,11 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import {
-  ActionSheetController,
-  AlertController,
   IonButton,
-  IonButtons,
   IonContent,
   IonHeader,
   IonIcon,
   IonSpinner,
-  IonTitle,
-  IonToolbar,
 } from '@ionic/angular/standalone';
 import { firstValueFrom } from 'rxjs';
 
@@ -43,7 +39,8 @@ import {
 import { GameForecast, GamingSessionService } from 'src/app/features/planning/services/gaming-session.service';
 import { gameStatusLabel } from 'src/app/features/library/models/library-status.model';
 import { MediaStore } from 'src/app/features/library/state/media.store';
-import { CatalogEditController } from 'src/app/features/library/services/catalog-edit.controller';
+import { MediaDetailToolbarComponent } from 'src/app/features/library/components/media-detail-toolbar/media-detail-toolbar.component';
+import { MediaDetailController } from 'src/app/features/library/services/media-detail.controller';
 import { MEDIA_MODE_OPTIONS, MediaModeOption } from 'src/app/shared/services/media-mode.service';
 import { RequestCache } from 'src/app/shared/services/request-cache.service';
 import { MediaLibraryViewService } from 'src/app/features/library/services/media-library-view.service';
@@ -79,13 +76,11 @@ import {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     IonButton,
-    IonButtons,
     IonContent,
     IonHeader,
+    MediaDetailToolbarComponent,
     IonIcon,
     IonSpinner,
-    IonTitle,
-    IonToolbar,
     GameNewsComponent,
     GameNotesComponent,
     GameQuestsComponent,
@@ -104,7 +99,6 @@ import {
 export class MyGameDetailsPage implements OnInit, OnChanges, OnDestroy {
   @Input() gameId?: number | string | null;
   @Input() isModal = false;
-  @Output() catalogChanged = new EventEmitter<void>();
   @Output() dismiss = new EventEmitter<void>();
 
   @ViewChild(GameNotesComponent) notesComponent?: GameNotesComponent;
@@ -116,8 +110,6 @@ export class MyGameDetailsPage implements OnInit, OnChanges, OnDestroy {
   private readonly gameService = inject(GameService);
   private readonly myGameService = inject(MyGameService);
   private readonly sessionService = inject(GamingSessionService);
-  private readonly alertController = inject(AlertController);
-  private readonly actionSheetController = inject(ActionSheetController);
   private readonly mediaStore = inject(MediaStore);
   private readonly mediaView = inject(MediaLibraryViewService);
   private readonly cache = inject(RequestCache);
@@ -146,37 +138,31 @@ export class MyGameDetailsPage implements OnInit, OnChanges, OnDestroy {
   errorMessage = '';
   achievementsErrorMessage = '';
   selectedTab: 'overview' | 'sessions' | 'gallery' | 'progress' | 'news' = 'overview';
-  isUpdatingLibrary = false;
   isSavingNotes = false;
   headerCondensed = false;
-  catalogRefreshError = '';
   completionCardMessage = '';
 
-  /** Owns the admin edit-dialog + delete-confirm flow for the catalog game. */
-  readonly catalogEdit = new CatalogEditController<GameWithFlexibleLibrary>(
-    this.alertController,
-    this.mediaStore,
-    this.router,
-    {
-      canEdit: () => this.canEditCatalog,
-      entity: () => this.game,
-      id: (game) => game.id,
-      name: (game) => game.name,
-      isInLibrary: () => this.isInLibrary,
-      toForm: gameToCreateForm,
-      saveEdit: (game, name, form) => this.gameService.put(game.id, buildCatalogPut(game, name, form)),
-      deleteEntity: (game) => this.gameService.delete(game.id),
-      reload: (game): Promise<void> => this.refreshCatalog(game.id, game.parentGameId, this.catalogEdit.editForm.parentGame?.id),
-      reportError: (message) => {
-        this.errorMessage = message;
-        this.cdr.markForCheck();
-      },
-      labels: { singular: 'game', deleteCascade: ', cover link, achievements, and any dependent records' },
-      deleteWarning: game => game.parentGameId && !game.dlcs?.length
-        ? ''
-        : 'All linked DLCs and their library entries will also be deleted. Unlink any DLCs you want to keep first.',
+  readonly actions = new MediaDetailController<GameWithFlexibleLibrary>({
+    mode: this.gamesMode,
+    entity: () => this.game,
+    libraryEntryId: () => this.myGameId,
+    removeEntry: id => this.myGameService.delete(id),
+    removeMessage: 'This will also delete linked quests, gaming sessions and any running timer. The game stays in the catalog.',
+    canEdit: () => this.canEditCatalog,
+    toForm: gameToCreateForm,
+    saveEdit: (game, name, form) => this.gameService.put(game.id, buildCatalogPut(game, name, form)),
+    deleteEntity: game => this.gameService.delete(game.id),
+    parentId: game => game.parentGameId,
+    childIds: game => (game.dlcs ?? []).map(dlc => dlc.id),
+    deleteWarning: game => game.parentGameId && !game.dlcs?.length
+      ? 'Linked achievements, quests and sessions will also be deleted.'
+      : 'All linked DLCs, achievements, quests and sessions will also be deleted. Unlink any DLCs you want to keep first.',
+    reload: game => this.loadGameAndQuests(game.id, true),
+    close: () => {
+      ++this.detailLoadRevision;
+      this.goBack();
     },
-  );
+  });
 
   /** Owns the live-session timer card (start/stop/discard/restore). */
   readonly liveSession = new LiveSessionController(
@@ -200,7 +186,6 @@ export class MyGameDetailsPage implements OnInit, OnChanges, OnDestroy {
       if (Number.isInteger(id) && id > 0) {
         this.selectedTab = 'overview';
         void this.loadGameAndQuests(id);
-        this.liveSession.restore(id);
       }
       return;
     }
@@ -218,7 +203,6 @@ export class MyGameDetailsPage implements OnInit, OnChanges, OnDestroy {
       this.selectedTab = 'overview';
       this.cdr.markForCheck();
       await this.loadGameAndQuests(gameId);
-      this.liveSession.restore(gameId);
       this.cdr.markForCheck();
     });
   }
@@ -229,7 +213,6 @@ export class MyGameDetailsPage implements OnInit, OnChanges, OnDestroy {
       if (Number.isInteger(id) && id > 0) {
         this.selectedTab = 'overview';
         void this.loadGameAndQuests(id);
-        this.liveSession.restore(id);
       }
     }
   }
@@ -325,6 +308,7 @@ export class MyGameDetailsPage implements OnInit, OnChanges, OnDestroy {
       return;
     }
 
+    this.actions.error.set('');
     this.isSavingNotes = true;
     try {
       await firstValueFrom(
@@ -334,8 +318,8 @@ export class MyGameDetailsPage implements OnInit, OnChanges, OnDestroy {
       );
       this.notesComponent?.resetEditor();
       await this.loadGameAndQuests(gameId);
-    } catch {
-      // silent; the draft stays in place so the note is not lost
+    } catch (error) {
+      this.actions.error.set(extractErrorMessage(error, 'Could not save your notes. Your draft is still here.'));
     } finally {
       this.isSavingNotes = false;
       this.cdr.markForCheck();
@@ -360,26 +344,12 @@ export class MyGameDetailsPage implements OnInit, OnChanges, OnDestroy {
   }
 
   async addToLibrary(): Promise<void> {
-    if (!this.game?.id || this.isUpdatingLibrary) return;
-    this.isUpdatingLibrary = true;
-    try {
-      await firstValueFrom(
-        this.myGameService.addToLibrary(this.game.id, {
-          status: 1,
-          timeSpend: null,
-          rating: null,
-          startDate: null,
-          endDate: null,
-          personalNotes: null,
-        }),
-      );
-      await this.loadGameAndQuests(this.game.id);
-    } catch {
-      // silent — user can retry
-    } finally {
-      this.isUpdatingLibrary = false;
-      this.cdr.markForCheck();
-    }
+    const id = this.game?.id;
+    if (!id || this.isInLibrary) return;
+    await this.actions.updateLibrary(
+      () => this.myGameService.addToLibrary(id, { status: 1, timeSpend: null }),
+      'Could not add this game to your library. Please try again.',
+    );
   }
 
   async exportCompletionCard(): Promise<void> {
@@ -410,94 +380,18 @@ export class MyGameDetailsPage implements OnInit, OnChanges, OnDestroy {
     }
   }
 
-  async openMoreMenu(): Promise<void> {
-    if (!this.isInLibrary) return;
-
-    const sheet = await this.actionSheetController.create({
-      header: this.game?.name ?? 'Game options',
-      cssClass: 'media-action-sheet',
-      buttons: [
-        {
-          text: 'Remove from library',
-          role: 'destructive',
-          icon: 'trash-outline',
-          handler: () => {
-            void this.confirmRemoveFromLibrary();
-          },
-        },
-        {
-          text: 'Cancel',
-          role: 'cancel',
-        },
-      ],
-    });
-    await sheet.present();
-  }
-
-  async confirmRemoveFromLibrary(): Promise<void> {
-    if (!this.isInLibrary || this.isUpdatingLibrary) return;
-
-    const alert = await this.alertController.create({
-      header: 'Remove from library?',
-      subHeader: this.game?.name ?? undefined,
-      message:
-        'This will also delete the quests and gaming sessions you linked to this game. This cannot be undone.',
-      cssClass: 'media-confirm-alert',
-      buttons: [
-        { text: 'Keep', role: 'cancel' },
-        {
-          text: 'Remove',
-          role: 'destructive',
-          cssClass: 'media-confirm-alert__destructive',
-          handler: () => {
-            void this.removeFromLibrary();
-          },
-        },
-      ],
-    });
-    await alert.present();
-  }
-
-  private async removeFromLibrary(): Promise<void> {
-    const gameId = this.game?.id;
-    const myGameId = this.myGameId;
-    if (!gameId || myGameId == null || this.isUpdatingLibrary) return;
-
-    this.isUpdatingLibrary = true;
-    this.cdr.markForCheck();
-    try {
-      await firstValueFrom(this.myGameService.delete(myGameId));
-      await this.loadGameAndQuests(gameId);
-    } catch {
-      // silent
-    } finally {
-      this.isUpdatingLibrary = false;
-      this.cdr.markForCheck();
-    }
-  }
-
   async advanceStatus(): Promise<void> {
     const gameId = this.game?.id;
     const myGameId = this.myGameId;
-    if (!gameId || myGameId == null || this.isUpdatingLibrary) return;
+    if (!gameId || myGameId == null || this.actions.busy) return;
 
     const current = Number(this.libraryEntry?.status ?? 1);
     const next = current === 4 ? 1 : current === 1 ? 2 : current === 2 ? 3 : current === 3 ? 4 : 2;
 
-    this.isUpdatingLibrary = true;
-    try {
-      await firstValueFrom(
-        this.myGameService.updateLibraryEntry(myGameId, gameId, this.libraryUpdateDetails({
-          status: next,
-        })),
-      );
-      await this.loadGameAndQuests(gameId);
-    } catch {
-      // silent
-    } finally {
-      this.isUpdatingLibrary = false;
-      this.cdr.markForCheck();
-    }
+    await this.actions.updateLibrary(
+      () => this.myGameService.updateLibraryEntry(myGameId, gameId, this.libraryUpdateDetails({ status: next })),
+      'Could not update the game status. Please try again.',
+    );
   }
 
   goBack(): void {
@@ -509,41 +403,49 @@ export class MyGameDetailsPage implements OnInit, OnChanges, OnDestroy {
   }
 
   async refreshCatalog(gameId: number, ...relatedIds: (number | null | undefined)[]): Promise<void> {
-    for (const id of [gameId, ...relatedIds]) {
-      if (id) this.cache.invalidate(`media:games:${id}`);
-    }
-    this.cache.invalidate('library:query:games');
-    this.catalogChanged.emit();
+    this.mediaStore.catalogEdited('games', gameId, ...relatedIds);
     if (this.game?.id === gameId) await this.loadGameAndQuests(gameId, true);
   }
 
   private async loadGameAndQuests(gameId: number, afterEdit = false): Promise<void> {
-    this.catalogRefreshError = '';
+    const opening = this.game?.id !== gameId;
+    if (opening) {
+      this.actions.error.set('');
+      this.completionCardMessage = '';
+    }
     const revision = ++this.detailLoadRevision;
-    const cacheKey = `media:${'games'}:${gameId}`;
+    const cacheKey = `media:games:${gameId}`;
     const cached = this.game?.id === gameId
       ? this.game
       : this.cache.get<GameWithFlexibleLibrary>(cacheKey);
     this.game = cached ?? null;
+    if (opening && cached) this.liveSession.restore(gameId, false);
     this.isLoading = !cached;
     this.errorMessage = '';
     try {
       const fresh = await firstValueFrom(this.gameService.get(gameId));
-      if (revision !== this.detailLoadRevision) return;
+      if (this.destroyRef.destroyed || revision !== this.detailLoadRevision) return;
       this.game = fresh;
+      // Only a fresh library entry can establish that a saved timer is obsolete.
+      if (opening) this.liveSession.restore(gameId);
       this.cache.set(cacheKey, fresh);
       this.syncMediaStore(gameId);
       // The title is ready; forecasts and achievements must not block its first paint.
       this.isLoading = false;
       this.cdr.markForCheck();
       await this.refreshSideData();
-      if (revision !== this.detailLoadRevision) return;
+      if (this.destroyRef.destroyed || revision !== this.detailLoadRevision) return;
       await this.sessionsComponent?.refresh();
-    } catch {
-      if (revision === this.detailLoadRevision && !cached) {
+    } catch (error) {
+      if (this.destroyRef.destroyed || revision !== this.detailLoadRevision) return;
+      if (error instanceof HttpErrorResponse && error.status === 404) {
+        this.mediaStore.removeItem(gameId, 'games');
+        this.game = null;
+        this.showError('This game is no longer in the catalog.');
+      } else if (!cached) {
         this.showError('Game could not be loaded.');
-      } else if (revision === this.detailLoadRevision && afterEdit) {
-        this.catalogRefreshError = 'Changes saved. Reopen this game to refresh its details.';
+      } else if (afterEdit) {
+        this.actions.error.set('Changes saved. Reopen this title to refresh its details.');
       }
     } finally {
       if (revision === this.detailLoadRevision) this.isLoading = false;
@@ -562,6 +464,7 @@ export class MyGameDetailsPage implements OnInit, OnChanges, OnDestroy {
       status: Number(entry.status ?? 1),
       timeSpend: entry.timeSpend ?? null,
       personalNotes: entry.personalNotes ?? null,
+      myGameInfo: this.game?.myGames?.myGameInfo ?? null,
     } : null, 'games');
   }
 

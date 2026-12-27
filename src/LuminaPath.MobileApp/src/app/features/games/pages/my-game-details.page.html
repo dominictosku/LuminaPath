@@ -1,10 +1,13 @@
 <ion-header class="details-header" [class.details-header--condensed]="headerCondensed" [class.details-header--modal]="isModal" [translucent]="!isModal">
-  <ion-toolbar>
-    <ion-buttons slot="start">
-      <ion-button fill="clear" class="back-button" [attr.aria-label]="isModal ? 'Close' : 'Go back'" (click)="goBack()">
-        <ion-icon slot="icon-only" [name]="isModal ? 'close-outline' : 'arrow-back-outline'"></ion-icon>
-      </ion-button>
-    </ion-buttons>
+  <app-media-detail-toolbar
+    [title]="game?.name || 'Game details'"
+    [singular]="gamesMode.singular"
+    [actions]="actions"
+    [isModal]="isModal"
+    [canEdit]="canEditCatalog && !!game"
+    [inLibrary]="isInLibrary"
+    [disabled]="isSavingNotes || liveSession.isSaving"
+    (back)="goBack()">
     @if (game && !isModal) {
       <div class="condensed-title">
         <img [src]="imageUrl()" [alt]="game.name" />
@@ -14,40 +17,7 @@
         </div>
       </div>
     }
-    <ion-title class="default-title">{{ game?.name || 'Game details' }}</ion-title>
-    @if (canEditCatalog || isInLibrary) {
-      <ion-buttons slot="end">
-        @if (canEditCatalog && game) {
-          <ion-button
-            fill="clear"
-            class="admin-action-button"
-            aria-label="Edit game"
-            [disabled]="catalogEdit.isSavingCatalogEdit || catalogEdit.isDeletingCatalogEntry"
-            (click)="catalogEdit.openEditDialog()">
-            <ion-icon slot="icon-only" name="create-outline"></ion-icon>
-          </ion-button>
-          <ion-button
-            fill="clear"
-            class="admin-action-button admin-action-button--danger"
-            aria-label="Delete game"
-            [disabled]="catalogEdit.isSavingCatalogEdit || catalogEdit.isDeletingCatalogEntry"
-            (click)="catalogEdit.confirmDeleteCatalogEntry()">
-            <ion-icon slot="icon-only" name="trash-outline"></ion-icon>
-          </ion-button>
-        }
-        @if (isInLibrary) {
-          <ion-button
-            fill="clear"
-            class="overflow-button"
-            aria-label="More actions"
-            [disabled]="isUpdatingLibrary"
-            (click)="openMoreMenu()">
-            <ion-icon slot="icon-only" name="ellipsis-vertical"></ion-icon>
-          </ion-button>
-        }
-      </ion-buttons>
-    }
-  </ion-toolbar>
+  </app-media-detail-toolbar>
 </ion-header>
 
 <ion-content [fullscreen]="!isModal" [scrollEvents]="true" (ionScroll)="onScroll($any($event))" class="details-shell">
@@ -84,7 +54,7 @@
         @if (!isInLibrary) {
           <ion-button
             class="quick-action quick-action--primary"
-            [disabled]="isUpdatingLibrary"
+            [disabled]="actions.busy"
             (click)="addToLibrary()">
             <ion-icon slot="start" name="add-outline"></ion-icon>
             Add to library
@@ -93,7 +63,7 @@
         @if (isInLibrary) {
           <ion-button
             class="quick-action quick-action--primary"
-            [disabled]="isUpdatingLibrary"
+            [disabled]="actions.busy"
             (click)="advanceStatus()">
             <ion-icon slot="start" [name]="primaryActionIcon"></ion-icon>
             {{ primaryActionLabel }}
@@ -201,7 +171,6 @@
           [canEdit]="canEditCatalog" />
       }
 
-      @if (catalogRefreshError) { <p role="alert">{{ catalogRefreshError }}</p> }
       @if (selectedTab === 'overview' && (dlcs.length || (canEditCatalog && !hasParent))) {
         <app-game-dlc-list [game]="game" [dlcs]="dlcs" [canEdit]="canEditCatalog"
           (changed)="refreshCatalog($event.parentId, $event.childId)" />
@@ -251,16 +220,16 @@
 
   @if (canEditCatalog) {
     <app-library-create-dialog
-      [(isOpen)]="catalogEdit.isEditDialogOpen"
-      [(form)]="catalogEdit.editForm"
+      [(isOpen)]="actions.isEditDialogOpen"
+      [(form)]="actions.editForm"
       [mediaMode]="gamesMode"
       [statusOptions]="gameStatusOptions"
-      [isSaving]="catalogEdit.isSavingCatalogEdit"
-      [errorMessage]="catalogEdit.editErrorMessage"
+      [isSaving]="actions.isSavingCatalogEdit"
+      [errorMessage]="actions.editErrorMessage"
       [isEditing]="true"
       [editingGameId]="game?.id"
       [hasDlcs]="dlcs.length > 0"
-      (dismiss)="catalogEdit.closeEditDialog()"
-      (submitted)="catalogEdit.submitCatalogEdit()" />
+      (dismiss)="actions.closeEditDialog()"
+      (submitted)="actions.submitCatalogEdit()" />
   }
 </ion-content>

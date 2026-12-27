@@ -27,7 +27,6 @@ const ANIME_DETAILS_CONFIG: EpisodicMediaConfig = {
   replayLabel: 'Replay',
   errorIcon: 'sparkles-outline',
   progressEyebrowIcon: 'sparkles-outline',
-  seasonRouteBase: '/library/animes',
   fourthMetaLabel: 'Watch time',
   fourthMetaSource: 'expectedWatchTimeMinutes',
 };
@@ -56,6 +55,7 @@ function toView(anime: Anime): EpisodicMediaView {
           endDate: anime.myAnimes.endDate,
           timeSpend: anime.myAnimes.timeSpend,
           currentEpisode: anime.myAnimes.currentEpisode,
+          currentWatchTimeMinutes: anime.myAnimes.currentWatchTimeMinutes,
         }
       : null,
   };

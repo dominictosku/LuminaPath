@@ -28,7 +28,7 @@ export const MEDIA_MODE_OPTIONS: MediaModeOption[] = [
   },
   {
     id: 'animes',
-    label: 'Animes',
+    label: 'Anime',
     singular: 'anime',
     catalogEndpoint: 'animes',
     libraryEndpoint: 'myanimes',
