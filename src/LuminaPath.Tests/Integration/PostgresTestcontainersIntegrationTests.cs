@@ -26,41 +26,94 @@ namespace LuminaPath.Tests.Integration;
 /// FOR UPDATE SKIP LOCKED background job leasing.
 /// </summary>
 [Trait("Category", "Integration")]
-public sealed class PostgresTestcontainersIntegrationTests : IAsyncLifetime
+public sealed class PostgresTestcontainersIntegrationTests(
+    PostgresTestcontainersIntegrationTests.PostgresContainerFixture fixture)
+    : IClassFixture<PostgresTestcontainersIntegrationTests.PostgresContainerFixture>, IAsyncLifetime
 {
-    private PostgreSqlContainer? _container;
+    private string? _databaseName;
+    private string? _connectionString;
     private DbContextOptions<LuminaPathDbContext>? _options;
+
+    private static bool IsDockerRequired() =>
+        string.Equals(
+            Environment.GetEnvironmentVariable("LUMINAPATH_REQUIRE_DOCKER_TESTS"),
+            "true",
+            StringComparison.OrdinalIgnoreCase);
+
+    private static string? GetDockerSkipReason()
+    {
+        if (IsDockerRequired()) return null;
+        try
+        {
+            if (DotNet.Testcontainers.Configurations.TestcontainersSettings.OS.DockerEndpointAuthConfig is null)
+                return "Docker is unavailable.";
+            return null;
+        }
+        catch (DotNet.Testcontainers.Builders.DockerUnavailableException ex)
+        {
+            return ex.Message;
+        }
+    }
+
+    public sealed class PostgresContainerFixture : IAsyncLifetime
+    {
+        private PostgreSqlContainer? _container;
+        public string? BaseConnectionString { get; private set; }
+
+        public async Task InitializeAsync()
+        {
+            if (GetDockerSkipReason() is not null)
+                return;
+
+            _container = new PostgreSqlBuilder("postgres:17-alpine")
+                .WithDatabase("luminapath_test")
+                .WithUsername("luminapath")
+                .WithPassword("luminapath")
+                .Build();
+            await _container.StartAsync();
+            BaseConnectionString = _container.GetConnectionString();
+        }
+
+        public async Task DisposeAsync()
+        {
+            if (_container is not null)
+                await _container.DisposeAsync();
+        }
+    }
+
     // xUnit 2 resolves skips at discovery time. Only an unavailable Docker
     // endpoint is optional locally. Container and migration failures must surface.
     private sealed class PostgresFactAttribute : FactAttribute
     {
         public PostgresFactAttribute()
         {
-            if (string.Equals(Environment.GetEnvironmentVariable("LUMINAPATH_REQUIRE_DOCKER_TESTS"),
-                    "true", StringComparison.OrdinalIgnoreCase)) return;
-            try
-            {
-                if (DotNet.Testcontainers.Configurations.TestcontainersSettings.OS.DockerEndpointAuthConfig is null)
-                    Skip = "Docker is unavailable.";
-            }
-            catch (DotNet.Testcontainers.Builders.DockerUnavailableException ex)
-            {
-                Skip = ex.Message;
-            }
+            var reason = GetDockerSkipReason();
+            if (reason is not null)
+                Skip = reason;
         }
     }
 
     public async Task InitializeAsync()
     {
-        _container = new PostgreSqlBuilder("postgres:17-alpine")
-            .WithDatabase("luminapath_test")
-            .WithUsername("luminapath")
-            .WithPassword("luminapath")
-            .Build();
-        await _container.StartAsync();
+        if (fixture.BaseConnectionString is null)
+            return;
+
+        _databaseName = $"luminapath_test_{Guid.NewGuid():N}";
+        await using (var admin = new NpgsqlConnection(fixture.BaseConnectionString))
+        {
+            await admin.OpenAsync();
+            await using var create = new NpgsqlCommand($"CREATE DATABASE \"{_databaseName}\"", admin);
+            await create.ExecuteNonQueryAsync();
+        }
+
+        var builder = new NpgsqlConnectionStringBuilder(fixture.BaseConnectionString)
+        {
+            Database = _databaseName,
+        };
+        _connectionString = builder.ConnectionString;
 
         _options = new DbContextOptionsBuilder<LuminaPathDbContext>()
-            .UseNpgsql(_container.GetConnectionString(), npgsql => npgsql.EnableRetryOnFailure())
+            .UseNpgsql(_connectionString, npgsql => npgsql.EnableRetryOnFailure())
             .Options;
 
         await using var db = new LuminaPathDbContext(_options);
@@ -69,7 +122,14 @@ public sealed class PostgresTestcontainersIntegrationTests : IAsyncLifetime
 
     public async Task DisposeAsync()
     {
-        if (_container is not null) await _container.DisposeAsync();
+        if (_connectionString is null || _databaseName is null || fixture.BaseConnectionString is null)
+            return;
+
+        NpgsqlConnection.ClearPool(new NpgsqlConnection(_connectionString));
+        await using var admin = new NpgsqlConnection(fixture.BaseConnectionString);
+        await admin.OpenAsync();
+        await using var drop = new NpgsqlCommand($"DROP DATABASE IF EXISTS \"{_databaseName}\" WITH (FORCE)", admin);
+        await drop.ExecuteNonQueryAsync();
     }
 
     [PostgresFact]
@@ -99,7 +159,7 @@ public sealed class PostgresTestcontainersIntegrationTests : IAsyncLifetime
         }
 
         // Verify Series_EpisodeCount was dropped and Series uses the shared EpisodeCount column.
-        await using var conn = new NpgsqlConnection(_container!.GetConnectionString());
+        await using var conn = new NpgsqlConnection(_connectionString!);
         await conn.OpenAsync();
         await using var cmd = new NpgsqlCommand(
             """

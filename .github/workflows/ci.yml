@@ -37,6 +37,16 @@ jobs:
       - name: Build
         run: dotnet build LuminaPath.sln --configuration Release --no-restore
 
+      - name: Pull PostgreSQL test image
+        run: |
+          for attempt in 1 2 3; do
+            if docker pull postgres:17-alpine; then
+              exit 0
+            fi
+            sleep $((attempt * 5))
+          done
+          exit 1
+
       - name: Test
         env:
           # Fail instead of silently skipping the real PostgreSQL Testcontainers suite.

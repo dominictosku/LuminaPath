@@ -92,7 +92,20 @@ jobs:
           cache: npm
           cache-dependency-path: src/LuminaPath.MobileApp/package-lock.json
 
+      - name: Pull PostgreSQL test image
+        run: |
+          for attempt in 1 2 3; do
+            if docker pull postgres:17-alpine; then
+              exit 0
+            fi
+            sleep $((attempt * 5))
+          done
+          exit 1
+
       - name: Build and test backend
+        env:
+          # Fail instead of silently skipping the real PostgreSQL Testcontainers suite.
+          LUMINAPATH_REQUIRE_DOCKER_TESTS: "true"
         run: |
           dotnet restore LuminaPath.sln
           dotnet build LuminaPath.sln --configuration Release --no-restore
