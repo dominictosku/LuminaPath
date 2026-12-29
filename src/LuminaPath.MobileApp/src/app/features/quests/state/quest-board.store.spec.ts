@@ -176,6 +176,53 @@ describe('QuestBoardStore', () => {
     expect(store.stats().unlockedNodeCount).toBe(1);
   });
 
+  it('promotes a previously scheduled occurrence once and applies the skill XP delta on completion and reopen', async () => {
+    const quest = makeQuest({ skillId: 9, recurrence: 'weekly' });
+    const future = makeQuest({ id: 2, projectsQuestSeries: false });
+    const promoted = { ...future, projectsQuestSeries: true };
+    const completed = { ...quest, completed: true, projectsQuestSeries: false };
+    questBoardService.getBoard.mockResolvedValue(makeBoard({
+      quests: [quest, future], skills: [makeSkill({ xp: 20 })],
+    }));
+    questBoardService.updateQuest
+      .mockResolvedValueOnce(makeMutation(completed, { spawnedQuest: promoted, awardedSkillId: 9, awardedSkillXp: 15 }))
+      .mockResolvedValueOnce(makeMutation(quest, { awardedSkillId: 9, awardedSkillXp: -15 }));
+    const store = await load();
+
+    await store.toggleQuest(quest);
+    expect(store.quests()).toEqual([completed, promoted]);
+    expect(store.skills()[0].xp).toBe(35);
+    await store.toggleQuest(completed);
+    expect(store.skills()[0].xp).toBe(20);
+  });
+
+  it('keeps a promoted occurrence hidden during deletion and restores the updated version on undo', async () => {
+    const quest = makeQuest();
+    const future = makeQuest({ id: 2, projectsQuestSeries: false });
+    const promoted = { ...future, projectsQuestSeries: true };
+    questBoardService.getBoard.mockResolvedValue(makeBoard({ quests: [quest, future] }));
+    questBoardService.updateQuest.mockResolvedValue(makeMutation({ ...quest, completed: true }, { spawnedQuest: promoted }));
+    const store = await load();
+
+    store.beginDelete(future);
+    await store.toggleQuest(quest);
+    expect(store.quests().map(q => q.id)).toEqual([quest.id]);
+    store.undoDelete(future.id);
+    expect(store.quests().filter(q => q.id === future.id)).toEqual([promoted]);
+  });
+
+  it('waits for a skill save before allowing another quest XP change', async () => {
+    const quest = makeQuest({ skillId: 9 });
+    questBoardService.getBoard.mockResolvedValue(makeBoard({ quests: [quest], skills: [makeSkill()] }));
+    const store = await load();
+    const training = store.trainSkill(store.skills()[0]);
+    await store.toggleQuest(quest);
+    expect(questBoardService.updateQuest).not.toHaveBeenCalled();
+    await training;
+    await store.toggleQuest(quest);
+    expect(questBoardService.updateQuest).toHaveBeenCalledTimes(1);
+  });
+
   it('filters visible quests by focus lane, search, and tags', async () => {
     const today = new Date();
     questBoardService.getBoard.mockResolvedValue(

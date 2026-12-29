@@ -152,10 +152,17 @@ export const QuestBoardStore = signalStore(
     const applyMutationMeta = (mutation: QuestMutationResult): void => {
       const known = new Set(store.achievements().map((a) => a.code));
       const fresh = (mutation.unlockedAchievements ?? []).filter((a) => !known.has(a.code));
+      const skillDelta = mutation.awardedSkillXp ?? 0;
       patchState(store, {
         xp: mutation.totalXp,
         currentStreakDays: mutation.currentStreakDays,
         longestStreakDays: mutation.longestStreakDays,
+        // Skill saves send the full list. Keep earned and reversed XP in that snapshot.
+        ...(skillDelta ? {
+          skills: store.skills().map(skill => skill.id === mutation.awardedSkillId
+            ? { ...skill, xp: Math.max(0, skill.xp + skillDelta) }
+            : skill),
+        } : {}),
         ...(fresh.length ? { achievements: [...fresh, ...store.achievements()] } : {}),
       });
       if (fresh.length) {
@@ -416,6 +423,10 @@ export const QuestBoardStore = signalStore(
 
       async toggleQuest(quest: Quest): Promise<void> {
         if (busy(quest.id)) return;
+        if (store.savingSkills()) {
+          feedback.showToast('Please wait for skill changes to save.');
+          return;
+        }
         startChange(quest.id);
         const completed = !quest.completed;
         replaceQuestInStore(quest.id, {
@@ -427,8 +438,16 @@ export const QuestBoardStore = signalStore(
         try {
           const mutation = await service.updateQuest(quest.id, { completed });
           replaceQuestInStore(quest.id, mutation.quest);
-          if (mutation.spawnedQuest) {
-            patchState(store, { quests: [mutation.spawnedQuest, ...store.quests()] });
+          const next = mutation.spawnedQuest;
+          if (next) {
+            // Moving a future occurrence in the weekly schedule already put it on the board.
+            if (deleting.has(next.id)) {
+              patchState(store, { pendingDeletes: replaceQuest(store.pendingDeletes(), next.id, next) });
+            } else if (store.quests().some(item => item.id === next.id)) {
+              replaceQuestInStore(next.id, next);
+            } else {
+              patchState(store, { quests: [next, ...store.quests()] });
+            }
           }
           applyMutationMeta(mutation);
           if (mutation.quest.completed) {
