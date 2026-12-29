@@ -10,13 +10,15 @@
 @inject IQuestSubtaskService Subtasks
 @inject MyGameService MyGameService
 @inject ISnackbar Snackbar
+@inject IDialogService Dialogs
+@inject ILogger<Quests> Logger
 
 <PageTitle>Quest Board</PageTitle>
 
-<div class="quest-page">
+<fieldset class="quest-page" disabled="@_saving" aria-busy="@((_loading || _saving) ? "true" : "false")">
     <header class="quest-page-header">
         <h1>Quests</h1>
-        @if (!_loading)
+        @if (!_loading && !_loadFailed)
         {
             <div class="mode-tabs" role="group" aria-label="Quest board view">
                 <button type="button" class="mode-tab @(_mode == PageMode.Quests ? "active" : "")"
@@ -31,6 +33,13 @@
         <div class="loading-panel">
             <MudProgressCircular Color="Color.Primary" Size="Size.Large" Indeterminate="true" />
             <p class="loading-text">Loading quests…</p>
+        </div>
+    }
+    else if (_loadFailed)
+    {
+        <div class="board-empty-state" role="alert">
+            <h3>Couldn’t load your quests</h3>
+            <button type="button" class="empty-pull-btn" @onclick="LoadAsync">Try again</button>
         </div>
     }
     else
@@ -71,9 +80,9 @@
                         </button>
                     </div>
 
-                    <button type="button" class="more-options-toggle @(_quickAddAdvancedOpen ? "open" : "")" @onclick="@(() => _quickAddAdvancedOpen = !_quickAddAdvancedOpen)">
+                    <button type="button" aria-expanded="@(_quickAddAdvancedOpen ? "true" : "false")" class="more-options-toggle @(_quickAddAdvancedOpen ? "open" : "")" @onclick="@(() => _quickAddAdvancedOpen = !_quickAddAdvancedOpen)">
                         <MudIcon Icon="@Icons.Material.Filled.Tune" Size="Size.Small" />
-                        <span>@(_quickAddAdvancedOpen ? "Less options" : "More options")</span>
+                        <span>@(_quickAddAdvancedOpen ? "Fewer options" : "More options")</span>
                     </button>
                 </div>
 
@@ -146,7 +155,7 @@
                 <div class="filter-lanes">
                     @foreach (var filter in Enum.GetValues<QuestFilter>())
                     {
-                        <button type="button" class="lane-tab @(_filter == filter ? "active" : "")" @onclick="@(() => _filter = filter)">
+                        <button type="button" aria-pressed="@(_filter == filter ? "true" : "false")" class="lane-tab @(_filter == filter ? "active" : "")" @onclick="@(() => _filter = filter)">
                             <MudIcon Icon="@FilterIcon(filter)" Size="Size.Small" />
                             <span class="lane-name">@FilterLabel(filter)</span>
                             <span class="lane-counter">@FilterCount(filter)</span>
@@ -159,7 +168,7 @@
                     <input class="search-input" type="search" aria-label="Search quests" placeholder="Search quests…" @bind="_searchQuery" @bind:event="oninput" />
                     @if (!string.IsNullOrWhiteSpace(_searchQuery))
                     {
-                        <button type="button" class="search-clear-btn" @onclick="@(() => _searchQuery = string.Empty)">
+                        <button type="button" class="search-clear-btn" aria-label="Clear search" @onclick="@(() => _searchQuery = string.Empty)">
                             <MudIcon Icon="@Icons.Material.Filled.Close" Size="Size.Small" />
                         </button>
                     }
@@ -172,7 +181,7 @@
                     <span class="tag-strip-label"><MudIcon Icon="@Icons.Material.Filled.LocalOffer" Size="Size.Small" /> TAGS:</span>
                     @foreach (var tag in AvailableTags)
                     {
-                        <button type="button" class="tag-pill @(_tagFilter == tag ? "active" : "")" @onclick="@(() => ToggleTag(tag))">
+                        <button type="button" aria-pressed="@(_tagFilter == tag ? "true" : "false")" class="tag-pill @(_tagFilter == tag ? "active" : "")" @onclick="@(() => ToggleTag(tag))">
                             #@tag
                         </button>
                     }
@@ -193,13 +202,21 @@
                         <div class="empty-icon-glow">
                             <MudIcon Icon="@Icons.Material.Filled.AutoAwesome" />
                         </div>
-                        <h3>The realm is calm</h3>
-                        <p>No quests match your current view. Capture a new quest above, or pull from your backlog.</p>
-                        @if (NextQueuedQuest is not null)
+                        @if (HasFilters)
+                        {
+                            <h3>No matching quests</h3>
+                            <button type="button" class="empty-pull-btn" @onclick="ClearFilters">Clear filters</button>
+                        }
+                        else
+                        {
+                            <h3>@(_filter == QuestFilter.Today ? "Nothing due today" : "No quests in this view")</h3>
+                            <p>Add a quest above or choose a different view.</p>
+                        }
+                        @if (!HasFilters && _filter == QuestFilter.Today && NextQueuedQuest is { } nextQuest)
                         {
                             <button type="button" class="empty-pull-btn" @onclick="PullNextQuestToToday">
                                 <MudIcon Icon="@Icons.Material.Filled.NorthEast" Size="Size.Small" />
-                                <span>Pull "@NextQueuedQuest.Title" into today</span>
+                                <span>Pull "@nextQuest.Title" into today</span>
                             </button>
                         }
                     </div>
@@ -222,7 +239,7 @@
                         <div class="quest-cards-stack">
                             @foreach (var quest in questSection.Quests)
                             {
-                                <article class="quest-item-card @(quest.Completed ? "is-completed" : "") @(quest.Id == _expandedQuestId ? "is-expanded" : "") @(quest.Id == _celebratingQuestId ? "is-celebrating" : "")"
+                                <article @key="quest.Id" class="quest-item-card @(quest.Completed ? "is-completed" : "") @(quest.Id == _expandedQuestId ? "is-expanded" : "") @(quest.Id == _celebratingQuestId ? "is-celebrating" : "")"
                                          style="--card-type-color: @TypeColor(quest.Type);">
 
                                     <!-- Floating XP reward badge -->
@@ -323,7 +340,7 @@
 
                                         <!-- Card Quick Actions -->
                                         <div class="card-action-column">
-                                            <button type="button" class="card-action-btn edit" title="Edit quest" @onclick="@(() => ToggleExpand(quest))">
+                                            <button type="button" class="card-action-btn edit" aria-expanded="@(quest.Id == _expandedQuestId ? "true" : "false")" title="Edit quest" @onclick="@(() => ToggleExpand(quest))">
                                                 <MudIcon Icon="@(quest.Id == _expandedQuestId ? Icons.Material.Filled.ExpandLess : Icons.Material.Filled.Edit)" Size="Size.Small" />
                                             </button>
                                             <button type="button" class="card-action-btn delete" title="Delete quest" @onclick="@(() => DeleteQuest(quest))">
@@ -342,6 +359,22 @@
                                             </div>
 
                                             <div class="editor-grid">
+                                                @if (quest.QuestSeriesId.HasValue)
+                                                {
+                                                    <div class="editor-field span-full">
+                                                        @if (!quest.Completed && quest.ProjectsQuestSeries)
+                                                        {
+                                                            <label>
+                                                                <input type="checkbox" @bind="_editDraft.EditSeries" />
+                                                                Apply changes to future occurrences
+                                                            </label>
+                                                        }
+                                                        else
+                                                        {
+                                                            <small>Changes apply to this occurrence only.</small>
+                                                        }
+                                                    </div>
+                                                }
                                                 <div class="editor-field span-full">
                                                     <label>TITLE</label>
                                                     <input @bind="_editDraft.Title" @bind:event="oninput" class="editor-input" />
@@ -374,7 +407,7 @@
 
                                                 <div class="editor-field">
                                                     <label>REPEAT</label>
-                                                    <select @bind="_editDraft.Recurrence" class="editor-select">
+                                                    <select @bind="_editDraft.Recurrence" disabled="@(quest.QuestSeriesId.HasValue && !_editDraft.EditSeries)" class="editor-select">
                                                         @foreach (var recurrence in Enum.GetValues<QuestRecurrence>())
                                                         {
                                                             <option value="@recurrence">@RecurrenceLabel(recurrence)</option>
@@ -384,7 +417,11 @@
 
                                                 <div class="editor-field">
                                                     <label>DUE DATE</label>
-                                                    <input type="date" @bind="_editDraft.DueDate" class="editor-input" />
+                                                    <input type="date" aria-label="Due date" @bind="_editDraft.DueDate" class="editor-input" />
+                                                    @if (quest.ScheduledStartAt.HasValue && _editDraft.DueDate != quest.DueDate?.Date)
+                                                    {
+                                                        <small>@(_editDraft.DueDate.HasValue ? "Moves the scheduled time block to this day." : "Removes the time block from your schedule.")</small>
+                                                    }
                                                 </div>
 
                                                 @if (_library.Count > 0)
@@ -432,7 +469,7 @@
                                                     @foreach (var subtask in quest.Subtasks.OrderBy(s => s.SortOrder))
                                                     {
                                                         <div class="subtask-row @(subtask.Completed ? "done" : "")">
-                                                            <button type="button" class="subtask-check-btn" @onclick="@(() => ToggleSubtask(quest, subtask))">
+                                                            <button type="button" class="subtask-check-btn" aria-label="@subtask.Title" aria-pressed="@(subtask.Completed ? "true" : "false")" @onclick="@(() => ToggleSubtask(quest, subtask))">
                                                                 <MudIcon Icon="@(subtask.Completed ? Icons.Material.Filled.CheckCircle : Icons.Material.Outlined.RadioButtonUnchecked)" Size="Size.Small" />
                                                             </button>
                                                             <span class="subtask-title-label">@subtask.Title</span>
@@ -449,7 +486,7 @@
                                                            value="@SubtaskDraft(quest.Id)"
                                                            @oninput="@(e => SetSubtaskDraft(quest.Id, e.Value?.ToString() ?? string.Empty))"
                                                            @onkeydown="@(e => OnSubtaskKeyDown(e, quest))" />
-                                                    <button type="button" class="subtask-add-btn" @onclick="@(() => AddSubtask(quest))">
+                                                    <button type="button" aria-label="Add subtask" class="subtask-add-btn" @onclick="@(() => AddSubtask(quest))">
                                                         <MudIcon Icon="@Icons.Material.Filled.Add" Size="Size.Small" />
                                                     </button>
                                                 </div>
@@ -458,14 +495,14 @@
                                             <!-- Quick Date Scheduling & Action Controls -->
                                             <div class="editor-controls-bar">
                                                 <div class="quick-reschedule-group">
-                                                    <button type="button" class="reschedule-btn" @onclick="@(() => ScheduleToday(quest))">Today</button>
-                                                    <button type="button" class="reschedule-btn" @onclick="@(() => ScheduleTomorrow(quest))">Tomorrow</button>
-                                                    <button type="button" class="reschedule-btn" @onclick="@(() => ClearDueDate(quest))">Inbox</button>
+                                                    <button type="button" class="reschedule-btn" @onclick="@(() => _editDraft.DueDate = DateTime.Today)">Today</button>
+                                                    <button type="button" class="reschedule-btn" @onclick="@(() => _editDraft.DueDate = DateTime.Today.AddDays(1))">Tomorrow</button>
+                                                    <button type="button" class="reschedule-btn" @onclick="@(() => _editDraft.DueDate = null)">Inbox</button>
                                                 </div>
 
                                                 <div class="editor-save-group">
                                                     <button type="button" class="editor-btn cancel" @onclick="CancelEdit">Cancel</button>
-                                                    <button type="button" class="editor-btn save" @onclick="@(() => SaveEdit(quest))">
+                                                    <button type="button" class="editor-btn save" disabled="@string.IsNullOrWhiteSpace(_editDraft.Title)" @onclick="@(() => SaveEdit(quest))">
                                                         <MudIcon Icon="@Icons.Material.Filled.Save" Size="Size.Small" />
                                                         <span>Save Changes</span>
                                                     </button>
@@ -501,30 +538,31 @@
                         <h2>Real Life Mastery</h2>
                         <p class="skills-desc">Level up your real-world disciplines by completing tasks and milestones.</p>
                     </div>
-                    <MudButton Color="Color.Primary" Variant="Variant.Filled" StartIcon="@Icons.Material.Filled.AutoAwesome" OnClick="SaveSkill">
-                        @(_editingSkillId is null ? "Create Skill" : "Update Skill")
-                    </MudButton>
                 </div>
 
                 <div class="skill-create-bar">
-                    <input class="skill-name-input" placeholder="@(_editingSkillId is null ? "New discipline name (e.g. Piano, Python, Fitness)..." : "Edit skill name")" @bind="_newSkillName" @bind:event="oninput" />
-                    <select class="skill-icon-select" @bind="_newSkillIcon">
-                        <option value="@Icons.Material.Filled.Code">Code</option>
-                        <option value="@Icons.Material.Filled.Brush">Art</option>
-                        <option value="@Icons.Material.Filled.Restaurant">Cook</option>
-                        <option value="@Icons.Material.Filled.MenuBook">Study</option>
+                    <input class="skill-name-input" aria-label="Skill name" placeholder="Skill name, e.g. Piano" @bind="_newSkillName" @bind:event="oninput" />
+                    <select class="skill-icon-select" aria-label="Skill icon" @bind="_newSkillIcon">
+                        <option value="code-slash-outline">Code</option>
+                        <option value="brush-outline">Art</option>
+                        <option value="restaurant-outline">Cook</option>
+                        <option value="book-outline">Study</option>
+                        <option value="school-outline">Craft</option>
                     </select>
                     <input type="color" class="skill-color-picker" @bind="_newSkillColor" title="Select skill aura color" />
                     @if (_editingSkillId is not null)
                     {
-                        <MudIconButton Icon="@Icons.Material.Filled.Close" Color="Color.Default" OnClick="CancelSkillEdit" title="Cancel editing" />
+                        <MudIconButton Icon="@Icons.Material.Filled.Close" Color="Color.Default" OnClick="CancelSkillEdit" aria-label="Cancel editing" />
                     }
+                    <MudButton Color="Color.Primary" Variant="Variant.Filled" StartIcon="@Icons.Material.Filled.AutoAwesome" OnClick="SaveSkill" Disabled="@string.IsNullOrWhiteSpace(_newSkillName)">
+                        @(_editingSkillId is null ? "Create Skill" : "Update Skill")
+                    </MudButton>
                 </div>
 
                 <div class="skill-grid">
                     @foreach (var skill in _board.Skills)
                     {
-                        <article class="skill-card" style="--skill-color: @skill.Color;">
+                        <article @key="skill.Id" class="skill-card" style="--skill-color: @skill.Color;">
                             <header class="skill-card-header">
                                 <div class="skill-icon-shield">
                                     <MudIcon Icon="@ToMudIcon(skill.Icon)" />
@@ -563,7 +601,7 @@
                                            value="@GetNewNodeName(skill.Id)"
                                            @oninput="@(e => SetNewNodeName(skill.Id, e.Value?.ToString()))"
                                            class="node-input-field" />
-                                    <button type="button" class="node-add-btn" @onclick="@(() => AddNode(skill))">
+                                    <button type="button" class="node-add-btn" aria-label="Add node" disabled="@string.IsNullOrWhiteSpace(GetNewNodeName(skill.Id))" @onclick="@(() => AddNode(skill))">
                                         <MudIcon Icon="@Icons.Material.Filled.Add" Size="Size.Small" />
                                     </button>
                                 </div>
@@ -572,7 +610,7 @@
                             <div class="node-constellation">
                                 @foreach (var node in skill.Nodes.OrderBy(node => node.SortOrder))
                                 {
-                                    <button type="button" class="node-chip @(node.Unlocked ? "unlocked" : "locked")" @onclick="@(() => UnlockNode(skill, node))">
+                                    <button type="button" disabled="@node.Unlocked" class="node-chip @(node.Unlocked ? "unlocked" : "locked")" @onclick="@(() => UnlockNode(skill, node))">
                                         <MudIcon Icon="@(node.Unlocked ? Icons.Material.Filled.Star : Icons.Material.Filled.Lock)" Size="Size.Small" />
                                         <span>@node.Name</span>
                                     </button>
@@ -588,4 +626,4 @@
             </section>
         }
     }
-</div>
+</fieldset>

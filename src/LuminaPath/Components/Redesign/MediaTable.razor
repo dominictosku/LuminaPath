@@ -64,7 +64,7 @@
                         <td class="col-progress">
                             <div class="table-progress-cell">
                                 <div class="table-progress-meta">
-                                    <strong>@item.CardFootText</strong>
+                                    <strong>@item.ProgressText</strong>
                                     @if (item.ProgressPercent > 0)
                                     {
                                         <span>@(item.ProgressPercent)%</span>
@@ -140,11 +140,11 @@
                         @(item.Year?.ToString() ?? "—")
                     </td>
                     <td class="col-actions">
-                        <div class="table-row-actions" @onclick:stopPropagation="true">
+                        <div class="table-row-actions" @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">
                             @if (!IsLibrary && !item.InLibrary)
                             {
                                 <button type="button"
-                                        class="btn-row-action btn-add-lib"
+                                        class="btn-row-action btn-add-lib" disabled="@Busy"
                                         title="Add to library"
                                         aria-label="@($"Add {item.Title} to library")"
                                         @onclick="() => HandleAdd(item)">
@@ -170,6 +170,7 @@
     [Parameter, EditorRequired] public IReadOnlyList<UnifiedMediaItem> Items { get; set; } = [];
     [Parameter] public EventCallback<UnifiedMediaItem> OnSelect { get; set; }
     [Parameter] public bool IsLibrary { get; set; } = true;
+    [Parameter] public bool Busy { get; set; }
     [Parameter] public bool CanUserEdit { get; set; }
     [Parameter] public EventCallback<UnifiedMediaItem> OnAddToLibrary { get; set; }
 

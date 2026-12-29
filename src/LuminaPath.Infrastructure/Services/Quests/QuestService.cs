@@ -72,7 +72,7 @@ namespace LuminaPath.Infrastructure.Services.ModelServices
                 Type = dto.Type,
                 Priority = dto.Priority,
                 Recurrence = dto.Recurrence,
-                DueDate = ScheduleDueDate(scheduledStartAt) ?? NormalizeDate(dto.DueDate),
+                DueDate = ScheduleDueDate(scheduledStartAt) ?? NormalizeDueDate(dto.DueDate),
                 ScheduledStartAt = scheduledStartAt,
                 ScheduledEndAt = scheduledEndAt,
                 Tags = NormalizeTags(dto.Tags),
@@ -157,7 +157,6 @@ namespace LuminaPath.Infrastructure.Services.ModelServices
                 existing.DueDate = ScheduleDueDate(scheduledStartAt) ?? occurrenceDay;
                 existing.SeriesOccurrenceDate = occurrenceDay;
                 existing.OverridesQuestSeries = true;
-                existing.ProjectsQuestSeries = false;
                 existing.UpdatedAt = now;
                 await dbContext.SaveChangesAsync();
                 return await QuestBoardQueryService.BuildMutationResultAsync(dbContext, userId, existing.Id);
@@ -268,7 +267,7 @@ namespace LuminaPath.Infrastructure.Services.ModelServices
             }
             else if (dto.DueDate.HasValue)
             {
-                quest.DueDate = NormalizeDate(dto.DueDate);
+                quest.DueDate = NormalizeDueDate(dto.DueDate);
                 overridesSeries = true;
             }
 
@@ -381,6 +380,13 @@ namespace LuminaPath.Infrastructure.Services.ModelServices
                 {
                     quest.Completed = false;
                     quest.CompletedAt = null;
+                    // Older completed rows could still be marked as the source of a series.
+                    if (quest.ProjectsQuestSeries && quest.QuestSeriesId.HasValue &&
+                        await dbContext.Quests.AnyAsync(q => q.LuminaUserId == userId &&
+                            q.QuestSeriesId == quest.QuestSeriesId && q.Id != quest.Id && !q.Completed && q.ProjectsQuestSeries))
+                    {
+                        quest.ProjectsQuestSeries = false;
+                    }
                     profile.TotalXp = Math.Max(0, profile.TotalXp - quest.RewardXp);
 
                     if (quest.SkillId.HasValue)
@@ -389,7 +395,10 @@ namespace LuminaPath.Infrastructure.Services.ModelServices
                             .FirstOrDefaultAsync(s => s.Id == quest.SkillId.Value && s.LuminaUserId == userId);
                         if (skill != null)
                         {
-                            skill.Xp = Math.Max(0, skill.Xp - SkillRewardFor(quest.Type));
+                            var deduction = Math.Min(skill.Xp, SkillRewardFor(quest.Type));
+                            skill.Xp -= deduction;
+                            awardedSkillId = skill.Id;
+                            awardedSkillXp = -deduction;
                         }
                     }
                 }
@@ -460,7 +469,7 @@ namespace LuminaPath.Infrastructure.Services.ModelServices
             }
             else if (dto.DueDate.HasValue)
             {
-                series.DueDate = NormalizeDate(dto.DueDate);
+                series.DueDate = NormalizeDueDate(dto.DueDate);
             }
 
             if (dto.ClearSchedule == true)
@@ -535,6 +544,11 @@ namespace LuminaPath.Infrastructure.Services.ModelServices
             if (dto.EditScope.HasValue)
             {
                 return dto.EditScope.Value;
+            }
+
+            if (quest.Completed || !quest.ProjectsQuestSeries || quest.OverridesQuestSeries)
+            {
+                return QuestEditScope.Occurrence;
             }
 
             var isRecurringQuest = quest.QuestSeriesId.HasValue

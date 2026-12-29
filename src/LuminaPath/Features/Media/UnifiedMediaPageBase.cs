@@ -33,6 +33,7 @@ public abstract class UnifiedMediaPageBase : BaseAuth
     [Inject] protected IDialogService DialogService { get; set; } = default!;
     [Inject] protected ISnackbar Snackbar { get; set; } = default!;
     [Inject] private PrivilegedActionAuthorization PrivilegedActions { get; set; } = default!;
+    [Inject] private ILogger<UnifiedMediaPageBase> ActionLogger { get; set; } = default!;
 
     protected UnifiedMediaItem? ActiveDetailItem { get; set; }
     protected bool IsDetailBusy { get; set; }
@@ -47,28 +48,26 @@ public abstract class UnifiedMediaPageBase : BaseAuth
     protected async Task OpenRelatedGameAsync(int id)
     {
         var previous = ActiveDetailItem;
-        if (previous is null || IsDetailBusy) return;
-        SetBusy(true);
-        try
+        if (previous is null) return;
+        await RunActionAsync(null, async () =>
         {
-            var game = await GameService.GetByIdAndMap<Game>(id, [nameof(Game.ParentGame)], UserId);
-            if (ActiveDetailItem == previous) OpenDetail(UnifiedMediaItem.FromGame(game));
-        }
-        catch (KeyNotFoundException)
-        {
-            Snackbar.Add("This game is no longer in the catalog.", Severity.Warning);
-        }
-        finally
-        {
-            SetBusy(false);
-        }
+            try
+            {
+                var game = await GameService.GetByIdAndMap<Game>(id, [nameof(Game.ParentGame)], UserId);
+                if (ActiveDetailItem == previous) OpenDetail(UnifiedMediaItem.FromGame(game));
+            }
+            catch (KeyNotFoundException)
+            {
+                Snackbar.Add("This game is no longer in the catalog.", Severity.Warning);
+            }
+        });
     }
 
     protected async Task CreateDlcAsync(UnifiedMediaItem parent)
     {
         if (!CanUserEdit || parent.Kind != "game" || parent.IsDlc || IsDetailBusy) return;
         CloseDetail();
-        await CatalogDialogs.OpenCreateCatalogEntryDialogAsync("dlc", parent.MediaId);
+        await RunActionAsync(parent, () => CatalogDialogs.OpenCreateCatalogEntryDialogAsync("dlc", parent.MediaId));
     }
 
     protected void CloseDetail()
@@ -76,45 +75,74 @@ public abstract class UnifiedMediaPageBase : BaseAuth
         ActiveDetailItem = null;
     }
 
-    private void SetBusy(bool busy) => IsDetailBusy = busy;
-    private Task RefreshAsync() => InvokeAsync(OnMediaDataMutatedAsync);
+    private void CloseIfCurrent(UnifiedMediaItem item)
+    {
+        if (ActiveDetailItem?.MediaId == item.MediaId && ActiveDetailItem.Kind == item.Kind)
+            CloseDetail();
+    }
 
-    private MediaLibraryActions LibraryActions => new(
+    // Blazor can dispatch another click while a confirmation or service call is awaited.
+    private async Task RunActionAsync(UnifiedMediaItem? item, Func<Task> action)
+    {
+        if (IsDetailBusy) return;
+        IsDetailBusy = true;
+        try
+        {
+            await action();
+        }
+        catch (KeyNotFoundException) when (item is not null)
+        {
+            CloseIfCurrent(item);
+            Snackbar.Add("This entry is no longer available.", Severity.Warning);
+            await OnMediaDataMutatedAsync();
+        }
+        catch (Exception ex)
+        {
+            ActionLogger.LogError(ex, "Media action failed for {Kind} {MediaId}", item?.Kind, item?.MediaId);
+            Snackbar.Add("Couldn’t complete this action. Please try again.", Severity.Error);
+        }
+        finally
+        {
+            IsDetailBusy = false;
+        }
+    }
+
+    private MediaLibraryActions LibraryActions(UnifiedMediaItem item) => new(
         MyGameService, MyMovieService, MySeriesService, MyAnimeService,
-        User, UserId, SetBusy, CloseDetail,
-        ConfirmActionAsync, RefreshAsync, Snackbar);
+        User, UserId, () => CloseIfCurrent(item),
+        message => ConfirmActionAsync(message, fromLibrary: true), OnMediaDataMutatedAsync, Snackbar);
 
     protected Task HandleAddToLibraryAsync(UnifiedMediaItem item)
-        => LibraryActions.HandleAddToLibraryAsync(item);
+        => RunActionAsync(item, () => LibraryActions(item).HandleAddToLibraryAsync(item));
 
     protected Task HandleRemoveFromLibraryAsync(UnifiedMediaItem item)
-        => LibraryActions.HandleRemoveFromLibraryAsync(item);
+        => RunActionAsync(item, () => LibraryActions(item).HandleRemoveFromLibraryAsync(item));
 
     protected Task HandleUpdateGameStatusAsync((UnifiedMediaItem Item, GameStatus Status) args)
-        => LibraryActions.HandleUpdateGameStatusAsync(args);
+        => RunActionAsync(args.Item, () => LibraryActions(args.Item).HandleUpdateGameStatusAsync(args));
 
     protected Task HandleUpdateMediaStatusAsync((UnifiedMediaItem Item, MediaStatus Status) args)
-        => LibraryActions.HandleUpdateMediaStatusAsync(args);
+        => RunActionAsync(args.Item, () => LibraryActions(args.Item).HandleUpdateMediaStatusAsync(args));
 
     protected Task HandleUpdateRatingAsync((UnifiedMediaItem Item, short? Rating) args)
-        => LibraryActions.HandleUpdateRatingAsync(args);
+        => RunActionAsync(args.Item, () => LibraryActions(args.Item).HandleUpdateRatingAsync(args));
 
     protected Task HandleUpdatePriorityAsync((UnifiedMediaItem Item, int Priority) args)
-        => LibraryActions.HandleUpdatePriorityAsync(args);
+        => RunActionAsync(args.Item, () => LibraryActions(args.Item).HandleUpdatePriorityAsync(args));
 
     protected Task HandleLogSessionAsync((UnifiedMediaItem Item, double Amount) args)
-        => LibraryActions.HandleLogSessionAsync(args);
+        => RunActionAsync(args.Item, () => LibraryActions(args.Item).HandleLogSessionAsync(args));
 
-    private MediaCatalogActions CatalogActions => new(
+    private MediaCatalogActions CatalogActions(UnifiedMediaItem item) => new(
         GameService, MovieService, SeriesService, AnimeService,
-        PrivilegedActions, GameMetadataRefreshService, CanUserEdit, SetBusy,
-        CloseDetail, ConfirmActionAsync, RefreshAsync, Snackbar);
+        PrivilegedActions, GameMetadataRefreshService, CanUserEdit,
+        () => CloseIfCurrent(item), message => ConfirmActionAsync(message, fromLibrary: false), OnMediaDataMutatedAsync, Snackbar);
 
     protected Task HandleDeleteCatalogEntryAsync(UnifiedMediaItem item)
-        => CatalogActions.HandleDeleteCatalogEntryAsync(item);
+        => RunActionAsync(item, () => CatalogActions(item).HandleDeleteCatalogEntryAsync(item));
 
     protected Task HandleRefreshGameMetadataAsync(UnifiedMediaItem item)
-        => CatalogActions.HandleRefreshGameMetadataAsync(item);
+        => RunActionAsync(item, () => CatalogActions(item).HandleRefreshGameMetadataAsync(item));
 
     private MediaImageService Images => new(
         DocumentService, PrivilegedActions, Snackbar);
@@ -122,31 +150,34 @@ public abstract class UnifiedMediaPageBase : BaseAuth
     private LibraryDialogService LibraryDialogs => new(
         GameService, MovieService, SeriesService, AnimeService,
         MyGameService, MyMovieService, MySeriesService, MyAnimeService,
-        User, UserId, CloseDetail, DialogService, RefreshAsync,
+        User, UserId, CloseDetail, DialogService, OnMediaDataMutatedAsync,
         Snackbar);
 
     protected Task OpenCreateLibraryEntryDialogAsync(string kind)
-        => LibraryDialogs.OpenCreateLibraryEntryDialogAsync(kind);
+        => RunActionAsync(null, () => LibraryDialogs.OpenCreateLibraryEntryDialogAsync(kind));
 
     protected Task OpenEditLibraryEntryDialogAsync(UnifiedMediaItem item)
-        => LibraryDialogs.OpenEditLibraryEntryDialogAsync(item);
+        => RunActionAsync(item, () => LibraryDialogs.OpenEditLibraryEntryDialogAsync(item));
 
     private CatalogDialogService CatalogDialogs => new(
         GameService, MovieService, SeriesService, AnimeService,
         PrivilegedActions, CanUserEdit, UserId, Mapper,
-        Images, CloseDetail, DialogService, RefreshAsync, Snackbar);
+        Images, CloseDetail, DialogService, OnMediaDataMutatedAsync, Snackbar);
 
     protected Task OpenCreateCatalogEntryDialogAsync(string kind)
-        => CatalogDialogs.OpenCreateCatalogEntryDialogAsync(kind);
+        => RunActionAsync(null, () => CatalogDialogs.OpenCreateCatalogEntryDialogAsync(kind));
 
     protected Task OpenEditCatalogEntryDialogAsync(UnifiedMediaItem item)
-        => CatalogDialogs.OpenEditCatalogEntryDialogAsync(item);
+        => RunActionAsync(item, () => CatalogDialogs.OpenEditCatalogEntryDialogAsync(item));
 
-    protected async Task<bool> ConfirmActionAsync(string message)
+    private async Task<bool> ConfirmActionAsync(string message, bool fromLibrary)
     {
         var parameters = new DialogParameters<ConfirmationDialog>
         {
-            { x => x.ContentText, message }
+            { x => x.ContentText, message },
+            { x => x.TitleText, fromLibrary ? "Remove from library" : "Delete from catalog" },
+            { x => x.ConfirmText, fromLibrary ? "Remove" : "Delete" },
+            { x => x.ConfirmIcon, fromLibrary ? Icons.Material.Filled.RemoveCircleOutline : Icons.Material.Filled.Delete }
         };
         var options = new DialogOptions
         {

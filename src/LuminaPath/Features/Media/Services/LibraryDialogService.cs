@@ -64,14 +64,11 @@ internal sealed class LibraryDialogService(
                 {
                     { x => x.Model, model },
                     { x => x.GameSelect, games },
-                    { x => x.Refresh, new Action(() => _ = OnMediaDataMutatedAsync()) },
-                    { x => x.EventCallBack, new Func<MyGame, Task>(async entity =>
+                    { x => x.SaveAsync, new Func<MyGame, Task<FailedResult?>>(async entity =>
                     {
                         entity.Game = null;
                         var res = await MyGameService.PostAsync(entity, User);
-                        res.Match(
-                            _ => { Snackbar.Add("Added game to library", Severity.Success); return 0; },
-                            err => { Snackbar.Add(string.Join(", ", err.errorMessage), Severity.Error); return 0; });
+                        return res.NotifySaved(Snackbar, "Added game to library");
                     }) }
                 };
                 var dialog = await DialogService.ShowAsync<MyGameFormDialog>("Add Game to Library", parameters, options);
@@ -87,14 +84,11 @@ internal sealed class LibraryDialogService(
                 {
                     { x => x.Model, model },
                     { x => x.MovieSelect, movies },
-                    { x => x.Refresh, new Action(() => _ = OnMediaDataMutatedAsync()) },
-                    { x => x.EventCallBack, new Func<MyMovie, Task>(async entity =>
+                    { x => x.SaveAsync, new Func<MyMovie, Task<FailedResult?>>(async entity =>
                     {
                         entity.Movie = null;
                         var res = await MyMovieService.PostAsync(entity, User);
-                        res.Match(
-                            _ => { Snackbar.Add("Added movie to library", Severity.Success); return 0; },
-                            err => { Snackbar.Add(string.Join(", ", err.errorMessage), Severity.Error); return 0; });
+                        return res.NotifySaved(Snackbar, "Added movie to library");
                     }) }
                 };
                 var dialog = await DialogService.ShowAsync<MyMovieFormDialog>("Add Movie to Library", parameters, options);
@@ -110,12 +104,11 @@ internal sealed class LibraryDialogService(
                 {
                     { x => x.Model, model },
                     { x => x.SeriesSelect, seriesList },
-                    { x => x.Refresh, new Action(() => _ = OnMediaDataMutatedAsync()) },
-                    { x => x.EventCallBack, new Func<Core.Models.MySeries, Task>(async entity =>
+                    { x => x.SaveAsync, new Func<Core.Models.MySeries, Task<FailedResult?>>(async entity =>
                     {
                         entity.Series = null;
                         var res = await MySeriesService.PostAsync(entity, User);
-                        ShowMutationResult(res, "Added series to library");
+                        return res.NotifySaved(Snackbar, "Added series to library");
                     }) }
                 };
                 var dialog = await DialogService.ShowAsync<MySeriesFormDialog>("Add Series to Library", parameters, options);
@@ -131,12 +124,11 @@ internal sealed class LibraryDialogService(
                 {
                     { x => x.Model, model },
                     { x => x.AnimeSelect, animes },
-                    { x => x.Refresh, new Action(() => _ = OnMediaDataMutatedAsync()) },
-                    { x => x.EventCallBack, new Func<MyAnime, Task>(async entity =>
+                    { x => x.SaveAsync, new Func<MyAnime, Task<FailedResult?>>(async entity =>
                     {
                         entity.Anime = null;
                         var res = await MyAnimeService.PostAsync(entity, User);
-                        ShowMutationResult(res, "Added anime to library");
+                        return res.NotifySaved(Snackbar, "Added anime to library");
                     }) }
                 };
                 var dialog = await DialogService.ShowAsync<MyAnimeFormDialog>("Add Anime to Library", parameters, options);
@@ -168,14 +160,11 @@ internal sealed class LibraryDialogService(
                 {
                     { x => x.Model, model },
                     { x => x.GameSelect, games },
-                    { x => x.Refresh, new Action(() => _ = OnMediaDataMutatedAsync()) },
-                    { x => x.EventCallBack, new Func<MyGame, Task>(async entity =>
+                    { x => x.SaveAsync, new Func<MyGame, Task<FailedResult?>>(async entity =>
                     {
                         entity.Game = null;
                         var res = await MyGameService.PutAsync(entity, User);
-                        res.Match(
-                            _ => { Snackbar.Add("Updated library entry", Severity.Success); return 0; },
-                            err => { Snackbar.Add(string.Join(", ", err.errorMessage), Severity.Error); return 0; });
+                        return res.NotifySaved(Snackbar, "Updated library entry");
                     }) }
                 };
                 var dialog = await DialogService.ShowAsync<MyGameFormDialog>("Edit Game in Library", parameters, options);
@@ -191,14 +180,11 @@ internal sealed class LibraryDialogService(
                 {
                     { x => x.Model, model },
                     { x => x.MovieSelect, movies },
-                    { x => x.Refresh, new Action(() => _ = OnMediaDataMutatedAsync()) },
-                    { x => x.EventCallBack, new Func<MyMovie, Task>(async entity =>
+                    { x => x.SaveAsync, new Func<MyMovie, Task<FailedResult?>>(async entity =>
                     {
                         entity.Movie = null;
                         var res = await MyMovieService.PutAsync(entity, User);
-                        res.Match(
-                            _ => { Snackbar.Add("Updated library entry", Severity.Success); return 0; },
-                            err => { Snackbar.Add(string.Join(", ", err.errorMessage), Severity.Error); return 0; });
+                        return res.NotifySaved(Snackbar, "Updated library entry");
                     }) }
                 };
                 var dialog = await DialogService.ShowAsync<MyMovieFormDialog>("Edit Movie in Library", parameters, options);
@@ -214,12 +200,11 @@ internal sealed class LibraryDialogService(
                 {
                     { x => x.Model, model },
                     { x => x.SeriesSelect, seriesList },
-                    { x => x.Refresh, new Action(() => _ = OnMediaDataMutatedAsync()) },
-                    { x => x.EventCallBack, new Func<Core.Models.MySeries, Task>(async entity =>
+                    { x => x.SaveAsync, new Func<Core.Models.MySeries, Task<FailedResult?>>(async entity =>
                     {
                         entity.Series = null;
                         var res = await MySeriesService.PutAsync(entity, User);
-                        ShowMutationResult(res, "Updated library entry");
+                        return res.NotifySaved(Snackbar, "Updated library entry");
                     }) }
                 };
                 var dialog = await DialogService.ShowAsync<MySeriesFormDialog>("Edit Series in Library", parameters, options);
@@ -235,12 +220,11 @@ internal sealed class LibraryDialogService(
                 {
                     { x => x.Model, model },
                     { x => x.AnimeSelect, animes },
-                    { x => x.Refresh, new Action(() => _ = OnMediaDataMutatedAsync()) },
-                    { x => x.EventCallBack, new Func<MyAnime, Task>(async entity =>
+                    { x => x.SaveAsync, new Func<MyAnime, Task<FailedResult?>>(async entity =>
                     {
                         entity.Anime = null;
                         var res = await MyAnimeService.PutAsync(entity, User);
-                        ShowMutationResult(res, "Updated library entry");
+                        return res.NotifySaved(Snackbar, "Updated library entry");
                     }) }
                 };
                 var dialog = await DialogService.ShowAsync<MyAnimeFormDialog>("Edit Anime in Library", parameters, options);
@@ -250,20 +234,4 @@ internal sealed class LibraryDialogService(
             }
         }
     }
-
-    private void ShowMutationResult<T>(Result<T, FailedResult> result, string successMessage)
-    {
-        if (MutationSucceeded(result))
-        {
-            Snackbar.Add(successMessage, Severity.Success);
-        }
-    }
-
-    private bool MutationSucceeded<T>(Result<T, FailedResult> result) => result.Match(
-        _ => true,
-        error =>
-        {
-            Snackbar.Add(string.Join(", ", error.errorMessage), Severity.Error);
-            return false;
-        });
 }

@@ -6,7 +6,9 @@
     display: flex;
     flex-direction: column;
     gap: 20px;
-    padding-bottom: 48px;
+    min-width: 0;
+    border: 0;
+    padding: 0 0 48px;
     max-width: 1280px;
     margin: 0 auto;
     width: 100%;
@@ -120,6 +122,7 @@
 
 .capture-input-box {
     display: flex;
+    min-width: 0;
     align-items: center;
     gap: 10px;
     flex: 1;
@@ -142,6 +145,7 @@
 
 .capture-input {
     flex: 1;
+    min-width: 0;
     height: 48px;
     background: transparent;
     border: none;
@@ -196,6 +200,7 @@
 .preset-chips {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: 6px;
 }
 
@@ -738,6 +743,7 @@
 
 .quest-title-text {
     margin: 0;
+    overflow-wrap: anywhere;
     font-size: 1.05rem;
     font-weight: 700;
     line-height: 1.35;
@@ -1052,6 +1058,7 @@
 
 .subtask-input {
     flex: 1;
+    min-width: 0;
     height: 36px;
     padding: 0 12px;
     border-radius: 8px;
@@ -1092,6 +1099,7 @@
 
 .quick-reschedule-group {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 6px;
 }
@@ -1115,6 +1123,7 @@
 
 .editor-save-group {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 8px;
 }
@@ -1186,6 +1195,7 @@
 
 .skill-create-bar {
     display: flex;
+    flex-wrap: wrap;
     gap: 10px;
     align-items: center;
     padding: 12px 16px;
@@ -1195,7 +1205,8 @@
 }
 
 .skill-name-input {
-    flex: 1;
+    flex: 1 1 12rem;
+    min-width: 0;
     height: 40px;
     padding: 0 12px;
     border-radius: 8px;
@@ -1233,7 +1244,7 @@
 
 .skill-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
     gap: 16px;
 }
 
@@ -1486,6 +1497,55 @@
         justify-content: center;
     }
 
+    .preset-chips, .quick-reschedule-group {
+        display: grid;
+        grid-template-columns: 1fr 1.4fr 1fr;
+        width: 100%;
+    }
+
+    .preset-chip, .reschedule-btn {
+        min-height: 40px;
+        padding-inline: 4px;
+        justify-content: center;
+        gap: 4px;
+    }
+
+    .quest-content-area {
+        min-width: 0;
+        padding-right: 0;
+    }
+
+    .quest-kicker-line {
+        flex-wrap: wrap;
+        padding-right: 68px;
+    }
+
+    .editor-btn, .card-action-btn {
+        min-height: 40px;
+        min-width: 40px;
+    }
+
+    .expanded-editor-panel {
+        padding-inline: 12px;
+    }
+
+    .editor-save-group {
+        width: 100%;
+        justify-content: flex-end;
+    }
+
+    .skill-quick-actions {
+        flex-wrap: wrap;
+    }
+
+    .skill-name-input, .skill-create-bar ::deep .mud-button-root:not(.mud-icon-button) {
+        flex-basis: 100%;
+    }
+
+    .skill-icon-select {
+        flex: 1;
+    }
+
     .board-nav-toolbar {
         flex-direction: column;
         align-items: stretch;
@@ -1511,11 +1571,16 @@
     }
 
     .card-inner-grid {
-        grid-template-columns: 36px 1fr;
+        grid-template-columns: 36px minmax(0, 1fr);
     }
 
     .card-action-column {
         grid-column: 2;
         flex-direction: row;
     }
+}
+
+@media (max-width: 380px) {
+    .preset-chip ::deep svg { display: none; }
+    .editor-btn { padding-inline: 10px; }
 }

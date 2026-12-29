@@ -201,6 +201,59 @@ namespace Test.Services
             await using var assertContext = new LuminaPathDbContext(options);
             var persistedSkill = await assertContext.QuestSkills.SingleAsync(s => s.Id == skillId);
             Assert.Equal(15, persistedSkill.Xp);
+
+            Assert.False(result.Quest.ProjectsQuestSeries);
+            var reopened = Success(await service.UpdateAsync(userId, questId, new QuestUpdateDto { Completed = false }));
+            Assert.Equal(skillId, reopened.AwardedSkillId);
+            Assert.Equal(-15, reopened.AwardedSkillXp);
+
+            var repeated = Success(await service.UpdateAsync(userId, questId, new QuestUpdateDto { Completed = true }));
+            Assert.Null(repeated.SpawnedQuest);
+            var board = await service.GetBoardAsync(userId);
+            Assert.Equal(2, board.Quests.Count);
+            Assert.Equal(result.SpawnedQuest.Id, Assert.Single(board.Quests, q => q.ProjectsQuestSeries).Id);
+        }
+
+        [Fact]
+        public async Task MonthlyRecurrence_PreservesOvernightDurationInShorterMonths()
+        {
+            var options = Utilities.DbContext.TestDbContextOptions();
+            const string userId = "user-1";
+            await using var db = new LuminaPathDbContext(options);
+            db.Users.Add(NewUser(userId));
+            await db.SaveChangesAsync();
+            var service = new QuestService(new TestDbContextFactory(options));
+            var start = new DateTime(2026, 1, 30, 23, 0, 0, DateTimeKind.Utc);
+            var created = Success(await service.CreateAsync(userId, new QuestCreateDto
+            {
+                Title = "Late workout", Recurrence = QuestRecurrence.Monthly,
+                ScheduledStartAt = start, ScheduledEndAt = start.AddHours(1)
+            }));
+
+            var done = Success(await service.UpdateAsync(userId, created.Quest.Id, new QuestUpdateDto { Completed = true }));
+
+            Assert.NotNull(done.SpawnedQuest);
+            Assert.Equal(start.AddMonths(1), done.SpawnedQuest.ScheduledStartAt);
+            Assert.Equal(start.AddMonths(1).AddHours(1), done.SpawnedQuest.ScheduledEndAt);
+        }
+
+        [Fact]
+        public async Task DueDatesFromDatePickers_KeepTheirCalendarDay()
+        {
+            var options = Utilities.DbContext.TestDbContextOptions();
+            const string userId = "user-1";
+            await using var db = new LuminaPathDbContext(options);
+            db.Users.Add(NewUser(userId));
+            await db.SaveChangesAsync();
+            var service = new QuestService(new TestDbContextFactory(options));
+            var date = new DateTime(2026, 3, 29);
+            var created = Success(await service.CreateAsync(userId, new QuestCreateDto { Title = "Run", DueDate = date }));
+            Assert.Equal(DateTime.SpecifyKind(date, DateTimeKind.Utc), created.Quest.DueDate);
+            var updated = Success(await service.UpdateAsync(userId, created.Quest.Id, new QuestUpdateDto
+            {
+                DueDate = DateTime.SpecifyKind(date.AddDays(1), DateTimeKind.Local)
+            }));
+            Assert.Equal(DateTime.SpecifyKind(date.AddDays(1), DateTimeKind.Utc), updated.Quest.DueDate);
         }
 
         [Fact]
@@ -341,6 +394,36 @@ namespace Test.Services
 
             await using var assertContext = new LuminaPathDbContext(options);
             Assert.Equal(2, await assertContext.Quests.CountAsync(quest => quest.LuminaUserId == userId));
+        }
+
+        [Fact]
+        public async Task CompletionSkipsAnOccurrenceAlreadyFinishedAheadOfTime()
+        {
+            var options = Utilities.DbContext.TestDbContextOptions();
+            const string userId = "user-1";
+            await using var db = new LuminaPathDbContext(options);
+            db.Users.Add(NewUser(userId));
+            await db.SaveChangesAsync();
+            var service = new QuestService(new TestDbContextFactory(options));
+            var start = new DateTime(2026, 6, 16, 18, 0, 0, DateTimeKind.Utc);
+            var created = Success(await service.CreateAsync(userId, new QuestCreateDto
+            {
+                Title = "Read", Recurrence = QuestRecurrence.Weekly,
+                ScheduledStartAt = start, ScheduledEndAt = start.AddHours(1)
+            }));
+            var future = Success(await service.MaterializeOccurrenceAsync(userId, created.Quest.Id,
+                new QuestOccurrenceCreateDto { OccurrenceDate = start.Date.AddDays(7) }));
+            var edited = Success(await service.UpdateAsync(userId, future.Quest.Id,
+                new QuestUpdateDto { Title = "Read early" }));
+            Assert.False(edited.Quest.ProjectsQuestSeries);
+            var finished = Success(await service.UpdateAsync(userId, future.Quest.Id, new QuestUpdateDto { Completed = true }));
+            Assert.Null(finished.SpawnedQuest);
+
+            var done = Success(await service.UpdateAsync(userId, created.Quest.Id, new QuestUpdateDto { Completed = true }));
+            Assert.NotNull(done.SpawnedQuest);
+            Assert.Equal(start.AddDays(14), done.SpawnedQuest.ScheduledStartAt);
+            Assert.Equal("Read", done.SpawnedQuest.Title);
+            Assert.Single((await service.GetBoardAsync(userId)).Quests, q => q.ProjectsQuestSeries);
         }
 
         [Fact]

@@ -8,6 +8,23 @@ namespace LuminaPath.Tests.Features;
 public class RedesignMediaTests
 {
     [Fact]
+    public void ProgressReflectsRecordedHoursAndEpisodesWithoutInventingAMinimum()
+    {
+        var playing = new UnifiedMediaItem { UserMediaId = 1, GameStatus = GameStatus.Playing, Rating = 8 };
+        var watching = new UnifiedMediaItem
+        {
+            Kind = "series", UserMediaId = 2, MediaStatus = MediaStatus.Watching,
+            CurrentEpisode = 1, TotalEpisodes = 100
+        };
+
+        Assert.Equal(0, playing.ProgressPercent);
+        Assert.Equal("—", playing.ProgressLabel);
+        Assert.Equal("0h logged", playing.ProgressText);
+        Assert.Equal("Ep 1/100", watching.ProgressText);
+        Assert.Equal(1, watching.ProgressPercent);
+    }
+
+    [Fact]
     public void LibraryPage_DeclaresExpectedRoutesAndAuthorization()
     {
         var source = ReadServerSource("Features", "Media", "Library.razor");

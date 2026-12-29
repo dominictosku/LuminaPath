@@ -61,22 +61,19 @@ internal sealed class CatalogDialogService(
                 var parameters = new DialogParameters<GameFormDialog>
                 {
                     { x => x.Model, vm },
-                    { x => x.Refresh, new Action(() => _ = OnMediaDataMutatedAsync()) },
                     { x => x.OnSubmitFile, new Func<IBrowserFile, Task>(file => Images.HandleSubmitFileAsync(file, vm)) },
                     { x => x.RequireParent, kind == "dlc" },
                     { x => x.OnDeleteImage, new Func<GameViewModel, Task>(model => Images.HandleDeleteImageAsync(model)) },
-                    { x => x.EventCallBack, new Func<GameViewModel, Task>(async entity =>
+                    { x => x.SaveAsync, new Func<GameViewModel, Task<FailedResult?>>(async entity =>
                     {
                         if (!await PrivilegedActions.CheckAsync(AuthorizationPolicies.CatalogEditors))
                         {
-                            return;
+                            return FailedResult.Forbidden("You no longer have permission to save catalog changes.");
                         }
 
                         var mapped = Mapper.Map<Game>(entity);
                         var res = await GameService.PostAsync(mapped);
-                        res.Match(
-                            _ => { Snackbar.Add(entity.ParentGameId.HasValue ? "Created DLC in catalog" : "Created game in catalog", Severity.Success); return 0; },
-                            err => { Snackbar.Add(string.Join(", ", err.errorMessage), Severity.Error); return 0; });
+                        return res.NotifySaved(Snackbar, entity.ParentGameId.HasValue ? "Created DLC in catalog" : "Created game in catalog");
                     }) }
                 };
                 var dialog = await DialogService.ShowAsync<GameFormDialog>(kind == "dlc" ? "Create DLC" : "Create Game", parameters, options);
@@ -90,21 +87,18 @@ internal sealed class CatalogDialogService(
                 var parameters = new DialogParameters<MovieFormDialog>
                 {
                     { x => x.Model, vm },
-                    { x => x.Refresh, new Action(() => _ = OnMediaDataMutatedAsync()) },
                     { x => x.OnSubmitFile, new Func<IBrowserFile, Task>(file => Images.HandleSubmitFileAsync(file, vm)) },
                     { x => x.OnDeleteImage, new Func<MovieViewModel, Task>(model => Images.HandleDeleteImageAsync(model)) },
-                    { x => x.EventCallBack, new Func<MovieViewModel, Task>(async entity =>
+                    { x => x.SaveAsync, new Func<MovieViewModel, Task<FailedResult?>>(async entity =>
                     {
                         if (!await PrivilegedActions.CheckAsync(AuthorizationPolicies.CatalogEditors))
                         {
-                            return;
+                            return FailedResult.Forbidden("You no longer have permission to save catalog changes.");
                         }
 
                         var mapped = Mapper.Map<Movie>(entity);
                         var res = await MovieService.PostAsync(mapped);
-                        res.Match(
-                            _ => { Snackbar.Add("Created movie in catalog", Severity.Success); return 0; },
-                            err => { Snackbar.Add(string.Join(", ", err.errorMessage), Severity.Error); return 0; });
+                        return res.NotifySaved(Snackbar, "Created movie in catalog");
                     }) }
                 };
                 var dialog = await DialogService.ShowAsync<MovieFormDialog>("Create Movie", parameters, options);
@@ -118,21 +112,18 @@ internal sealed class CatalogDialogService(
                 var parameters = new DialogParameters<SeriesFormDialog>
                 {
                     { x => x.Model, vm },
-                    { x => x.Refresh, new Action(() => _ = OnMediaDataMutatedAsync()) },
                     { x => x.OnSubmitFile, new Func<IBrowserFile, Task>(file => Images.HandleSubmitFileAsync(file, vm)) },
                     { x => x.OnDeleteImage, new Func<SeriesViewModel, Task>(model => Images.HandleDeleteImageAsync(model)) },
-                    { x => x.EventCallBack, new Func<SeriesViewModel, Task>(async entity =>
+                    { x => x.SaveAsync, new Func<SeriesViewModel, Task<FailedResult?>>(async entity =>
                     {
                         if (!await PrivilegedActions.CheckAsync(AuthorizationPolicies.CatalogEditors))
                         {
-                            return;
+                            return FailedResult.Forbidden("You no longer have permission to save catalog changes.");
                         }
 
                         var mapped = Mapper.Map<LuminaPath.Core.Models.Series>(entity);
                         var res = await SeriesService.PostAsync(mapped);
-                        res.Match(
-                            _ => { Snackbar.Add("Created series in catalog", Severity.Success); return 0; },
-                            err => { Snackbar.Add(string.Join(", ", err.errorMessage), Severity.Error); return 0; });
+                        return res.NotifySaved(Snackbar, "Created series in catalog");
                     }) }
                 };
                 var dialog = await DialogService.ShowAsync<SeriesFormDialog>("Create Series", parameters, options);
@@ -146,21 +137,18 @@ internal sealed class CatalogDialogService(
                 var parameters = new DialogParameters<AnimeFormDialog>
                 {
                     { x => x.Model, vm },
-                    { x => x.Refresh, new Action(() => _ = OnMediaDataMutatedAsync()) },
                     { x => x.OnSubmitFile, new Func<IBrowserFile, Task>(file => Images.HandleSubmitFileAsync(file, vm)) },
                     { x => x.OnDeleteImage, new Func<AnimeViewModel, Task>(model => Images.HandleDeleteImageAsync(model)) },
-                    { x => x.EventCallBack, new Func<AnimeViewModel, Task>(async entity =>
+                    { x => x.SaveAsync, new Func<AnimeViewModel, Task<FailedResult?>>(async entity =>
                     {
                         if (!await PrivilegedActions.CheckAsync(AuthorizationPolicies.CatalogEditors))
                         {
-                            return;
+                            return FailedResult.Forbidden("You no longer have permission to save catalog changes.");
                         }
 
                         var mapped = Mapper.Map<Anime>(entity);
                         var res = await AnimeService.PostAsync(mapped);
-                        res.Match(
-                            _ => { Snackbar.Add("Created anime in catalog", Severity.Success); return 0; },
-                            err => { Snackbar.Add(string.Join(", ", err.errorMessage), Severity.Error); return 0; });
+                        return res.NotifySaved(Snackbar, "Created anime in catalog");
                     }) }
                 };
                 var dialog = await DialogService.ShowAsync<AnimeFormDialog>("Create Anime", parameters, options);
@@ -189,21 +177,18 @@ internal sealed class CatalogDialogService(
                 var parameters = new DialogParameters<GameFormDialog>
                 {
                     { x => x.Model, vm },
-                    { x => x.Refresh, new Action(() => _ = OnMediaDataMutatedAsync()) },
                     { x => x.OnSubmitFile, new Func<IBrowserFile, Task>(file => Images.HandleSubmitFileAsync(file, vm)) },
                     { x => x.OnDeleteImage, new Func<GameViewModel, Task>(model => Images.HandleDeleteImageAsync(model)) },
-                    { x => x.EventCallBack, new Func<GameViewModel, Task>(async entity =>
+                    { x => x.SaveAsync, new Func<GameViewModel, Task<FailedResult?>>(async entity =>
                     {
                         if (!await PrivilegedActions.CheckAsync(AuthorizationPolicies.CatalogEditors))
                         {
-                            return;
+                            return FailedResult.Forbidden("You no longer have permission to save catalog changes.");
                         }
 
                         var mapped = Mapper.Map<Game>(entity);
                         var res = await GameService.PutAsync(mapped);
-                        res.Match(
-                            _ => { Snackbar.Add("Updated game in catalog", Severity.Success); return 0; },
-                            err => { Snackbar.Add(string.Join(", ", err.errorMessage), Severity.Error); return 0; });
+                        return res.NotifySaved(Snackbar, "Updated game in catalog");
                     }) }
                 };
                 var dialog = await DialogService.ShowAsync<GameFormDialog>("Edit Game", parameters, options);
@@ -217,21 +202,18 @@ internal sealed class CatalogDialogService(
                 var parameters = new DialogParameters<MovieFormDialog>
                 {
                     { x => x.Model, vm },
-                    { x => x.Refresh, new Action(() => _ = OnMediaDataMutatedAsync()) },
                     { x => x.OnSubmitFile, new Func<IBrowserFile, Task>(file => Images.HandleSubmitFileAsync(file, vm)) },
                     { x => x.OnDeleteImage, new Func<MovieViewModel, Task>(model => Images.HandleDeleteImageAsync(model)) },
-                    { x => x.EventCallBack, new Func<MovieViewModel, Task>(async entity =>
+                    { x => x.SaveAsync, new Func<MovieViewModel, Task<FailedResult?>>(async entity =>
                     {
                         if (!await PrivilegedActions.CheckAsync(AuthorizationPolicies.CatalogEditors))
                         {
-                            return;
+                            return FailedResult.Forbidden("You no longer have permission to save catalog changes.");
                         }
 
                         var mapped = Mapper.Map<Movie>(entity);
                         var res = await MovieService.PutAsync(mapped);
-                        res.Match(
-                            _ => { Snackbar.Add("Updated movie in catalog", Severity.Success); return 0; },
-                            err => { Snackbar.Add(string.Join(", ", err.errorMessage), Severity.Error); return 0; });
+                        return res.NotifySaved(Snackbar, "Updated movie in catalog");
                     }) }
                 };
                 var dialog = await DialogService.ShowAsync<MovieFormDialog>("Edit Movie", parameters, options);
@@ -245,21 +227,18 @@ internal sealed class CatalogDialogService(
                 var parameters = new DialogParameters<SeriesFormDialog>
                 {
                     { x => x.Model, vm },
-                    { x => x.Refresh, new Action(() => _ = OnMediaDataMutatedAsync()) },
                     { x => x.OnSubmitFile, new Func<IBrowserFile, Task>(file => Images.HandleSubmitFileAsync(file, vm)) },
                     { x => x.OnDeleteImage, new Func<SeriesViewModel, Task>(model => Images.HandleDeleteImageAsync(model)) },
-                    { x => x.EventCallBack, new Func<SeriesViewModel, Task>(async entity =>
+                    { x => x.SaveAsync, new Func<SeriesViewModel, Task<FailedResult?>>(async entity =>
                     {
                         if (!await PrivilegedActions.CheckAsync(AuthorizationPolicies.CatalogEditors))
                         {
-                            return;
+                            return FailedResult.Forbidden("You no longer have permission to save catalog changes.");
                         }
 
                         var mapped = Mapper.Map<LuminaPath.Core.Models.Series>(entity);
                         var res = await SeriesService.PutAsync(mapped);
-                        res.Match(
-                            _ => { Snackbar.Add("Updated series in catalog", Severity.Success); return 0; },
-                            err => { Snackbar.Add(string.Join(", ", err.errorMessage), Severity.Error); return 0; });
+                        return res.NotifySaved(Snackbar, "Updated series in catalog");
                     }) }
                 };
                 var dialog = await DialogService.ShowAsync<SeriesFormDialog>("Edit Series", parameters, options);
@@ -273,21 +252,18 @@ internal sealed class CatalogDialogService(
                 var parameters = new DialogParameters<AnimeFormDialog>
                 {
                     { x => x.Model, vm },
-                    { x => x.Refresh, new Action(() => _ = OnMediaDataMutatedAsync()) },
                     { x => x.OnSubmitFile, new Func<IBrowserFile, Task>(file => Images.HandleSubmitFileAsync(file, vm)) },
                     { x => x.OnDeleteImage, new Func<AnimeViewModel, Task>(model => Images.HandleDeleteImageAsync(model)) },
-                    { x => x.EventCallBack, new Func<AnimeViewModel, Task>(async entity =>
+                    { x => x.SaveAsync, new Func<AnimeViewModel, Task<FailedResult?>>(async entity =>
                     {
                         if (!await PrivilegedActions.CheckAsync(AuthorizationPolicies.CatalogEditors))
                         {
-                            return;
+                            return FailedResult.Forbidden("You no longer have permission to save catalog changes.");
                         }
 
                         var mapped = Mapper.Map<Anime>(entity);
                         var res = await AnimeService.PutAsync(mapped);
-                        res.Match(
-                            _ => { Snackbar.Add("Updated anime in catalog", Severity.Success); return 0; },
-                            err => { Snackbar.Add(string.Join(", ", err.errorMessage), Severity.Error); return 0; });
+                        return res.NotifySaved(Snackbar, "Updated anime in catalog");
                     }) }
                 };
                 var dialog = await DialogService.ShowAsync<AnimeFormDialog>("Edit Anime", parameters, options);

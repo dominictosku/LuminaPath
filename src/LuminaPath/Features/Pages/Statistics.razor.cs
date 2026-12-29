@@ -13,6 +13,10 @@ public partial class Statistics
     private List<MyGame> _myGames = [];
     private DateTime CalendarMonth = new(DateTime.Today.Year, DateTime.Today.Month, 1);
     private bool _loading = true;
+    private bool _failed;
+    private bool _calendarLoading;
+    private bool _calendarFailed;
+    private int _calendarRequest;
 
     private double TotalPlayedHours;
     private double ManualPlayedHours;
@@ -30,10 +34,29 @@ public partial class Statistics
     {
         await base.OnInitializedAsync();
 
-        _myGames = !string.IsNullOrWhiteSpace(UserId) ? await MyGameService.GetMyMedia(UserId) : [];
-        RebuildStatistics();
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _failed = false;
+        try
+        {
+            _myGames = !string.IsNullOrWhiteSpace(UserId) ? await MyGameService.GetMyMedia(UserId) : [];
+            RebuildStatistics();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Could not load statistics");
+            _failed = true;
+            return;
+        }
+        finally
+        {
+            _loading = false;
+        }
         await RebuildCalendarDays();
-        _loading = false;
     }
 
     private void RebuildStatistics()
@@ -45,17 +68,15 @@ public partial class Statistics
             .Where(game => !IsCompleted(game))
             .Sum(RemainingFor);
 
-        CompletedGames = _myGames
-            .Where(game => IsCompleted(game) && game.EndDate.HasValue)
-            .OrderByDescending(game => game.EndDate)
-            .ToList();
-
-        CompletionWeeks = CompletedGames
+        CompletedGames = _myGames.Where(IsCompleted).ToList();
+        var firstWeek = StartOfWeek(DateTime.Today).AddDays(-11 * 7);
+        var counts = CompletedGames
+            .Where(game => game.EndDate is { } date && date >= firstWeek && date.Date <= DateTime.Today)
             .GroupBy(game => StartOfWeek(game.EndDate!.Value))
-            .Select(group => new CompletionWeek(group.Key, group.Count()))
-            .OrderBy(week => week.Start)
-            .TakeLast(12)
-            .ToList();
+            .ToDictionary(group => group.Key, group => group.Count());
+        CompletionWeeks = counts.Count == 0 ? [] : Enumerable.Range(0, 12)
+            .Select(i => firstWeek.AddDays(i * 7))
+            .Select(week => new CompletionWeek(week, counts.GetValueOrDefault(week))).ToList();
 
         _maxCompletionsPerWeek = CompletionWeeks.Count == 0
             ? 1
@@ -74,11 +95,28 @@ public partial class Statistics
     private async Task RebuildCalendarDays()
     {
         var month = CalendarMonth;
+        var request = ++_calendarRequest;
+        _calendarLoading = true;
+        _calendarFailed = false;
         var start = DateTime.SpecifyKind(month, DateTimeKind.Utc);
-        var releases = await LibraryQueries.ReleasesAsync(start, start.AddMonths(1), default, includeChildren: true);
-        if (month != CalendarMonth) return;
-        _releasesByDate = releases.GroupBy(game => game.ReleaseDate.Date)
-            .ToDictionary(group => group.Key, group => group.OrderBy(game => game.Name).ToList());
+        try
+        {
+            var releases = await LibraryQueries.ReleasesAsync(start, start.AddMonths(1), default, includeChildren: true);
+            if (request != _calendarRequest) return;
+            _releasesByDate = releases.GroupBy(game => game.ReleaseDate.Date)
+                .ToDictionary(group => group.Key, group => group.OrderBy(game => game.Name).ToList());
+        }
+        catch (Exception ex)
+        {
+            if (request != _calendarRequest) return;
+            Logger.LogWarning(ex, "Could not load releases for {Month}", month);
+            _calendarFailed = true;
+            return;
+        }
+        finally
+        {
+            if (request == _calendarRequest) _calendarLoading = false;
+        }
         var days = new List<DateTime?>();
         var offset = ((int)CalendarMonth.DayOfWeek + 6) % 7;
         days.AddRange(Enumerable.Repeat<DateTime?>(null, offset));
@@ -118,7 +156,7 @@ public partial class Statistics
 
     private double WeekWidth(int count)
     {
-        return Math.Max(8, (double)count / _maxCompletionsPerWeek * 100);
+        return count == 0 ? 0 : Math.Max(8, (double)count / _maxCompletionsPerWeek * 100);
     }
 
     private string Cover(Game? game)

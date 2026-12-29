@@ -1,12 +1,15 @@
 @page "/"
 @using System.Globalization
 @using LuminaPath.Core.Dtos
-@using LuminaPath.Core.Entities
+@using LuminaPath.Core.Entities.Results
+@using LuminaPath.Features.Media.Services
 @using LuminaPath.Features.Media
 @using LuminaPath.Features.Media.Models
 @using LuminaPath.Infrastructure.Services.ModelServices
 @inherits UnifiedMediaPageBase
-@inject QuestService QuestService
+@inject IQuestService QuestService
+@inject ICatalogReader Catalog
+@inject ILogger<Home> Logger
 @inject FriendsService FriendsService
 @attribute [AllowAnonymous]
 
@@ -16,7 +19,7 @@
     var featured = FeaturedItem;
     var featuredCover = featured?.GetDisplayCoverUrl(IsAuthenticated);
     var overviewItems = OverviewItems;
-    var sectionTitle = ActiveJourneyCount > 0 ? "In progress" : _libraryItems.Count > 0 ? "Your library" : "Catalog preview";
+    var sectionTitle = overviewItems.Any(item => item.IsActiveJourney) ? "In progress" : _libraryItems.Count > 0 ? "Your library" : "Catalog preview";
 }
 
 <section class="view active">
@@ -69,7 +72,15 @@
                     <h2>Quests</h2>
                     <a class="link-btn" href="quests">Open quest board</a>
                 </div>
-                @if (_questBoard.Quests.Count == 0)
+                @if (_questsLoading)
+                {
+                    <p role="status">Loading quests…</p>
+                }
+                else if (_questsFailed)
+                {
+                    <div role="alert">Couldn’t load quests. <button class="link-btn" @onclick="LoadQuestsAsync">Try again</button></div>
+                }
+                else if (_questBoard.Quests.Count == 0)
                 {
                     <p class="feature-meta">No quests yet.</p>
                 }
@@ -78,13 +89,18 @@
                     <ul class="quest-list">
                         @foreach (var quest in OverviewQuests)
                         {
-                            <li>
-                                <button type="button"
+                            <li @key="quest.Id">
+                                <button type="button" disabled="@_questBusy"
                                         class="quest-item @(quest.Completed ? "done" : "")"
                                         aria-pressed="@(quest.Completed ? "true" : "false")"
                                         @onclick="() => ToggleQuestAsync(quest)">
                                     <span class="quest-check" aria-hidden="true">@(quest.Completed ? "✓" : "")</span>
-                                    <span>@quest.Title</span>
+                                    <span>@quest.Title
+                                        @if (!quest.Completed && quest.DueDate.HasValue)
+                                        {
+                                            <small>@QuestPresentation.DueDateLabel(quest)</small>
+                                        }
+                                    </span>
                                     <b>+@quest.RewardXp XP</b>
                                 </button>
                             </li>
@@ -95,7 +111,7 @@
         }
     </div>
 
-    @if (IsAuthenticated)
+    @if (IsAuthenticated && !_loading && !_failed)
     {
         <section class="stats" aria-label="Library and quest summary">
             <div class="stat">
@@ -114,8 +130,15 @@
             </div>
             <div class="stat">
                 <span>Active quests</span>
-                <strong>@ActiveQuestCount</strong>
-                <small>@(_questBoard.CurrentStreakDays > 0 ? $"{_questBoard.CurrentStreakDays}d streak · Level {QuestLevel}" : $"Level {QuestLevel} · {_questBoard.Xp} XP")</small>
+                @if (_questsLoading || _questsFailed)
+                {
+                    <strong>—</strong>
+                }
+                else
+                {
+                    <strong>@ActiveQuestCount</strong>
+                    <small>@(_questBoard.CurrentStreakDays > 0 ? $"{_questBoard.CurrentStreakDays}d streak · Level {QuestLevel}" : $"Level {QuestLevel} · {_questBoard.Xp} XP")</small>
+                }
             </div>
         </section>
     }
@@ -135,7 +158,13 @@
             }
         </div>
 
-        @if (_loading)
+        @if (_failed)
+        {
+            <div class="empty-state" role="alert">
+                Couldn’t load titles. <button class="link-btn" @onclick="LoadMediaAsync">Try again</button>
+            </div>
+        }
+        else if (_loading)
         {
             <div class="empty-state" role="status">Loading titles…</div>
         }
@@ -212,6 +241,10 @@
 
 @code {
     private bool _loading = true;
+    private bool _failed;
+    private bool _questsLoading = true;
+    private bool _questsFailed;
+    private bool _questBusy;
     private string _continueKind = "all";
     private List<UnifiedMediaItem> _libraryItems = [];
     private List<UnifiedMediaItem> _catalogPreviewItems = [];
@@ -237,18 +270,17 @@
     {
         get
         {
-            var activeItems = _libraryItems.Where(i => i.IsActiveJourney).ToList();
-            var source = activeItems.Count > 0 ? activeItems : _libraryItems.Count > 0 ? _libraryItems : _catalogPreviewItems;
-
-            return _continueKind == "all"
-                ? source
-                : source.Where(i => string.Equals(i.Kind, _continueKind, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (_libraryItems.Count == 0) return _catalogPreviewItems;
+            var matches = _continueKind == "all" ? _libraryItems : _libraryItems.Where(i => i.Kind == _continueKind).ToList();
+            var active = matches.Where(i => i.IsActiveJourney).ToList();
+            return active.Count > 0 ? active : matches;
         }
     }
 
     private IEnumerable<QuestDto> OverviewQuests =>
         _questBoard.Quests
             .OrderBy(q => q.Completed)
+            .ThenBy(q => q.DueDate?.Date ?? DateTime.MaxValue)
             .ThenByDescending(q => q.Priority)
             .ThenBy(q => q.SortOrder)
             .Take(4);
@@ -256,18 +288,48 @@
     protected override async Task OnInitializedAsync()
     {
         await base.OnInitializedAsync();
-        await LoadOverviewDataAsync();
+        await Task.WhenAll(LoadMediaAsync(), LoadQuestsAsync(), LoadFriendsAsync());
     }
 
-    protected override async Task OnMediaDataMutatedAsync()
+    private async Task LoadFriendsAsync()
     {
-        await LoadOverviewDataAsync();
-        StateHasChanged();
+        if (string.IsNullOrWhiteSpace(UserId)) return;
+        try
+        {
+            _friends = await FriendsService.GetForUserAsync(UserId);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Could not load the friends preview");
+        }
     }
 
-    private async Task LoadOverviewDataAsync()
+    private async Task LoadQuestsAsync()
+    {
+        if (string.IsNullOrWhiteSpace(UserId)) return;
+        _questsLoading = true;
+        _questsFailed = false;
+        try
+        {
+            _questBoard = await QuestService.GetBoardAsync(UserId);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Could not load overview quests");
+            _questsFailed = true;
+        }
+        finally
+        {
+            _questsLoading = false;
+        }
+    }
+
+    protected override Task OnMediaDataMutatedAsync() => LoadMediaAsync();
+
+    private async Task LoadMediaAsync()
     {
         _loading = true;
+        _failed = false;
         try
         {
             if (!string.IsNullOrWhiteSpace(UserId))
@@ -288,21 +350,25 @@
                     .ThenByDescending(i => i.TotalHours)
                     .ThenBy(i => i.Title)
                     .ToList();
-
-                _questBoard = await QuestService.GetBoardAsync(UserId);
-                _friends = await FriendsService.GetForUserAsync(UserId);
             }
 
+            _catalogPreviewItems = [];
             if (_libraryItems.Count == 0)
             {
-                var filter = new MediaFilter { Paging = new Paging(1, 5) };
-                var games = await GameService.GetAllPaginated(filter, GameService.Includes);
-                var animes = await AnimeService.GetAllPaginated(filter, AnimeService.Includes);
-                _catalogPreviewItems = games.Select(g => UnifiedMediaItem.FromGame(g))
-                    .Concat(animes.Select(a => UnifiedMediaItem.FromAnime(a)))
-                    .Take(5)
-                    .ToList();
+                var preview = await Catalog.ReadAsync(UserId, new MediaBrowseFilter { Kind = _continueKind }, 1);
+                _catalogPreviewItems = preview.Items.Take(5).ToList();
             }
+            if (ActiveDetailItem is { } item)
+            {
+                var refreshed = _libraryItems.Concat(_catalogPreviewItems)
+                    .FirstOrDefault(i => i.Kind == item.Kind && i.MediaId == item.MediaId);
+                if (refreshed is not null) ActiveDetailItem = refreshed;
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Could not load overview titles");
+            _failed = true;
         }
         finally
         {
@@ -310,42 +376,42 @@
         }
     }
 
-    private void OnContinueKindChanged(string kind)
+    private async Task OnContinueKindChanged(string kind)
     {
         _continueKind = kind;
+        if (_libraryItems.Count == 0) await LoadMediaAsync();
     }
 
     private async Task ToggleQuestAsync(QuestDto quest)
     {
-        if (string.IsNullOrWhiteSpace(UserId))
+        if (_questBusy || string.IsNullOrWhiteSpace(UserId)) return;
+        _questBusy = true;
+        try
         {
-            return;
-        }
-
-        var nextCompleted = !quest.Completed;
-        var res = await QuestService.UpdateAsync(UserId, quest.Id, new QuestUpdateDto
-        {
-            Completed = nextCompleted
-        });
-
-        res.Match(
-            mutation =>
-            {
-                var idx = _questBoard.Quests.FindIndex(q => q.Id == quest.Id);
-                if (idx >= 0)
+            var result = await QuestService.UpdateAsync(UserId, quest.Id, new QuestUpdateDto { Completed = !quest.Completed });
+            result.Match(
+                mutation =>
                 {
-                    _questBoard.Quests[idx] = mutation.Quest;
-                }
-                _questBoard.Xp = mutation.TotalXp;
-                _questBoard.CurrentStreakDays = mutation.CurrentStreakDays;
-                Snackbar.Add(nextCompleted ? $"+{mutation.Quest.RewardXp} XP earned" : "Quest reopened", Severity.Success);
-                return 0;
-            },
-            err =>
-            {
-                Snackbar.Add(string.Join(", ", err.errorMessage), Severity.Error);
-                return 0;
-            });
+                    QuestPresentation.ApplyMutation(_questBoard, mutation);
+                    Snackbar.Add(mutation.Quest.Completed ? QuestPresentation.CompletionMessage(mutation) : "Quest reopened", Severity.Success);
+                    return true;
+                },
+                error =>
+                {
+                    if (error.Kind == FailureKind.NotFound) _questBoard.Quests.RemoveAll(q => q.Id == quest.Id);
+                    Snackbar.Add(string.Join(" ", error.errorMessage), Severity.Error);
+                    return false;
+                });
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Could not update quest {QuestId}", quest.Id);
+            Snackbar.Add("Couldn’t update this quest. Please try again.", Severity.Error);
+        }
+        finally
+        {
+            _questBusy = false;
+        }
     }
 
     private static string GetInitial(string? name)

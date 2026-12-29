@@ -13,49 +13,47 @@ internal static class QuestRecurrenceService
             ? await EnsureQuestSeriesAsync(dbContext, userId, source, now)
             : null;
         var recurrence = series?.Recurrence ?? source.Recurrence;
-        if (recurrence == QuestRecurrence.None)
+        if (recurrence is not (QuestRecurrence.Daily or QuestRecurrence.Weekly or QuestRecurrence.Monthly))
         {
             return null;
         }
 
-        if (series == null)
-        {
-            series = await EnsureQuestSeriesAsync(dbContext, userId, source, now);
-        }
-
+        series ??= await EnsureQuestSeriesAsync(dbContext, userId, source, now);
+        // Only the next open occurrence should project the rest of the series.
+        // Reopening and completing this one again must not advance the schedule.
+        source.ProjectsQuestSeries = false;
         var anchor = series.DueDate ?? source.DueDate ?? source.CompletedAt ?? now;
-        var nextScheduledStart = series.ScheduledStartAt.HasValue
-            ? ShiftForRecurrence(series.ScheduledStartAt.Value, recurrence)
-            : (DateTime?)null;
-        var nextScheduledEnd = series.ScheduledEndAt.HasValue
-            ? ShiftForRecurrence(series.ScheduledEndAt.Value, recurrence)
-            : (DateTime?)null;
-        var nextDue = nextScheduledStart.HasValue
-            ? ScheduleDueDate(nextScheduledStart)
-            : NormalizeDate(ShiftForRecurrence(anchor, recurrence));
-
-        if (nextDue.HasValue)
+        var duration = series.ScheduledEndAt - series.ScheduledStartAt;
+        while (true)
         {
-            var occurrenceDay = nextDue.Value.Date;
+            if (series.ScheduledStartAt is { } start)
+            {
+                series.ScheduledStartAt = ShiftForRecurrence(start, recurrence);
+                // Shifting the end independently can collapse a Jan 30–31 block in February.
+                series.ScheduledEndAt = series.ScheduledStartAt + duration;
+                anchor = series.ScheduledStartAt.Value.Date;
+            }
+            else
+            {
+                anchor = ShiftForRecurrence(anchor, recurrence);
+            }
+            series.DueDate = NormalizeDate(anchor);
+            series.UpdatedAt = now;
+            var occurrenceDay = anchor.Date;
             var nextDay = occurrenceDay.AddDays(1);
-            var existingOccurrence = await dbContext.Quests
+            var existing = await dbContext.Quests
                 .FirstOrDefaultAsync(q =>
                     q.LuminaUserId == userId
                     && q.QuestSeriesId == series.Id
-                    && q.SeriesOccurrenceDate.HasValue
-                    && q.SeriesOccurrenceDate.Value >= occurrenceDay
-                    && q.SeriesOccurrenceDate.Value < nextDay);
+                    && q.SeriesOccurrenceDate >= occurrenceDay
+                    && q.SeriesOccurrenceDate < nextDay);
+            if (existing is null) break;
 
-            if (existingOccurrence != null)
-            {
-                existingOccurrence.ProjectsQuestSeries = true;
-                existingOccurrence.UpdatedAt = now;
-                series.DueDate = nextDue;
-                series.ScheduledStartAt = nextScheduledStart;
-                series.ScheduledEndAt = nextScheduledEnd;
-                series.UpdatedAt = now;
-                return existingOccurrence;
-            }
+            // An individually moved occurrence may have been finished ahead of time.
+            if (existing.Completed) continue;
+            existing.ProjectsQuestSeries = true;
+            existing.UpdatedAt = now;
+            return existing;
         }
 
         var nextSort = await dbContext.Quests
@@ -71,12 +69,12 @@ internal static class QuestRecurrenceService
             Type = series.Type,
             Priority = series.Priority,
             Recurrence = series.Recurrence,
-            DueDate = nextDue,
-            ScheduledStartAt = nextScheduledStart,
-            ScheduledEndAt = nextScheduledEnd,
+            DueDate = series.DueDate,
+            ScheduledStartAt = series.ScheduledStartAt,
+            ScheduledEndAt = series.ScheduledEndAt,
             QuestSeries = series,
             OverridesQuestSeries = false,
-            SeriesOccurrenceDate = nextDue,
+            SeriesOccurrenceDate = series.DueDate,
             ProjectsQuestSeries = true,
             Tags = new List<string>(series.Tags ?? new List<string>()),
             RewardXp = series.RewardXp,
@@ -88,11 +86,6 @@ internal static class QuestRecurrenceService
             SkillId = series.SkillId,
             QuestFolderId = series.QuestFolderId
         };
-
-        series.DueDate = nextDue;
-        series.ScheduledStartAt = nextScheduledStart;
-        series.ScheduledEndAt = nextScheduledEnd;
-        series.UpdatedAt = now;
 
         await dbContext.Quests.AddAsync(clone);
         return clone;
@@ -107,7 +100,6 @@ internal static class QuestRecurrenceService
         if (source.QuestSeries != null)
         {
             source.SeriesOccurrenceDate ??= source.DueDate ?? ScheduleDueDate(source.ScheduledStartAt);
-            source.ProjectsQuestSeries = true;
             return source.QuestSeries;
         }
 
@@ -119,7 +111,6 @@ internal static class QuestRecurrenceService
             {
                 source.QuestSeries = existing;
                 source.SeriesOccurrenceDate ??= source.DueDate ?? ScheduleDueDate(source.ScheduledStartAt);
-                source.ProjectsQuestSeries = true;
                 return existing;
             }
         }
@@ -235,6 +226,15 @@ internal static class QuestRecurrenceService
         return date.Kind == DateTimeKind.Utc
             ? date
             : DateTime.SpecifyKind(date.ToUniversalTime(), DateTimeKind.Utc);
+    }
+
+    internal static DateTime? NormalizeDueDate(DateTime? value)
+    {
+        // The date picker sends midnight without an offset. Its day must not
+        // depend on the server's time zone. Scheduled times are still instants.
+        return value is { } date && date.TimeOfDay == TimeSpan.Zero
+            ? NormalizeDateOnly(date)
+            : NormalizeDate(value);
     }
 
     internal static DateTime NormalizeDateOnly(DateTime value)

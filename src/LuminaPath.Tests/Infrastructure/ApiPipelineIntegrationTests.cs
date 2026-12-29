@@ -1,4 +1,5 @@
 using System.Net;
+using LuminaPath.Core.Enums;
 using LuminaPath.Core.Models;
 using LuminaPath.Core.Models.Base;
 using System.Net.Http.Json;
@@ -180,6 +181,7 @@ public sealed class ApiPipelineIntegrationTests(LuminaPathWebApplicationFactory 
 
             var movies = await client.GetStringAsync($"/{route}?type=movies&q={prefix}");
             Assert.Contains("No titles match your filters", movies);
+            Assert.Contains("Clear filters", movies);
             Assert.DoesNotContain("media-card tilt", movies);
             var legacy = route == "library" ? "MyGames" : "Games";
             var games = await client.GetStringAsync($"/Media/{legacy}?q={prefix}-001");
@@ -187,6 +189,9 @@ public sealed class ApiPipelineIntegrationTests(LuminaPathWebApplicationFactory 
             Assert.Contains("aria-pressed=\"true\"", games);
             Assert.Contains(route == "library" ? "Filter by status" : "Search catalog", games);
         }
+        var emptyTab = await client.GetStringAsync("/library?type=movie");
+        Assert.Contains("No movies in your library yet", emptyTab);
+        Assert.DoesNotContain("Clear filters", emptyTab);
     }
 
     [Fact]
@@ -224,6 +229,38 @@ public sealed class ApiPipelineIntegrationTests(LuminaPathWebApplicationFactory 
         var alerts = await client.GetFromJsonAsync<ReleaseAlert[]>($"/api/library/release-alerts?today={today:O}");
         Assert.Equal([prefix + "Recent", prefix + "Today", prefix + "Next"], alerts!.Select(a => a.Name));
         Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync("/api/library/collection/other")).StatusCode);
+    }
+
+    [Fact]
+    public async Task BlazorOverviewAndStatistics_PrioritizeDueQuestsAndCountUndatedCompletions()
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        var users = services.GetRequiredService<UserManager<LuminaUser>>();
+        var email = $"overview-{Guid.NewGuid():N}@example.com";
+        var user = new LuminaUser { UserName = email, Email = email };
+        Assert.True((await users.CreateAsync(user)).Succeeded);
+        var db = services.GetRequiredService<LuminaPathDbContext>();
+        var today = DateTime.SpecifyKind(DateTime.Today, DateTimeKind.Utc);
+        db.Quests.AddRange(
+            new Quest { Title = "Inbox task", Priority = QuestPriority.High, LuminaUserId = user.Id },
+            new Quest { Title = "Due task", DueDate = today, LuminaUserId = user.Id });
+        db.MyGames.AddRange(
+            new MyGame { Game = new Game { Name = "Undated" }, LuminaUserId = user.Id, Status = GameStatus.Completed },
+            new MyGame { Game = new Game { Name = "Recent" }, LuminaUserId = user.Id, Status = GameStatus.StoryComplete, EndDate = today },
+            new MyGame { Game = new Game { Name = "Older" }, LuminaUserId = user.Id, Status = GameStatus.Completed, EndDate = today.AddDays(-100) });
+        await db.SaveChangesAsync();
+
+        using var client = await AuthenticatedClientAsync(factory, services, user);
+        var home = WebUtility.HtmlDecode(await client.GetStringAsync("/"));
+        Assert.Contains("Due task", home);
+        Assert.Contains("Inbox task", home);
+        Assert.True(home.IndexOf("Due task", StringComparison.Ordinal) < home.IndexOf("Inbox task", StringComparison.Ordinal));
+        var stats = WebUtility.HtmlDecode(await client.GetStringAsync("/statistics"));
+        Assert.Matches(@"stat-value[^>]*>3</span>\s*<span [^>]*>Completed games", stats);
+        Assert.Equal(12, System.Text.RegularExpressions.Regex.Count(stats, "class=\"week-row\""));
+        Assert.Equal(11, System.Text.RegularExpressions.Regex.Count(stats, @"week-count[^>]*>0</span>"));
+        Assert.Matches(@"0[.,]08 per week", stats);
     }
 
     [Fact]

@@ -1,4 +1,6 @@
 using static LuminaPath.Features.Pages.QuestPresentation;
+using LuminaPath.Components.Dialogs;
+using LuminaPath.Core.Entities.Results;
 using LuminaPath.Core.Dtos;
 using LuminaPath.Core.Enums;
 using LuminaPath.Core.Models;
@@ -20,6 +22,9 @@ public partial class Quests : IDisposable
     private PageMode _mode = PageMode.Quests;
     private QuestFilter _filter = QuestFilter.Today;
     private bool _loading = true;
+    private bool _loadFailed;
+    private bool _saving;
+    private bool HasFilters => !string.IsNullOrWhiteSpace(_searchQuery) || _tagFilter is not null;
     private string _quickAddTitle = string.Empty;
     private QuestType _quickAddType = QuestType.Sub;
     private QuestPriority _quickAddPriority = QuestPriority.Medium;
@@ -35,7 +40,7 @@ public partial class Quests : IDisposable
     private readonly Dictionary<int, string> _subtaskDrafts = new();
     private List<MyGame> _library = [];
     private string _newSkillName = string.Empty;
-    private string _newSkillIcon = Icons.Material.Filled.Code;
+    private string _newSkillIcon = "code-slash-outline";
     private string _newSkillColor = "#1f6f50";
     private readonly Dictionary<int, string> _newNodeNames = new();
     private int? _editingSkillId;
@@ -68,32 +73,63 @@ public partial class Quests : IDisposable
     {
         await base.OnInitializedAsync();
 
-        if (!string.IsNullOrWhiteSpace(UserId))
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _loadFailed = false;
+        try
         {
+            if (string.IsNullOrWhiteSpace(UserId))
+            {
+                _loadFailed = true;
+                return;
+            }
             _board = await QuestService.GetBoardAsync(UserId);
             _library = await MyGameService.GetMyMedia(UserId);
         }
-
-        _loading = false;
-    }
-
-    private async Task OnQuickAddKeyDown(KeyboardEventArgs args)
-    {
-        if (args.Key == "Enter")
+        catch (Exception ex)
         {
-            await AddQuest();
+            Logger.LogWarning(ex, "Could not load the quest board");
+            _loadFailed = true;
+        }
+        finally
+        {
+            _loading = false;
         }
     }
 
-    private async Task AddQuest()
+    // Quest and skill writes share the board's XP. Serialize them, including Enter submissions.
+    private async Task RunChangeAsync(Func<string, Task> change)
+    {
+        if (_loading || _loadFailed || _saving || string.IsNullOrWhiteSpace(UserId)) return;
+        _saving = true;
+        try
+        {
+            await change(UserId);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Could not save quest board changes");
+            Snackbar.Add("Couldn’t save your changes. Please try again.", Severity.Error);
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private Task OnQuickAddKeyDown(KeyboardEventArgs args)
+        => args.Key == "Enter" && !args.Repeat ? AddQuest() : Task.CompletedTask;
+
+    private Task AddQuest() => RunChangeAsync(async user =>
     {
         var title = _quickAddTitle.Trim();
-        if (string.IsNullOrWhiteSpace(title) || string.IsNullOrWhiteSpace(UserId))
-        {
-            return;
-        }
+        if (title.Length == 0) return;
 
-        var result = await QuestService.CreateAsync(UserId, new QuestCreateDto
+        var result = await QuestService.CreateAsync(user, new QuestCreateDto
         {
             Title = title,
             Type = _quickAddType,
@@ -103,66 +139,43 @@ public partial class Quests : IDisposable
             MyGameId = _quickAddGameId,
             SkillId = _quickAddSkillId
         });
+        if (ApplyResult(result) is not { } mutation) return;
+        _quickAddTitle = string.Empty;
+        Reveal(mutation.Quest);
+        Snackbar.Add("Quest added", Severity.Success);
+    });
 
-        result.Match(
-            mutation =>
-            {
-                _board.Quests.Insert(0, mutation.Quest);
-                ApplyMutationMeta(mutation);
-                _quickAddTitle = string.Empty;
-                Snackbar.Add("Quest added", Severity.Success);
-                return 0;
-            },
-            failed =>
-            {
-                Snackbar.Add(string.Join("; ", failed.errorMessage), Severity.Error);
-                return 0;
-            });
+    private void ClearFilters()
+    {
+        _searchQuery = string.Empty;
+        _tagFilter = null;
+    }
+
+    private void Reveal(QuestDto quest)
+    {
+        if (_filter != QuestFilter.All) _filter = LaneFor(quest);
+        if (HasFilters && !ApplySearchAndTag([quest]).Any()) ClearFilters();
     }
 
     private void SetQuickAddToday() => _quickAddDue = DateTime.Today;
     private void SetQuickAddTomorrow() => _quickAddDue = DateTime.Today.AddDays(1);
     private void ResetQuickAddDue() => _quickAddDue = null;
 
-    private async Task ToggleQuest(QuestDto quest)
+    private Task ToggleQuest(QuestDto quest) => RunChangeAsync(async user =>
     {
-        if (string.IsNullOrWhiteSpace(UserId))
+        var result = await QuestService.UpdateAsync(user, quest.Id, new QuestUpdateDto { Completed = !quest.Completed });
+        if (ApplyResult(result, quest.Id) is not { } mutation) return;
+        if (mutation.Quest.Completed)
         {
-            return;
+            _celebratingQuestId = quest.Id;
+            _ = ClearCelebrationAfterDelayAsync(quest.Id);
         }
-
-        var newCompleted = !quest.Completed;
-        var result = await QuestService.UpdateAsync(UserId, quest.Id, new QuestUpdateDto
-        {
-            Completed = newCompleted
-        });
-
-        result.Match(
-            mutation =>
-            {
-                ApplyMutation(quest.Id, mutation.Quest);
-                if (mutation.SpawnedQuest is not null)
-                {
-                    _board.Quests.Insert(0, mutation.SpawnedQuest);
-                }
-                ApplyMutationMeta(mutation);
-                if (newCompleted)
-                {
-                    _celebratingQuestId = quest.Id;
-                    _ = ClearCelebrationAfterDelayAsync(quest.Id);
-                }
-                Snackbar.Add(newCompleted ? CompletionMessage(mutation) : "Quest reopened", Severity.Success);
-                return 0;
-            },
-            failed =>
-            {
-                Snackbar.Add(string.Join("; ", failed.errorMessage), Severity.Error);
-                return 0;
-            });
-    }
+        Snackbar.Add(mutation.Quest.Completed ? CompletionMessage(mutation) : "Quest reopened", Severity.Success);
+    });
 
     private void ToggleExpand(QuestDto quest)
     {
+        if (_saving) return;
         if (_expandedQuestId == quest.Id)
         {
             CancelEdit();
@@ -179,19 +192,16 @@ public partial class Quests : IDisposable
         _editDraft = null;
     }
 
-    private async Task SaveEdit(QuestDto quest)
+    private Task SaveEdit(QuestDto quest) => RunChangeAsync(async user =>
     {
-        if (_editDraft is null || string.IsNullOrWhiteSpace(UserId))
-        {
-            return;
-        }
-
-        var result = await QuestService.UpdateAsync(UserId, quest.Id, new QuestUpdateDto
+        if (_editDraft is null || _expandedQuestId != quest.Id) return;
+        var update = new QuestUpdateDto
         {
             Title = _editDraft.Title,
             Notes = _editDraft.Notes,
             Type = _editDraft.Type,
             Priority = _editDraft.Priority,
+            EditScope = quest.QuestSeriesId.HasValue && _editDraft.EditSeries ? QuestEditScope.Series : QuestEditScope.Occurrence,
             Recurrence = _editDraft.Recurrence,
             DueDate = _editDraft.DueDate,
             ClearDueDate = _editDraft.DueDate is null,
@@ -200,214 +210,130 @@ public partial class Quests : IDisposable
             ClearMyGame = _editDraft.MyGameId is null,
             SkillId = _editDraft.SkillId,
             ClearSkill = _editDraft.SkillId is null
-        });
+        };
+        AlignSchedule(quest, update);
+        var result = await QuestService.UpdateAsync(user, quest.Id, update);
 
-        result.Match(
-            mutation =>
-            {
-                ApplyMutation(quest.Id, mutation.Quest);
-                ApplyMutationMeta(mutation);
-                CancelEdit();
-                Snackbar.Add("Quest updated", Severity.Success);
-                return 0;
-            },
-            failed =>
-            {
-                Snackbar.Add(string.Join("; ", failed.errorMessage), Severity.Error);
-                return 0;
-            });
-    }
+        if (ApplyResult(result, quest.Id) is not { } saved) return;
+        CancelEdit();
+        Reveal(saved.Quest);
+        Snackbar.Add("Quest updated", Severity.Success);
+    });
 
-    private Task ScheduleToday(QuestDto quest) => UpdateQuestDate(quest, DateTime.Today, "Scheduled for today");
-    private Task ScheduleTomorrow(QuestDto quest) => UpdateQuestDate(quest, DateTime.Today.AddDays(1), "Scheduled for tomorrow");
-    private Task ClearDueDate(QuestDto quest) => UpdateQuestDate(quest, null, "Moved to inbox");
-
-    private async Task PullNextQuestToToday()
+    private Task PullNextQuestToToday() => RunChangeAsync(async user =>
     {
-        if (NextQueuedQuest is not null)
-        {
-            await ScheduleToday(NextQueuedQuest);
-        }
-    }
+        if (_filter != QuestFilter.Today || HasFilters || NextQueuedQuest is not { } quest) return;
+        var update = new QuestUpdateDto { DueDate = DateTime.Today, EditScope = QuestEditScope.Occurrence };
+        AlignSchedule(quest, update);
+        var result = await QuestService.UpdateAsync(user, quest.Id, update);
+        if (ApplyResult(result, quest.Id) is not null) Snackbar.Add("Scheduled for today", Severity.Success);
+    });
 
-    private async Task UpdateQuestDate(QuestDto quest, DateTime? dueDate, string message)
+    private static void AlignSchedule(QuestDto quest, QuestUpdateDto update)
     {
-        if (string.IsNullOrWhiteSpace(UserId))
+        if (quest.ScheduledStartAt is not { } start || quest.ScheduledEndAt is not { } end ||
+            quest.DueDate?.Date == update.DueDate?.Date) return;
+        if (update.DueDate is not { } due)
         {
+            update.ClearSchedule = true;
             return;
         }
-
-        var result = await QuestService.UpdateAsync(UserId, quest.Id, new QuestUpdateDto
-        {
-            DueDate = dueDate,
-            ClearDueDate = dueDate is null
-        });
-
-        result.Match(
-            mutation =>
-            {
-                ApplyMutation(quest.Id, mutation.Quest);
-                ApplyMutationMeta(mutation);
-                if (_expandedQuestId == quest.Id && _editDraft is not null)
-                {
-                    _editDraft.DueDate = dueDate;
-                }
-                Snackbar.Add(message, Severity.Success);
-                return 0;
-            },
-            failed =>
-            {
-                Snackbar.Add(string.Join("; ", failed.errorMessage), Severity.Error);
-                return 0;
-            });
+        var shift = due.Date - start.Date;
+        update.ScheduledStartAt = start + shift;
+        update.ScheduledEndAt = end + shift;
     }
 
-    private async Task DeleteQuest(QuestDto quest)
+    private async Task<bool> ConfirmDeleteAsync(string kind, string title)
     {
-        if (string.IsNullOrWhiteSpace(UserId))
+        var parameters = new DialogParameters<ConfirmationDialog>
         {
-            return;
-        }
-
-        var result = await QuestService.DeleteAsync(UserId, quest.Id);
-        result.Match(
-            _ =>
-            {
-                _board.Quests.RemoveAll(q => q.Id == quest.Id);
-                if (_expandedQuestId == quest.Id)
-                {
-                    CancelEdit();
-                }
-                Snackbar.Add("Quest deleted", Severity.Success);
-                return 0;
-            },
-            failed =>
-            {
-                Snackbar.Add(string.Join("; ", failed.errorMessage), Severity.Error);
-                return 0;
-            });
+            { dialog => dialog.TitleText, $"Delete {kind}?" },
+            { dialog => dialog.ContentText, $"Delete “{title}”? This cannot be undone." }
+        };
+        var dialog = await Dialogs.ShowAsync<ConfirmationDialog>("Confirm deletion", parameters,
+            new DialogOptions { CloseOnEscapeKey = true, MaxWidth = MaxWidth.ExtraSmall, FullWidth = true });
+        return await dialog.Result is { Canceled: false };
     }
 
-    private async Task OnSubtaskKeyDown(KeyboardEventArgs args, QuestDto quest)
+    private void RemoveQuest(int id)
     {
-        if (args.Key == "Enter")
-        {
-            await AddSubtask(quest);
-        }
+        _board.Quests.RemoveAll(q => q.Id == id);
+        _subtaskDrafts.Remove(id);
+        if (_expandedQuestId == id) CancelEdit();
+        if (_tagFilter is not null && !AvailableTags.Contains(_tagFilter, StringComparer.OrdinalIgnoreCase))
+            _tagFilter = null;
     }
 
-    private async Task AddSubtask(QuestDto quest)
+    private Task DeleteQuest(QuestDto quest) => RunChangeAsync(async user =>
+    {
+        if (!await ConfirmDeleteAsync("quest", quest.Title)) return;
+        var result = await QuestService.DeleteAsync(user, quest.Id);
+        if (result.Match(_ => true, failure => ReportFailure(failure, quest.Id)))
+        {
+            RemoveQuest(quest.Id);
+            Snackbar.Add("Quest deleted", Severity.Success);
+        }
+    });
+
+    private Task OnSubtaskKeyDown(KeyboardEventArgs args, QuestDto quest)
+        => args.Key == "Enter" && !args.Repeat ? AddSubtask(quest) : Task.CompletedTask;
+
+    private Task AddSubtask(QuestDto quest) => RunChangeAsync(async user =>
     {
         var title = SubtaskDraft(quest.Id).Trim();
-        if (string.IsNullOrWhiteSpace(title) || string.IsNullOrWhiteSpace(UserId))
-        {
-            return;
-        }
+        if (title.Length == 0) return;
+        var result = await Subtasks.AddSubtaskAsync(user, quest.Id, new QuestSubtaskCreateDto { Title = title });
+        if (ApplyResult(result, quest.Id) is not null) _subtaskDrafts.Remove(quest.Id);
+    });
 
-        var result = await Subtasks.AddSubtaskAsync(UserId, quest.Id, new QuestSubtaskCreateDto { Title = title });
-        result.Match(
-            mutation =>
-            {
-                ApplyMutation(quest.Id, mutation.Quest);
-                ApplyMutationMeta(mutation);
-                _subtaskDrafts[quest.Id] = string.Empty;
-                return 0;
-            },
-            failed =>
-            {
-                Snackbar.Add(string.Join("; ", failed.errorMessage), Severity.Error);
-                return 0;
-            });
-    }
-
-    private async Task ToggleSubtask(QuestDto quest, QuestSubtaskDto subtask)
+    private Task ToggleSubtask(QuestDto quest, QuestSubtaskDto subtask) => RunChangeAsync(async user =>
     {
-        if (string.IsNullOrWhiteSpace(UserId))
-        {
-            return;
-        }
-
-        var result = await Subtasks.UpdateSubtaskAsync(UserId, quest.Id, subtask.Id, new QuestSubtaskUpdateDto
+        var result = await Subtasks.UpdateSubtaskAsync(user, quest.Id, subtask.Id, new QuestSubtaskUpdateDto
         {
             Completed = !subtask.Completed
         });
-        result.Match(
-            mutation =>
-            {
-                ApplyMutation(quest.Id, mutation.Quest);
-                ApplyMutationMeta(mutation);
-                return 0;
-            },
-            failed =>
-            {
-                Snackbar.Add(string.Join("; ", failed.errorMessage), Severity.Error);
-                return 0;
-            });
-    }
+        ApplyResult(result);
+    });
 
-    private async Task DeleteSubtask(QuestDto quest, QuestSubtaskDto subtask)
+    private Task DeleteSubtask(QuestDto quest, QuestSubtaskDto subtask) => RunChangeAsync(async user =>
     {
-        if (string.IsNullOrWhiteSpace(UserId))
-        {
-            return;
-        }
+        var result = await Subtasks.DeleteSubtaskAsync(user, quest.Id, subtask.Id);
+        if (result.Match(_ => true, error => error.Kind == FailureKind.NotFound || ReportFailure(error)))
+            quest.Subtasks.RemoveAll(s => s.Id == subtask.Id);
+    });
 
-        var result = await Subtasks.DeleteSubtaskAsync(UserId, quest.Id, subtask.Id);
-        result.Match(
-            _ =>
-            {
-                quest.Subtasks.RemoveAll(s => s.Id == subtask.Id);
-                return 0;
-            },
-            failed =>
-            {
-                Snackbar.Add(string.Join("; ", failed.errorMessage), Severity.Error);
-                return 0;
-            });
-    }
-
-    private async Task SaveSkill()
+    private Task SaveSkill() => RunChangeAsync(async user =>
     {
         var name = _newSkillName.Trim();
-        if (string.IsNullOrWhiteSpace(name))
+        if (name.Length == 0) return;
+        var draft = SkillDraft();
+        if (_editingSkillId is int id)
         {
-            return;
-        }
-
-        if (_editingSkillId is not null)
-        {
-            var skill = _board.Skills.FirstOrDefault(skill => skill.Id == _editingSkillId);
-            if (skill is null)
-            {
-                CancelSkillEdit();
-                return;
-            }
-
+            var skill = draft.Skills.Single(s => s.Id == id);
             skill.Name = name;
             skill.Icon = _newSkillIcon;
             skill.Color = _newSkillColor;
-            CancelSkillEdit();
-            await Save("Skill updated");
-            return;
+        }
+        else
+        {
+            draft.Skills.Add(new QuestSkillDto
+            {
+                Id = _temporaryId--,
+                Name = name,
+                Icon = _newSkillIcon,
+                Color = _newSkillColor,
+                Nodes =
+                [
+                    new() { Id = _temporaryId--, Name = "First practice", SortOrder = 0 },
+                    new() { Id = _temporaryId--, Name = "Weekly streak", SortOrder = 1 },
+                    new() { Id = _temporaryId--, Name = "Personal project", SortOrder = 2 }
+                ]
+            });
         }
 
-        _board.Skills.Add(new QuestSkillDto
-        {
-            Id = _temporaryId--,
-            Name = name,
-            Icon = _newSkillIcon,
-            Color = _newSkillColor,
-            Nodes =
-            [
-                new() { Id = _temporaryId--, Name = "First practice", SortOrder = 0 },
-                new() { Id = _temporaryId--, Name = "Weekly streak", SortOrder = 1 },
-                new() { Id = _temporaryId--, Name = "Personal project", SortOrder = 2 }
-            ]
-        });
-
-        _newSkillName = string.Empty;
-        await Save("Skill added");
-    }
+        await SaveSkillsAsync(user, draft, _editingSkillId is null ? "Skill added" : "Skill updated");
+        CancelSkillEdit();
+    });
 
     private void EditSkill(QuestSkillDto skill)
     {
@@ -421,28 +347,29 @@ public partial class Quests : IDisposable
     {
         _editingSkillId = null;
         _newSkillName = string.Empty;
-        _newSkillIcon = Icons.Material.Filled.Code;
+        _newSkillIcon = "code-slash-outline";
         _newSkillColor = "#1f6f50";
     }
 
-    private async Task DeleteSkill(QuestSkillDto skill)
+    private Task DeleteSkill(QuestSkillDto skill) => RunChangeAsync(async user =>
     {
-        _board.Skills.Remove(skill);
+        if (!await ConfirmDeleteAsync("skill", skill.Name)) return;
+        var draft = SkillDraft();
+        draft.Skills.RemoveAll(s => s.Id == skill.Id);
+        await SaveSkillsAsync(user, draft, "Skill deleted");
+        if (_editingSkillId == skill.Id) CancelSkillEdit();
+        if (_quickAddSkillId == skill.Id) _quickAddSkillId = null;
+        if (_editDraft?.SkillId == skill.Id) _editDraft.SkillId = null;
+        _newNodeNames.Remove(skill.Id);
+    });
 
-        if (_editingSkillId == skill.Id)
-        {
-            CancelSkillEdit();
-        }
-
-        await Save("Skill deleted");
-    }
-
-    private async Task TrainSkill(QuestSkillDto skill)
+    private Task TrainSkill(QuestSkillDto skill) => RunChangeAsync(async user =>
     {
-        skill.Xp += 40;
-        _board.Xp += 15;
-        await Save($"{skill.Name} training complete");
-    }
+        var draft = SkillDraft();
+        draft.Skills.Single(s => s.Id == skill.Id).Xp += 40;
+        draft.Xp += 15;
+        await SaveSkillsAsync(user, draft, $"{skill.Name} training complete");
+    });
 
     private string GetNewNodeName(int skillId) =>
         _newNodeNames.TryGetValue(skillId, out var name) ? name : string.Empty;
@@ -452,58 +379,58 @@ public partial class Quests : IDisposable
         _newNodeNames[skillId] = value ?? string.Empty;
     }
 
-    private async Task AddNode(QuestSkillDto skill)
+    private Task AddNode(QuestSkillDto skill) => RunChangeAsync(async user =>
     {
         var name = GetNewNodeName(skill.Id).Trim();
-        if (string.IsNullOrWhiteSpace(name))
-        {
-            return;
-        }
-
-        skill.Nodes.Add(new QuestSkillNodeDto
+        if (name.Length == 0) return;
+        var draft = SkillDraft();
+        draft.Skills.Single(s => s.Id == skill.Id).Nodes.Add(new QuestSkillNodeDto
         {
             Id = _temporaryId--,
             Name = name,
             SortOrder = skill.Nodes.Count
         });
-        _newNodeNames[skill.Id] = string.Empty;
-        await Save("Node added");
-    }
+        await SaveSkillsAsync(user, draft, "Node added");
+        _newNodeNames.Remove(skill.Id);
+    });
 
-    private async Task UnlockNode(QuestSkillDto skill, QuestSkillNodeDto node)
+    private Task UnlockNode(QuestSkillDto skill, QuestSkillNodeDto node) => RunChangeAsync(async user =>
     {
-        if (node.Unlocked)
-        {
-            return;
-        }
+        var draft = SkillDraft();
+        var target = draft.Skills.Single(s => s.Id == skill.Id);
+        var milestone = target.Nodes.Single(n => n.Id == node.Id);
+        if (milestone.Unlocked) return;
+        milestone.Unlocked = true;
+        milestone.UnlockedAt = DateTime.UtcNow;
+        target.Xp += 25;
+        draft.Xp += 25;
+        await SaveSkillsAsync(user, draft, $"{node.Name} unlocked");
+    });
 
-        node.Unlocked = true;
-        node.UnlockedAt = DateTime.UtcNow;
-        skill.Xp += 25;
-        _board.Xp += 25;
-        await Save($"{node.Name} unlocked");
-    }
-
-    private async Task Save(string message)
+    // The skill endpoint replaces both the skill list and total XP. Keep the visible
+    // board untouched until the write succeeds so retrying cannot award XP twice.
+    private QuestBoardDto SkillDraft() => new()
     {
-        if (string.IsNullOrWhiteSpace(UserId))
+        Xp = _board.Xp,
+        Skills = _board.Skills.Select(s => new QuestSkillDto
         {
-            return;
-        }
+            Id = s.Id, Name = s.Name, Icon = s.Icon, Color = s.Color, Xp = s.Xp, SortOrder = s.SortOrder,
+            Nodes = s.Nodes.Select(n => new QuestSkillNodeDto
+            {
+                Id = n.Id, Name = n.Name, SortOrder = n.SortOrder, Unlocked = n.Unlocked, UnlockedAt = n.UnlockedAt
+            }).ToList()
+        }).ToList()
+    };
 
-        _board = await QuestService.SaveSkillsAsync(UserId, _board);
+    private async Task SaveSkillsAsync(string user, QuestBoardDto draft, string message)
+    {
+        _board = await QuestService.SaveSkillsAsync(user, draft);
         Snackbar.Add(message, Severity.Success);
     }
 
     private IEnumerable<QuestDto> FilterBaseQuests(QuestFilter filter)
     {
-        return filter switch
-        {
-            QuestFilter.Today => _board.Quests.Where(quest => !quest.Completed && (IsToday(quest.DueDate) || IsOverdue(quest.DueDate))),
-            QuestFilter.Upcoming => _board.Quests.Where(quest => !quest.Completed && quest.DueDate.HasValue && quest.DueDate.Value.Date > DateTime.Today),
-            QuestFilter.Inbox => _board.Quests.Where(quest => !quest.Completed && quest.DueDate is null),
-            _ => _board.Quests
-        };
+        return filter == QuestFilter.All ? _board.Quests : _board.Quests.Where(q => LaneFor(q) == filter);
     }
 
     private IEnumerable<QuestDto> ApplySearchAndTag(IEnumerable<QuestDto> quests)
@@ -577,42 +504,32 @@ public partial class Quests : IDisposable
     private static int SubtaskProgress(QuestDto quest) =>
         quest.Subtasks.Count == 0 ? 0 : SubtaskCompletedCount(quest) * 100 / quest.Subtasks.Count;
 
-    private void ApplyMutation(int questId, QuestDto quest)
+    private bool ReportFailure(FailedResult error, int? questId = null)
     {
-        var index = _board.Quests.FindIndex(q => q.Id == questId);
-        if (index >= 0)
-        {
-            _board.Quests[index] = quest;
-        }
-        else
-        {
-            _board.Quests.Insert(0, quest);
-        }
+        if (questId is int id && error.Kind == FailureKind.NotFound) RemoveQuest(id);
+        Snackbar.Add(string.Join(" ", error.errorMessage), Severity.Error);
+        return false;
     }
 
-    private void ApplyMutationMeta(QuestMutationResultDto mutation)
+    private QuestMutationResultDto? ApplyResult(Result<QuestMutationResultDto, FailedResult> result, int? questId = null)
     {
-        _board.Xp = mutation.TotalXp;
-        _board.CurrentStreakDays = mutation.CurrentStreakDays;
-        _board.LongestStreakDays = mutation.LongestStreakDays;
-
-        if (mutation.AwardedSkillId is int skillId && mutation.AwardedSkillXp is int skillXp)
+        return result.Match<QuestMutationResultDto?>(mutation =>
         {
-            var skill = _board.Skills.FirstOrDefault(skill => skill.Id == skillId);
-            if (skill is not null)
+            ApplyMutation(_board, mutation);
+            foreach (var achievement in mutation.UnlockedAchievements)
             {
-                skill.Xp += skillXp;
+                if (_board.Achievements.All(a => a.Code != achievement.Code))
+                {
+                    _board.Achievements.Insert(0, achievement);
+                    Snackbar.Add($"Achievement unlocked: {achievement.Title}", Severity.Success);
+                }
             }
-        }
-
-        foreach (var achievement in mutation.UnlockedAchievements)
+            return mutation;
+        }, error =>
         {
-            if (_board.Achievements.All(a => a.Code != achievement.Code))
-            {
-                _board.Achievements.Insert(0, achievement);
-                Snackbar.Add($"Achievement unlocked: {achievement.Title}", Severity.Success);
-            }
-        }
+            ReportFailure(error, questId);
+            return null;
+        });
     }
 
     private sealed record QuestSection(string Title, string Subtitle, string Icon, string Tone, List<QuestDto> Quests);
@@ -624,6 +541,7 @@ public partial class Quests : IDisposable
         public QuestType Type { get; set; }
         public QuestPriority Priority { get; set; }
         public QuestRecurrence Recurrence { get; set; }
+        public bool EditSeries { get; set; }
         public DateTime? DueDate { get; set; }
         public string Tags { get; set; } = string.Empty;
         public int? MyGameId { get; set; }
@@ -638,6 +556,7 @@ public partial class Quests : IDisposable
                 Type = quest.Type,
                 Priority = quest.Priority,
                 Recurrence = quest.Recurrence,
+                EditSeries = !quest.Completed && quest.ProjectsQuestSeries && !quest.OverridesQuestSeries,
                 DueDate = quest.DueDate?.Date,
                 Tags = string.Join(", ", quest.Tags),
                 MyGameId = quest.MyGameId,

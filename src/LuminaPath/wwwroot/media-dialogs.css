@@ -126,3 +126,10 @@
         flex-direction: column;
     }
 }
+
+.media-save-error {
+    margin-right: auto;
+    flex: 1 1 14rem;
+    color: var(--mud-palette-error);
+    overflow-wrap: anywhere;
+}

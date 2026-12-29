@@ -29,16 +29,30 @@ public partial class MediaBrowser
     private bool _disposed;
 
     private string Label => IsLibrary ? "Library" : "Catalog";
+    private bool HasFilters => _filter.HasText || _filter.Status != "all" || _filter.Ownership != "all"
+        || _filter.FromYear.HasValue || _filter.ToYear.HasValue || _filter.Priorities.Length > 0;
+
+    private string EmptyMessage
+    {
+        get
+        {
+            if (HasFilters) return "No titles match your filters";
+            if (_results?.Counts["all"] == 0) return IsLibrary ? "Your library is empty" : "The catalog is empty";
+            var titles = _filter.Kind is "movie" or "game" ? _filter.Kind + "s" : _filter.Kind;
+            return IsLibrary ? $"No {titles} in your library yet" : $"No {titles} in the catalog yet";
+        }
+    }
     private string KindLabel => _filter.Kind switch
     {
         "dlc" => "DLC",
-        "all" => IsLibrary ? "media" : "game",
+        "all" => "game",
         _ => _filter.Kind
     };
 
     protected override Task OnParametersSetAsync()
     {
         if (_route == Navigation.Uri) return Task.CompletedTask;
+        CloseDetail();
         _route = Navigation.Uri;
         if (QueryView is "grid" or "table") _viewMode = QueryView;
         var path = Navigation.ToAbsoluteUri(_route).AbsolutePath.TrimEnd('/').Split('/').Last();
@@ -67,6 +81,7 @@ public partial class MediaBrowser
     }
 
     private Task ChangePageAsync(int page) => LoadAsync(page);
+    private Task ClearFiltersAsync() => ChangeFilterAsync(new MediaBrowseFilter { Kind = _filter.Kind, Sort = _filter.Sort });
     private Task RetryAsync() => LoadAsync(_requestedPage);
 
     private async Task LoadAsync(int page, bool debounce = false)
@@ -111,6 +126,7 @@ public partial class MediaBrowser
         {
             if (token.IsCancellationRequested) return;
             Logger.LogError(ex, "Failed to load {Label} page {Page}", Label, page);
+            _results = null;
             _failed = true;
         }
         finally
@@ -159,14 +175,15 @@ public partial class MediaBrowser
         _request?.Cancel();
         _catalog?.Invalidate();
         _library = null;
+        _results = null;
         await LoadAsync(_requestedPage);
         if (_disposed) return;
-        if (ActiveDetailItem is { } item)
+        if (!_failed && ActiveDetailItem is { } item)
         {
             var refreshed = IsLibrary ? _library?.Find(item.MediaId)
                 : _results?.Items.Find(i => i.MediaId == item.MediaId);
             // A DLC or its parent may be open outside the current page or filter.
-            ActiveDetailItem = refreshed ?? (item.Kind == "game" ? item : null);
+            if (refreshed is not null) ActiveDetailItem = refreshed;
         }
         StateHasChanged();
     }

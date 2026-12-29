@@ -181,6 +181,10 @@ public sealed class UnifiedMediaItem
         _ => "s-backlog"
     };
 
+    public string ProgressLabel => IsCompleted || (InLibrary && (EstimatedHours > 0 ||
+        TotalEpisodes is > 0 || ExpectedWatchTimeMinutes is > 0))
+        ? $"{ProgressPercent}%" : "—";
+
     public int ProgressPercent
     {
         get
@@ -197,7 +201,7 @@ public sealed class UnifiedMediaItem
 
             if ((Kind == "series" || Kind == "anime") && TotalEpisodes is > 0 && CurrentEpisode is > 0)
             {
-                return Math.Clamp((int)Math.Round(CurrentEpisode.Value * 100.0 / TotalEpisodes.Value), 4, 100);
+                return Math.Clamp((int)Math.Round(CurrentEpisode.Value * 100.0 / TotalEpisodes.Value), 0, 100);
             }
 
             if (Kind == "movie" && ExpectedWatchTimeMinutes is > 0)
@@ -205,16 +209,29 @@ public sealed class UnifiedMediaItem
                 var watchedMinutes = CurrentWatchTimeMinutes ?? (int)Math.Round(ManualHours * 60);
                 if (watchedMinutes > 0)
                 {
-                    return Math.Clamp((int)Math.Round(watchedMinutes * 100.0 / ExpectedWatchTimeMinutes.Value), 4, 100);
+                    return Math.Clamp((int)Math.Round(watchedMinutes * 100.0 / ExpectedWatchTimeMinutes.Value), 0, 100);
                 }
             }
 
             if (EstimatedHours > 0 && TotalHours > 0)
             {
-                return Math.Clamp((int)Math.Round(TotalHours * 100.0 / EstimatedHours), 4, 100);
+                return Math.Clamp((int)Math.Round(TotalHours * 100.0 / EstimatedHours), 0, 100);
             }
 
-            return IsActiveJourney ? 35 : 0;
+            return 0;
+        }
+    }
+
+    public string ProgressText
+    {
+        get
+        {
+            if (Kind is "series" or "anime" && (CurrentEpisode is > 0 || (TotalHours == 0 && TotalEpisodes is > 0)))
+                return TotalEpisodes is > 0 ? $"Ep {CurrentEpisode ?? 0}/{TotalEpisodes}" : $"Ep {CurrentEpisode}";
+
+            return EstimatedHours > 0
+                ? $"{FormatHours(TotalHours)} / {FormatHours(EstimatedHours)}"
+                : $"{FormatHours(TotalHours)} logged";
         }
     }
 
@@ -222,18 +239,9 @@ public sealed class UnifiedMediaItem
     {
         get
         {
-            if ((Kind == "series" || Kind == "anime") && InLibrary && CurrentEpisode is > 0)
+            if (TotalHours > 0 || (InLibrary && CurrentEpisode is > 0))
             {
-                return TotalEpisodes is > 0
-                    ? $"Ep {CurrentEpisode}/{TotalEpisodes}"
-                    : $"Ep {CurrentEpisode}";
-            }
-
-            if (TotalHours > 0)
-            {
-                return EstimatedHours > 0
-                    ? $"{FormatHours(TotalHours)} / {FormatHours(EstimatedHours)}"
-                    : $"{FormatHours(TotalHours)} logged";
+                return ProgressText;
             }
 
             if (Rating is > 0)

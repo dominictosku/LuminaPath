@@ -16,10 +16,36 @@ internal static class QuestPresentation
         All
     }
 
+    internal static QuestFilter LaneFor(QuestDto quest) => quest.Completed ? QuestFilter.All
+        : quest.DueDate is null ? QuestFilter.Inbox
+        : quest.DueDate.Value.Date > DateTime.Today ? QuestFilter.Upcoming : QuestFilter.Today;
+
+    internal static void ApplyMutation(QuestBoardDto board, QuestMutationResultDto mutation)
+    {
+        Upsert(mutation.Quest);
+        // A scheduled occurrence may already be on the board when its predecessor completes.
+        if (mutation.SpawnedQuest is { } next) Upsert(next);
+        board.Xp = mutation.TotalXp;
+        board.CurrentStreakDays = mutation.CurrentStreakDays;
+        board.LongestStreakDays = mutation.LongestStreakDays;
+        if (mutation.AwardedSkillId is int id && mutation.AwardedSkillXp is int delta
+            && board.Skills.Find(s => s.Id == id) is { } skill)
+        {
+            skill.Xp = Math.Max(0, skill.Xp + delta);
+        }
+
+        void Upsert(QuestDto quest)
+        {
+            var index = board.Quests.FindIndex(q => q.Id == quest.Id);
+            if (index >= 0) board.Quests[index] = quest;
+            else board.Quests.Insert(0, quest);
+        }
+    }
+
     internal static string CompletionMessage(QuestMutationResultDto mutation)
     {
         var message = $"+{mutation.Quest.RewardXp} XP earned";
-        if (mutation.AwardedSkillXp is int skillXp)
+        if (mutation.AwardedSkillXp is int skillXp && skillXp > 0)
         {
             message += $" · +{skillXp} skill XP";
         }
@@ -140,21 +166,26 @@ internal static class QuestPresentation
 
     internal static string ToMudIcon(string icon)
     {
-        return icon switch
+        return ToFormIcon(icon) switch
         {
-            var value when value == Icons.Material.Filled.Brush => Icons.Material.Filled.Brush,
-            var value when value == Icons.Material.Filled.Restaurant => Icons.Material.Filled.Restaurant,
-            var value when value == Icons.Material.Filled.MenuBook => Icons.Material.Filled.MenuBook,
-            var value when value == Icons.Material.Filled.Code => Icons.Material.Filled.Code,
             "brush-outline" => Icons.Material.Filled.Brush,
             "restaurant-outline" => Icons.Material.Filled.Restaurant,
             "book-outline" => Icons.Material.Filled.MenuBook,
+            "school-outline" => Icons.Material.Filled.School,
             _ => Icons.Material.Filled.Code
         };
     }
 
     internal static string ToFormIcon(string icon)
     {
-        return ToMudIcon(icon);
+        // Read the older Blazor SVG values, but save the icon names shared with Angular.
+        return icon switch
+        {
+            Icons.Material.Filled.Brush => "brush-outline",
+            Icons.Material.Filled.Restaurant => "restaurant-outline",
+            Icons.Material.Filled.MenuBook => "book-outline",
+            Icons.Material.Filled.Code => "code-slash-outline",
+            _ => icon
+        };
     }
 }

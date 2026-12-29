@@ -18,7 +18,9 @@
                     </div>
                 </MudItem>
                 <MudItem xs="12">
-                    <MudSelect @bind-Value="Model.SeriesId" Label="Series" Clearable="true" Variant="Variant.Outlined">
+                    <MudSelect @bind-Value="Model.SeriesId" Label="Series" Clearable="true" Variant="Variant.Outlined"
+                               Required="true" RequiredError="Choose a series."
+                               Validation="@((int id) => id > 0 ? null : "Choose a series.")">
                         @foreach (var series in SeriesSelect)
                         {
                             <MudSelectItem Value="series.Id">@series.Name</MudSelectItem>
@@ -71,9 +73,13 @@
         </MudForm>
     </DialogContent>
     <DialogActions>
-        <MudButton OnClick="Cancel">Cancel</MudButton>
-        <MudButton OnClick="Submit" Disabled="@loading">
-            @if (loading)
+        @if (ErrorMessage is not null)
+        {
+            <div role="alert" class="media-save-error">@ErrorMessage</div>
+        }
+        <MudButton OnClick="Cancel" Disabled="@IsSaving">Cancel</MudButton>
+        <MudButton OnClick="Submit" Disabled="@(IsSaving || _uploading)">
+            @if (IsSaving)
             {
                 <span class="spinner-border spinner-border-sm mr-1"></span>
             }
@@ -105,11 +111,14 @@
 
     private MudForm? _form;
 
-    public override async Task Submit()
+    protected override async Task<bool> PrepareForSaveAsync()
     {
+        if (_form is null) return false;
+        await _form.ValidateAsync();
+        if (!_form.IsValid) return false;
         NormalizeDates();
         Model.RecalculateWatchTime(SelectedSeries);
-        await base.Submit();
+        return true;
     }
 
     private void NormalizeDates()

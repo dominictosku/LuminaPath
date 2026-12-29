@@ -6,7 +6,7 @@ using MudBlazor;
 
 namespace LuminaPath.Pages.Media.Components
 {
-    public class MediaFormDialog<TEntity, TDocument> : BaseFormDialog<TEntity> where TEntity : IMedia<TDocument> where TDocument : IDocument
+    public abstract class MediaFormDialog<TEntity, TDocument> : BaseFormDialog<TEntity> where TEntity : IMedia<TDocument> where TDocument : IDocument
     {
         private const long MaxAllowedSize = 3145728;
         public IBrowserFile? File { get; set; }
@@ -35,7 +35,6 @@ namespace LuminaPath.Pages.Media.Components
                     {
                         await OnDeleteImage(Model);
                     }
-                    Model.Image = default;
                     StateHasChanged();
                 }
             }

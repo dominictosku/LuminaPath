@@ -1,9 +1,10 @@
-﻿using Microsoft.AspNetCore.Components;
+﻿using LuminaPath.Core.Entities.Results;
+using Microsoft.AspNetCore.Components;
 using MudBlazor;
 
 namespace LuminaPath.Pages.Media.Components
 {
-    public class BaseFormDialog<TEntity> : MudComponentBase
+    public abstract class BaseFormDialog<TEntity> : MudComponentBase
     {
         [Inject]
         public IDialogService DialogService { get; set; } = default!;
@@ -17,29 +18,46 @@ namespace LuminaPath.Pages.Media.Components
 
         [EditorRequired]
         [Parameter]
-        public Func<TEntity, Task> EventCallBack { get; set; } = default!;
+        public Func<TEntity, Task<FailedResult?>> SaveAsync { get; set; } = default!;
 
-        [Parameter]
-        public Action? Refresh { get; set; }
+        protected bool IsSaving { get; private set; }
+        protected string? ErrorMessage { get; private set; }
+        protected bool _uploading;
+        private bool _saved;
 
+        protected abstract Task<bool> PrepareForSaveAsync();
 
-        [Parameter]
-        public bool loading { get; set; }
-
-        public string ErrorMessage = "";
-
-        public bool _uploading;
-
-        public virtual async Task Submit()
+        public async Task Submit()
         {
-            await EventCallBack(Model);
-            MudDialog.Close(DialogResult.Ok(true));
+            if (IsSaving || _uploading || _saved) return;
+            IsSaving = true;
+            ErrorMessage = null;
+            try
+            {
+                if (!await PrepareForSaveAsync()) return;
+                var failure = await SaveAsync(Model);
+                if (failure is not null)
+                {
+                    ErrorMessage = string.Join(" ", failure.errorMessage);
+                    return;
+                }
+                _saved = true;
+                MudDialog.Close(DialogResult.Ok(true));
+            }
+            catch (Exception ex)
+            {
+                Logger.LogError(ex, "Failed to save {MediaType}", typeof(TEntity).Name);
+                ErrorMessage = "Could not save your changes. Please try again.";
+            }
+            finally
+            {
+                IsSaving = false;
+            }
         }
-
 
         public void Cancel()
         {
-            MudDialog.Cancel();
+            if (!IsSaving) MudDialog.Cancel();
         }
     }
 }

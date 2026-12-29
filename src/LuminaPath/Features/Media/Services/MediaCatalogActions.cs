@@ -23,7 +23,6 @@ internal sealed class MediaCatalogActions(
     PrivilegedActionAuthorization PrivilegedActions,
     GameMetadataRefreshService GameMetadataRefreshService,
     bool CanUserEdit,
-    Action<bool> SetBusy,
     Action CloseDetail,
     Func<string, Task<bool>> ConfirmActionAsync,
     Func<Task> OnMediaDataMutatedAsync,
@@ -49,21 +48,13 @@ internal sealed class MediaCatalogActions(
             return;
         }
 
-        SetBusy(true);
-        try
+        if (!await MutationSucceededAsync(await DeleteCatalogEntryAsync(item.Kind, item.MediaId)))
         {
-            if (!MutationSucceeded(await DeleteCatalogEntryAsync(item.Kind, item.MediaId)))
-            {
-                return;
-            }
-            CloseDetail();
-            Snackbar.Add($"Deleted \"{item.Title}\" from catalog", Severity.Info);
-            await OnMediaDataMutatedAsync();
+            return;
         }
-        finally
-        {
-            SetBusy(false);
-        }
+        CloseDetail();
+        Snackbar.Add($"Deleted \"{item.Title}\" from catalog", Severity.Info);
+        await OnMediaDataMutatedAsync();
     }
 
     private Task<Result<int, FailedResult>> DeleteCatalogEntryAsync(string kind, int id) => kind switch
@@ -82,42 +73,29 @@ internal sealed class MediaCatalogActions(
             return;
         }
 
-        SetBusy(true);
-        try
-        {
-            var result = await GameMetadataRefreshService.RefreshGameAsync(item.MediaId);
-            result.Match(
-                refreshed =>
+        var result = await GameMetadataRefreshService.RefreshGameAsync(item.MediaId);
+        result.Match(
+            refreshed =>
+            {
+                if (refreshed.UpdatedReleaseDate || refreshed.UpdatedCover)
                 {
-                    if (refreshed.UpdatedReleaseDate || refreshed.UpdatedCover)
-                    {
-                        Snackbar.Add($"Refreshed metadata for \"{item.Title}\" from {refreshed.Provider}", Severity.Success);
-                    }
-                    else
-                    {
-                        Snackbar.Add(refreshed.Message, Severity.Info);
-                    }
-                    return 0;
-                },
-                err =>
+                    Snackbar.Add($"Refreshed metadata for \"{item.Title}\" from {refreshed.Provider}", Severity.Success);
+                }
+                else
                 {
-                    Snackbar.Add(string.Join(", ", err.errorMessage), Severity.Warning);
-                    return 0;
-                });
+                    Snackbar.Add(refreshed.Message, Severity.Info);
+                }
+                return 0;
+            },
+            err =>
+            {
+                Snackbar.Add(string.Join(", ", err.errorMessage), Severity.Warning);
+                return 0;
+            });
 
-            await OnMediaDataMutatedAsync();
-        }
-        finally
-        {
-            SetBusy(false);
-        }
+        await OnMediaDataMutatedAsync();
     }
 
-    private bool MutationSucceeded<T>(Result<T, FailedResult> result) => result.Match(
-        _ => true,
-        error =>
-        {
-            Snackbar.Add(string.Join(", ", error.errorMessage), Severity.Error);
-            return false;
-        });
+    private Task<bool> MutationSucceededAsync<T>(Result<T, FailedResult> result)
+        => result.CheckMutationAsync(Snackbar, CloseDetail, OnMediaDataMutatedAsync);
 }

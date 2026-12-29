@@ -7,6 +7,7 @@
 @inherits BaseAuth
 @inject MyGameService MyGameService
 @inject LibraryQueryService LibraryQueries
+@inject ILogger<Statistics> Logger
 
 <PageTitle>Statistics</PageTitle>
 
@@ -15,6 +16,12 @@
     {
         <div class="stats-loading">
             <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
+        </div>
+    }
+    else if (_failed)
+    {
+        <div class="empty-state" role="alert">
+            Couldn’t load statistics. <button class="link-btn" @onclick="LoadAsync">Try again</button>
         </div>
     }
     else
@@ -68,14 +75,14 @@
                         <p class="eyebrow">Pace</p>
                         <h2>Games Completed Per Week</h2>
                     </div>
-                    <span class="section-note">@AverageCompletedPerWeek.ToString("0.##") per week average</span>
+                    <span class="section-note">@AverageCompletedPerWeek.ToString("0.##") per week · last 12 weeks</span>
                 </div>
 
                 @if (CompletionWeeks.Count == 0)
                 {
                     <div class="empty-state">
                         <MudIcon Icon="@Icons.Material.Filled.Flag" />
-                        <p>No completed games with an end date yet.</p>
+                        <p>No games have a completion date in the last 12 weeks.</p>
                     </div>
                 }
                 else
@@ -86,7 +93,7 @@
                             <div class="week-row">
                                 <span class="week-label">@week.Start.ToString("dd MMM")</span>
                                 <div class="bar-track">
-                                    <div class="bar-fill" style="width: @WeekWidth(week.Count)%"></div>
+                                    <div class="bar-fill" style="width: @WeekWidth(week.Count).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)%"></div>
                                 </div>
                                 <span class="week-count">@week.Count</span>
                             </div>
@@ -135,40 +142,61 @@
                     <h2>@CalendarMonth.ToString("MMMM yyyy") Releases</h2>
                 </div>
                 <div class="calendar-actions">
-                    <MudIconButton Icon="@Icons.Material.Filled.ChevronLeft" Color="Color.Primary" OnClick="PreviousMonth" />
-                    <MudIconButton Icon="@Icons.Material.Filled.Today" Color="Color.Primary" OnClick="CurrentMonth" />
-                    <MudIconButton Icon="@Icons.Material.Filled.ChevronRight" Color="Color.Primary" OnClick="NextMonth" />
+                    <MudIconButton aria-label="Previous month" Icon="@Icons.Material.Filled.ChevronLeft" Color="Color.Primary" OnClick="PreviousMonth" />
+                    <MudIconButton aria-label="Current month" Icon="@Icons.Material.Filled.Today" Color="Color.Primary" OnClick="CurrentMonth" />
+                    <MudIconButton aria-label="Next month" Icon="@Icons.Material.Filled.ChevronRight" Color="Color.Primary" OnClick="NextMonth" />
                 </div>
             </div>
 
-            <div class="calendar-grid">
-                @foreach (var dayName in DayNames)
-                {
-                    <div class="calendar-weekday">@dayName</div>
-                }
-                @foreach (var day in CalendarDays)
-                {
-                    if (day is null)
+            @if (_calendarLoading)
+            {
+                <p role="status">Loading releases…</p>
+            }
+            else if (_calendarFailed)
+            {
+                <div role="alert">Couldn’t load releases. <button class="link-btn" @onclick="RebuildCalendarDays">Try again</button></div>
+            }
+            else if (_releasesByDate.Count == 0)
+            {
+                <p class="section-note">No releases this month.</p>
+            }
+            else
+            {
+                <div class="calendar-grid" @key="CalendarMonth">
+                    @foreach (var dayName in DayNames)
                     {
-                        <div class="calendar-day muted"></div>
+                        <div class="calendar-weekday">@dayName</div>
                     }
-                    else
+                    @foreach (var day in CalendarDays)
                     {
-                        var releases = ReleasesFor(day.Value);
-                        <div class="calendar-day @(releases.Count > 0 ? "has-release" : "")">
-                            <span class="day-number">@day.Value.Day</span>
-                            @foreach (var game in releases.Take(3))
-                            {
-                                <span class="release-pill">@game.Name</span>
-                            }
-                            @if (releases.Count > 3)
-                            {
-                                <span class="release-more">+@(releases.Count - 3) more</span>
-                            }
-                        </div>
+                        if (day is null)
+                        {
+                            <div class="calendar-day muted"></div>
+                        }
+                        else
+                        {
+                            var releases = ReleasesFor(day.Value);
+                            <div class="calendar-day @(releases.Count > 0 ? "has-release" : "")">
+                                <span class="day-number"><span class="mobile-weekday">@day.Value.ToString("ddd")</span>@day.Value.Day</span>
+                                @foreach (var game in releases.Take(3))
+                                {
+                                    <span class="release-pill">@game.Name</span>
+                                }
+                                @if (releases.Count > 3)
+                                {
+                                    <details>
+                                        <summary class="release-more">+@(releases.Count - 3) more</summary>
+                                        @foreach (var game in releases.Skip(3))
+                                        {
+                                            <span class="release-pill">@game.Name</span>
+                                        }
+                                    </details>
+                                }
+                            </div>
+                        }
                     }
-                }
-            </div>
+                </div>
+            }
         </section>
     }
 </div>

@@ -175,7 +175,6 @@
 
 .bar-fill {
     height: 100%;
-    min-width: 6px;
     border-radius: 999px;
     background: var(--accent-gradient-alt, linear-gradient(90deg, #76e4c4, var(--mint, #b2f5cf)));
 }
@@ -278,9 +277,12 @@
     font-weight: 900;
 }
 
+.mobile-weekday { display: none; }
+
 .release-pill,
 .release-more {
     display: block;
+    overflow-wrap: anywhere;
     padding: 3px 6px;
     border-radius: 6px;
     background: var(--accent-soft, rgba(178, 245, 207, .12));
@@ -291,6 +293,8 @@
 }
 
 .release-more {
+    display: list-item;
+    cursor: pointer;
     color: var(--mud-palette-text-secondary);
     background: transparent;
 }
@@ -327,7 +331,11 @@
         display: none;
     }
 
-    .calendar-day.muted {
+    .calendar-day:not(.has-release) {
         display: none;
     }
+
+    .calendar-day { min-height: 0; }
+    .mobile-weekday { display: inline; margin-right: .3em; }
+    .calendar-day details .release-pill { margin-top: 4px; }
 }

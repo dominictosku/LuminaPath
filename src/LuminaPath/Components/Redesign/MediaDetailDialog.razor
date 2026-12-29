@@ -6,7 +6,7 @@
 {
     var coverUrl = Item.GetDisplayCoverUrl(IsAuthenticated);
     <div class="lumina-modal-backdrop" @onclick="Close">
-        <div @key="Item.MediaId" class="dialog-card" role="dialog" aria-modal="true" aria-labelledby="detail-dialog-title" @onclick:stopPropagation="true" @onkeydown="HandleKeyDown">
+        <div @key="(Item.Kind, Item.MediaId)" class="dialog-card" role="dialog" aria-modal="true" aria-labelledby="detail-dialog-title" @onclick:stopPropagation="true" @onkeydown="HandleKeyDown">
             <MudFocusTrap>
                 <button class="dialog-close" type="button" aria-label="Close" @onclick="Close">✕</button>
                 <div class="dialog-banner @(coverUrl is null ? "dialog-banner--compact" : "")">
@@ -50,7 +50,7 @@
                             </div>
                             <div>
                                 <span>Progress</span>
-                                <strong>@(Item.ProgressPercent)%</strong>
+                                <strong>@Item.ProgressLabel</strong>
                                 <small>@Item.StatusDisplayLabel</small>
                             </div>
                         </div>
@@ -68,7 +68,7 @@
                             </div>
                             <div>
                                 <span>Progress</span>
-                                <strong>@(Item.ProgressPercent)%</strong>
+                                <strong>@Item.ProgressLabel</strong>
                             </div>
                         </div>
                     }
@@ -85,7 +85,7 @@
                             </div>
                             <div>
                                 <span>Progress</span>
-                                <strong>@(Item.ProgressPercent)%</strong>
+                                <strong>@Item.ProgressLabel</strong>
                             </div>
                         </div>
                     }
@@ -99,10 +99,10 @@
                                 {
                                     <label>
                                         Status
-                                        <select class="select" value="@(Item.GameStatus ?? GameStatus.Planned)" @onchange="HandleGameStatusChanged" disabled="@Busy">
+                                        <select class="select" @bind:get="(Item.GameStatus ?? GameStatus.Planned)" @bind:set="HandleGameStatusChanged" disabled="@Busy">
                                             @foreach (var st in Enum.GetValues<GameStatus>())
                                             {
-                                                <option value="@st">@st</option>
+                                                <option value="@st">@UnifiedMediaItem.GameStatusLabel(st)</option>
                                             }
                                         </select>
                                     </label>
@@ -111,10 +111,10 @@
                                 {
                                     <label>
                                         Status
-                                        <select class="select" value="@(Item.MediaStatus ?? MediaStatus.Planned)" @onchange="HandleMediaStatusChanged" disabled="@Busy">
+                                        <select class="select" @bind:get="(Item.MediaStatus ?? MediaStatus.Planned)" @bind:set="HandleMediaStatusChanged" disabled="@Busy">
                                             @foreach (var st in Enum.GetValues<MediaStatus>())
                                             {
-                                                <option value="@st">@st</option>
+                                                <option value="@st">@(st == MediaStatus.OnHold ? "On hold" : st.ToString())</option>
                                             }
                                         </select>
                                     </label>
@@ -122,7 +122,7 @@
 
                                 <label>
                                     Rating (1–10)
-                                    <select class="select" value="@(Item.Rating?.ToString() ?? "")" @onchange="HandleRatingChanged" disabled="@Busy">
+                                    <select class="select" @bind:get="Item.Rating" @bind:set="HandleRatingChanged" disabled="@Busy">
                                         <option value="">Unrated</option>
                                         @for (short r = 10; r >= 1; r--)
                                         {
@@ -146,9 +146,9 @@
                                 {
                                     <label class="dialog-session">
                                         Add episodes watched
-                                        <input class="input" type="number" min="1" max="50" step="1" @bind="_sessionAmount" disabled="@Busy" />
+                                        <input class="input" type="number" aria-invalid="@(!ValidAmount ? "true" : "false")" min="1" max="50" step="1" @bind="_sessionAmount" @bind:event="oninput" disabled="@Busy" />
                                     </label>
-                                    <button class="btn btn-primary" type="button" @onclick="HandleLogProgress" disabled="@Busy">
+                                    <button class="btn btn-primary" type="button" @onclick="HandleLogProgress" disabled="@(Busy || !ValidAmount)">
                                         + Log episode
                                     </button>
                                 }
@@ -156,11 +156,15 @@
                                 {
                                     <label class="dialog-session">
                                         Log manual session (hrs)
-                                        <input class="input" type="number" min="0.5" max="24" step="0.5" @bind="_sessionAmount" disabled="@Busy" />
+                                        <input class="input" type="number" aria-invalid="@(!ValidAmount ? "true" : "false")" min="0.5" max="24" step="0.5" @bind="_sessionAmount" @bind:event="oninput" disabled="@Busy" />
                                     </label>
-                                    <button class="btn btn-primary" type="button" @onclick="HandleLogProgress" disabled="@Busy">
+                                    <button class="btn btn-primary" type="button" @onclick="HandleLogProgress" disabled="@(Busy || !ValidAmount)">
                                         + Log session
                                     </button>
+                                }
+                                @if (!ValidAmount)
+                                {
+                                    <small role="alert">@(Item.Kind is "series" or "anime" ? "Enter 1 to 50 whole episodes." : "Enter 0.5 to 24 hours in half-hour steps.")</small>
                                 }
                             }
                             else
@@ -249,13 +253,18 @@
     [Parameter] public EventCallback<UnifiedMediaItem> OnDeleteCatalogEntry { get; set; }
     [Parameter] public EventCallback<UnifiedMediaItem> OnRefreshMetadata { get; set; }
 
-    private double _sessionAmount = 1.5;
+    private double? _sessionAmount = 1.5;
     private int? _lastMediaId;
     private string? _lastKind;
 
     protected override void OnParametersSet()
     {
-        if (Item is not null && (Item.MediaId != _lastMediaId || Item.Kind != _lastKind))
+        if (Item is null)
+        {
+            _lastKind = null;
+            return;
+        }
+        if (Item.MediaId != _lastMediaId || Item.Kind != _lastKind)
         {
             _lastMediaId = Item.MediaId;
             _lastKind = Item.Kind;
@@ -280,7 +289,8 @@
         {
             if (Item is null) return string.Empty;
             var genres = Item.Genres.Count > 0 ? string.Join(", ", Item.Genres.Take(3)) : Item.KindLabel;
-            return $"{genres} · {Item.Platform} · {Item.Source}";
+            return string.Join(" · ", new[] { genres, Item.Platform, Item.Source }
+                .Where(s => !string.IsNullOrWhiteSpace(s)).Distinct(StringComparer.OrdinalIgnoreCase));
         }
     }
 
@@ -289,50 +299,37 @@
     private Task HandleKeyDown(KeyboardEventArgs args) =>
         args.Key == "Escape" ? Close() : Task.CompletedTask;
 
-    private async Task HandleGameStatusChanged(ChangeEventArgs e)
-    {
-        if (Item is null || !Enum.TryParse<GameStatus>(e.Value?.ToString(), out var status))
-        {
-            return;
-        }
+    private Task HandleGameStatusChanged(GameStatus status) =>
+        Item is { InLibrary: true } && !Busy && Enum.IsDefined(status)
+            ? OnUpdateGameStatus.InvokeAsync((Item, status))
+            : Task.CompletedTask;
 
-        await OnUpdateGameStatus.InvokeAsync((Item, status));
-    }
+    private Task HandleMediaStatusChanged(MediaStatus status) =>
+        Item is { InLibrary: true } && !Busy && Enum.IsDefined(status)
+            ? OnUpdateMediaStatus.InvokeAsync((Item, status))
+            : Task.CompletedTask;
 
-    private async Task HandleMediaStatusChanged(ChangeEventArgs e)
-    {
-        if (Item is null || !Enum.TryParse<MediaStatus>(e.Value?.ToString(), out var status))
-        {
-            return;
-        }
-
-        await OnUpdateMediaStatus.InvokeAsync((Item, status));
-    }
-
-    private async Task HandleRatingChanged(ChangeEventArgs e)
-    {
-        if (Item is null)
-        {
-            return;
-        }
-
-        var str = e.Value?.ToString();
-        short? rating = short.TryParse(str, out var parsed) ? parsed : null;
-        await OnUpdateRating.InvokeAsync((Item, rating));
-    }
+    private Task HandleRatingChanged(short? rating) =>
+        Item is { InLibrary: true } && !Busy && rating is null or >= 1 and <= 10
+            ? OnUpdateRating.InvokeAsync((Item, rating))
+            : Task.CompletedTask;
 
     private Task HandlePriorityChanged(int priority) =>
         Item is { InLibrary: true } && !Busy && MediaPriority.Options.Contains(priority)
             ? OnUpdatePriority.InvokeAsync((Item, priority))
             : Task.CompletedTask;
 
+    private bool ValidAmount => Item?.Kind is "series" or "anime"
+        ? _sessionAmount is >= 1 and <= 50 && _sessionAmount % 1 == 0
+        : _sessionAmount is >= 0.5 and <= 24 && _sessionAmount % 0.5 == 0;
+
     private async Task HandleLogProgress()
     {
-        if (Item is null || _sessionAmount <= 0)
+        if (Item is null || Busy || _sessionAmount is not double amount || !ValidAmount)
         {
             return;
         }
 
-        await OnLogSession.InvokeAsync((Item, _sessionAmount));
+        await OnLogSession.InvokeAsync((Item, amount));
     }
 }

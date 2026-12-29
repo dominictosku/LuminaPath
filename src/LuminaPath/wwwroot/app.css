@@ -789,6 +789,8 @@ h1{font-size:clamp(26px,2.5vw,34px);font-weight:800;line-height:1.08}
 .overview-quests h2,.friends-panel h2{font-size:1.125rem}
 .overview-quests .quest-list{margin-bottom:0}
 .overview-quests .quest-item{width:100%;text-align:left;color:var(--text);background:var(--bg-subtle)}
+.overview-quests .quest-item span{min-width:0;overflow-wrap:anywhere}
+.overview-quests .quest-item small{display:block;color:var(--muted);font-size:.75rem}
 .overview-quests .quest-item .quest-check{flex:0 0 17px}
 .friends-panel .friends-list-compact{margin-top:12px}
 .status-chip{

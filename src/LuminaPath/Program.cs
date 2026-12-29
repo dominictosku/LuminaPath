@@ -29,7 +29,11 @@ try
         .AddServer(builder.Configuration)
         .AddBlazor(builder.Configuration, builder.Environment.IsDevelopment());
 
-    builder.Services.AddMudServices();
+    builder.Services.AddMudServices(options =>
+    {
+        options.SnackbarConfiguration.MaxDisplayedSnackbars = 2;
+        options.SnackbarConfiguration.NewestOnTop = true;
+    });
 
     builder.Services.AddDataProtection()
         .SetApplicationName("LuminaPath")

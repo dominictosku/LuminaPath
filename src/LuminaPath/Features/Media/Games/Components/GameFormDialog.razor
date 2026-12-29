@@ -298,9 +298,13 @@
         </MudForm>
     </DialogContent>
     <DialogActions>
-        <MudButton OnClick="Cancel">Cancel</MudButton>
-        <MudButton OnClick="Submit" Disabled="@loading" Color="Color.Primary" Variant="Variant.Filled">
-            @if (loading)
+        @if (ErrorMessage is not null)
+        {
+            <div role="alert" class="media-save-error">@ErrorMessage</div>
+        }
+        <MudButton OnClick="Cancel" Disabled="@IsSaving">Cancel</MudButton>
+        <MudButton OnClick="Submit" Disabled="@(IsSaving || _uploading)" Color="Color.Primary" Variant="Variant.Filled">
+            @if (IsSaving)
             {
                 <span class="spinner-border spinner-border-sm mr-1"></span>
             }
@@ -354,13 +358,13 @@
         await base.OnInitializedAsync();
     }
 
-    public override async Task Submit()
+    protected override async Task<bool> PrepareForSaveAsync()
     {
         await form.ValidateAsync();
 
         if (!form.IsValid || (RequireParent && Model.ParentGameId is null))
         {
-            return;
+            return false;
         }
 
         if (_createMyGame)
@@ -375,7 +379,7 @@
                 ?? user.FindFirst(c => c.Type.Contains("nameidentifier", StringComparison.OrdinalIgnoreCase))?.Value;
             if (string.IsNullOrWhiteSpace(userId))
             {
-                return;
+                return false;
             }
 
             _myGame.LuminaUserId = userId;
@@ -395,7 +399,7 @@
             Model.MyGames?.Clear();
         }
 
-        await base.Submit();
+        return true;
     }
 
     private Task<IEnumerable<string>> SearchGenres(string value, CancellationToken token)
