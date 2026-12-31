@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, ViewEncapsulation, computed, inject, input, model, output, signal } from '@angular/core';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { FormsModule } from '@angular/forms';
+import { LibraryGame, PriorityOption, QuestEditDraft, RecurrenceOption, TypeOption } from '../../models/quest-board-view.model';
 import { addDays, toISODate } from 'src/app/shared/utils/date-helpers';
 import { ModalDirective } from 'src/app/shared/directives/modal.directive';
 import { IonButton, IonIcon } from '@ionic/angular/standalone';
@@ -8,33 +9,13 @@ import { IonButton, IonIcon } from '@ionic/angular/standalone';
 import {
   Quest,
   QuestFolder,
-  QuestPriority,
-  QuestRecurrence,
   QuestSkill,
   QuestSubtask,
   QuestType,
 } from '../../services/quest-board.service';
 import { renderMarkdown } from '../../util/markdown';
 
-export type QuestEditDraft = {
-  title: string;
-  notes: string;
-  type: QuestType;
-  priority: QuestPriority;
-  recurrence: QuestRecurrence;
-  dueDate: string | null;
-  tags: string;
-  myGameId: number | null;
-  skillId: number | null;
-  folderId: number | null;
-};
-
 type DetailTab = 'details' | 'notes' | 'subtasks';
-
-type LibraryGame = { myGameId: number; gameName: string };
-type TypeOption = { value: QuestType; label: string; icon: string };
-type PriorityOption = { value: QuestPriority; label: string; weight: number };
-type RecurrenceOption = { value: QuestRecurrence; label: string };
 
 /**
  * Bottom-sheet style modal that combines per-quest scheduling shortcuts,

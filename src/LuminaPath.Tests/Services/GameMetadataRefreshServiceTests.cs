@@ -1,17 +1,16 @@
 using LuminaPath.Core.Interfaces;
 using LuminaPath.Core.Models;
 using LuminaPath.Infrastructure;
-using LuminaPath.Infrastructure.Services;
-using LuminaPath.Infrastructure.Services.Application;
-using LuminaPath.Infrastructure.Services.ModelServices;
-using LuminaPath.Infrastructure.Services.ThirdParty;
+using LuminaPath.Infrastructure.Services.Documents;
+using LuminaPath.Infrastructure.Services.Integrations;
+using LuminaPath.Infrastructure.Services.Settings;
+using LuminaPath.Tests.Utilities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Moq;
-using Test.Utilities;
 
-namespace Test.Services;
+namespace LuminaPath.Tests.Services;
 
 public class GameMetadataRefreshServiceTests
 {

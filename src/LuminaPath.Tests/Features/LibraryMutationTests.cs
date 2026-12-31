@@ -4,16 +4,16 @@ using LuminaPath.Core.Enums;
 using LuminaPath.Core.Mapping;
 using LuminaPath.Core.Models;
 using LuminaPath.Features.Media;
+using LuminaPath.Features.Media.Components;
 using LuminaPath.Features.Media.Models;
 using LuminaPath.Infrastructure;
 using LuminaPath.Infrastructure.Identity;
-using LuminaPath.Infrastructure.Services.ModelServices;
-using LuminaPath.Pages.Media.Components;
+using LuminaPath.Infrastructure.Services.Media;
+using LuminaPath.Tests.Utilities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Moq;
 using MudBlazor;
-using Test.Utilities;
 
 namespace LuminaPath.Tests.Features;
 

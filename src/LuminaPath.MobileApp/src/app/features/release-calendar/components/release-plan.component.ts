@@ -9,16 +9,16 @@ import {
   IonSegmentButton,
   IonSkeletonText,
 } from '@ionic/angular/standalone';
-import { Game, platformLabelFromValue } from '../../games/models/games.model';
+import { Game, platformLabelFromValue } from 'src/app/media/models/games.model';
 import { mediaImageUrl } from 'src/app/shared/utils/media-url';
 import { EmptyStateComponent } from 'src/app/shared/components/empty-state/empty-state.component';
-import { GameStatus, gameStatusLabel, isGameBacklogStatus } from '../../library/models/library-status.model';
+import { GameStatus, gameStatusLabel, isGameBacklogStatus } from 'src/app/media/models/library-status.model';
 import {
   estimatedHoursOfGame,
   gameStatusOf,
   progressRatioOfGame,
   remainingHoursOfGame,
-} from '../../games/domain/game-library-metrics';
+} from 'src/app/media/domain/game-library-metrics';
 
 type ReleaseMode = 'week' | 'backlog';
 

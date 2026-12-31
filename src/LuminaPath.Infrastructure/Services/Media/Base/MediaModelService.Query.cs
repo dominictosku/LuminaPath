@@ -6,10 +6,10 @@ using LuminaPath.Infrastructure.Helper;
 using Microsoft.EntityFrameworkCore;
 using System.Linq.Expressions;
 
-namespace LuminaPath.Infrastructure.Services.ModelServices.Base;
+namespace LuminaPath.Infrastructure.Services.Media.Base;
 
 public abstract partial class MediaModelService<TMedia, TUserMedia> : GenericModelService<TMedia>
-    where TMedia : Media
+    where TMedia : Core.Models.Base.Media
     where TUserMedia : MyMedia, IMyMedia
 {
     public virtual async Task<List<TMedia>> GetDropdownMedia(string? searchName = null)
@@ -246,7 +246,7 @@ public abstract partial class MediaModelService<TMedia, TUserMedia> : GenericMod
     private IEnumerable<string> GetDefaultIncludes(IEnumerable<string>? includes)
     {
         return (includes ?? Includes)
-            .Append(nameof(Media.Image))
+            .Append(nameof(Core.Models.Base.Media.Image))
             .Distinct();
     }
 
@@ -255,7 +255,7 @@ public abstract partial class MediaModelService<TMedia, TUserMedia> : GenericMod
         return IncludeNavigations(
             query,
             includes?.Where(include =>
-                !string.Equals(include, nameof(Media.Image), StringComparison.Ordinal)
+                !string.Equals(include, nameof(Core.Models.Base.Media.Image), StringComparison.Ordinal)
                 && !string.Equals(include, UserLibraryNavigationName, StringComparison.Ordinal)));
     }
 

@@ -1,6 +1,6 @@
 import { inject } from '@angular/core';
 import { Router, Routes } from '@angular/router';
-import { MediaKind } from './models/media-item.model';
+import { MediaKind } from 'src/app/media/models/media-item.model';
 
 export const libraryRoutes: Routes = [
   {

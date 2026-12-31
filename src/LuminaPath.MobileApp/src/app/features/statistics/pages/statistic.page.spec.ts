@@ -1,15 +1,17 @@
-import { LibraryQueryService } from 'src/app/features/library/services/library-query.service';
+import { Game, MyGame } from 'src/app/media/models/games.model';
+import { Movie, MyMovie } from 'src/app/media/models/movies.model';
+import { GameStatus, WatchStatus } from 'src/app/media/models/library-status.model';
 import { SpyObj, createSpyObj, flushMicrotasks } from 'src/app/testing/vitest-helpers';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideIonicAngular } from '@ionic/angular/standalone';
-import { RequestCache } from 'src/app/shared/services/request-cache.service';
+import { RequestCache } from 'src/app/core/services/request-cache.service';
 import { of, throwError } from 'rxjs';
 
 import { PaginateResult } from 'src/app/core/entities/paginated-result';
-import { AnimeService } from '../../anime/services/anime.service';
-import { GameService } from '../../games/services/game.service';
-import { MovieService } from '../../movies/services/movie.service';
-import { SeriesService } from '../../series/services/series.service';
+import { AnimeService } from 'src/app/media/services/anime.service';
+import { GameService } from 'src/app/media/services/game.service';
+import { MovieService } from 'src/app/media/services/movie.service';
+import { SeriesService } from 'src/app/media/services/series.service';
 import { StatisticService } from '../services/statistic.service';
 import { StatisticPage } from './statistic.page';
 
@@ -47,7 +49,6 @@ describe('StatisticPage', () => {
       imports: [StatisticPage],
       providers: [
         provideIonicAngular(),
-        { provide: LibraryQueryService, useValue: { summary: () => of(null) } },
         { provide: GameService, useValue: gameService },
         { provide: AnimeService, useValue: animeService },
         { provide: MovieService, useValue: movieService },
@@ -75,6 +76,49 @@ describe('StatisticPage', () => {
     component.loadStatistic(new CustomEvent('refresh'));
     component.loadStatistic();
     expect(component.releasePlanGames.map(game => game.id)).toEqual([1, 101]);
+  });
+
+  it('counts completed games consistently in Status Mix and the completion metric', () => {
+    const games = [GameStatus.StoryComplete, GameStatus.Completed, GameStatus.MainGame].map(status => {
+      const game = new Game('Example ' + status);
+      game.id = status;
+      game.myGames = new MyGame(game.id);
+      game.myGames.status = status;
+      return game;
+    });
+    gameService.getAll.mockReturnValue(of(pageOf(games)));
+
+    fixture.detectChanges();
+
+    const completed = component.statusSlices.find(slice => slice.label === 'Completed');
+    expect(completed).toMatchObject({ count: 1, percent: 33 });
+    expect(component.metrics.find(metric => metric.label === 'Complete')).toMatchObject({
+      value: '33%',
+      detail: '1/3 finished',
+    });
+    expect(component.statusSlices.map(slice => slice.label)).toEqual(['Main game', 'Story complete', 'Completed']);
+  });
+
+  it('counts a completed movie and excludes a dropped movie from completion', () => {
+    const movies = [WatchStatus.Completed, WatchStatus.Dropped].map(status => {
+      const movie = new Movie();
+      movie.id = status;
+      movie.myMovies = new MyMovie(movie.id);
+      movie.myMovies.status = status;
+      return movie;
+    });
+    movieService.getAll.mockReturnValue(of(pageOf(movies)));
+
+    fixture.detectChanges();
+
+    expect(component.statusSlices).toEqual([
+      { label: 'Completed', count: 1, percent: 50 },
+      { label: 'Dropped', count: 1, percent: 50 },
+    ]);
+    expect(component.metrics.find(metric => metric.label === 'Complete')).toMatchObject({
+      value: '50%',
+      detail: '1/2 finished',
+    });
   });
 
   it('builds backlog health from owned media', async () => {

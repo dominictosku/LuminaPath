@@ -1,9 +1,5 @@
-import { BacklogItem } from '../models/statistic.model';
-import {
-  buildGalaxyLayout,
-  filterGalaxyItems,
-  galaxyLibraryKind,
-} from './media-galaxy.layout';
+import { BacklogItem, libraryKindFor } from 'src/app/media/models/backlog-item.model';
+import { buildGalaxyLayout, filterGalaxyItems } from './media-galaxy.layout';
 
 function makeItem(overrides: Partial<BacklogItem> = {}): BacklogItem {
   return {
@@ -71,9 +67,9 @@ describe('media-galaxy.layout', () => {
   });
 
   it('maps statistic kinds to library route query kinds', () => {
-    expect(galaxyLibraryKind('Games')).toBe('games');
-    expect(galaxyLibraryKind('Anime')).toBe('animes');
-    expect(galaxyLibraryKind('Movies')).toBe('movies');
-    expect(galaxyLibraryKind('Series')).toBe('series');
+    expect(libraryKindFor('Games')).toBe('games');
+    expect(libraryKindFor('Anime')).toBe('animes');
+    expect(libraryKindFor('Movies')).toBe('movies');
+    expect(libraryKindFor('Series')).toBe('series');
   });
 });

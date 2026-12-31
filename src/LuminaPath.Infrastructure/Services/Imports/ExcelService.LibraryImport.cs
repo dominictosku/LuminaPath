@@ -6,7 +6,7 @@ using LuminaPath.Infrastructure.Identity;
 using LuminaPath.Infrastructure.Services.Imports;
 using Microsoft.EntityFrameworkCore;
 
-namespace LuminaPath.Infrastructure.Services;
+namespace LuminaPath.Infrastructure.Services.Imports;
 
 public partial class ExcelService
 {
@@ -155,7 +155,7 @@ public partial class ExcelService
     private static async Task StageMediaAsync<TMedia, TMyMedia>(
         LuminaPathDbContext context, XLWorkbook workbook, LuminaUser user, LibraryExcelPreviewResult result,
         LibrarySheetImportSpec<TMedia, TMyMedia> spec)
-        where TMedia : Media, new()
+        where TMedia : Core.Models.Base.Media, new()
         where TMyMedia : MyMedia
     {
         if (!workbook.TryGetWorksheet(spec.SheetName, out var worksheet)) return;

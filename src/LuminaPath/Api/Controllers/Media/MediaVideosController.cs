@@ -3,7 +3,7 @@ using LuminaPath.Core.Dtos;
 using LuminaPath.Core.Entities.Results;
 using LuminaPath.Core.Enums;
 using LuminaPath.Infrastructure.Identity;
-using LuminaPath.Infrastructure.Services.ModelServices;
+using LuminaPath.Infrastructure.Services.Media;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;

@@ -3,10 +3,10 @@ using LuminaPath.Core.Enums;
 using LuminaPath.Infrastructure;
 using LuminaPath.Infrastructure.Services.AiChat;
 using LuminaPath.Infrastructure.Services.AiChat.Tools;
-using LuminaPath.Infrastructure.Services.ModelServices;
+using LuminaPath.Infrastructure.Services.Quests;
+using LuminaPath.Tests.Utilities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Test.Utilities;
 
 namespace LuminaPath.Tests.Services;
 
@@ -15,7 +15,7 @@ public class CreateQuestToolTests
     [Fact]
     public async Task ExecuteAsync_CreatesQuestScopedToTheCurrentUser()
     {
-        var options = Test.Utilities.DbContext.TestDbContextOptions();
+        var options = LuminaPath.Tests.Utilities.DbContext.TestDbContextOptions();
         var tool = new CreateQuestTool();
 
         var json = await tool.ExecuteAsync(
@@ -41,7 +41,7 @@ public class CreateQuestToolTests
     [Fact]
     public async Task ExecuteAsync_BlankTitle_ReturnsErrorAndPersistsNothing()
     {
-        var options = Test.Utilities.DbContext.TestDbContextOptions();
+        var options = LuminaPath.Tests.Utilities.DbContext.TestDbContextOptions();
         var tool = new CreateQuestTool();
 
         var json = await tool.ExecuteAsync(
@@ -60,7 +60,7 @@ public class CreateQuestToolTests
     [Fact]
     public async Task ExecuteAsync_UnknownEnumValues_FallBackToDefaults()
     {
-        var options = Test.Utilities.DbContext.TestDbContextOptions();
+        var options = LuminaPath.Tests.Utilities.DbContext.TestDbContextOptions();
         var tool = new CreateQuestTool();
 
         await tool.ExecuteAsync(
@@ -77,7 +77,7 @@ public class CreateQuestToolTests
     [Fact]
     public async Task ExecuteAsync_ParsesDueDateAsUtc()
     {
-        var options = Test.Utilities.DbContext.TestDbContextOptions();
+        var options = LuminaPath.Tests.Utilities.DbContext.TestDbContextOptions();
         var tool = new CreateQuestTool();
 
         await tool.ExecuteAsync(

@@ -1,6 +1,47 @@
 import { QuestPriority, QuestRecurrence, QuestType } from '../services/quest-board.service';
 import { QuestFilter } from '../domain/quest-sections.builder';
 
+export type QuestViewMode = 'cards' | 'compact';
+
+export type QuestEditDraft = {
+  title: string;
+  notes: string;
+  type: QuestType;
+  priority: QuestPriority;
+  recurrence: QuestRecurrence;
+  dueDate: string | null;
+  tags: string;
+  myGameId: number | null;
+  skillId: number | null;
+  folderId: number | null;
+};
+
+export type QuestQuickAddPreset = {
+  title?: string;
+  dueDate?: string | null;
+  skillId?: number | null;
+  myGameId?: number | null;
+  folderId?: number | null;
+  advancedOpen?: boolean;
+};
+
+export type QuestQuickAddSubmit = {
+  title: string;
+  type: QuestType;
+  priority: QuestPriority;
+  recurrence: QuestRecurrence;
+  dueDate: string | null;
+  myGameId: number | null;
+  skillId: number | null;
+  folderId?: number | null;
+};
+
+export type SkillForm = {
+  name: string;
+  icon: string;
+  color: string;
+};
+
 export type PageMode = 'quests' | 'folders' | 'skills';
 export type ModalMode = 'skill' | 'node' | null;
 

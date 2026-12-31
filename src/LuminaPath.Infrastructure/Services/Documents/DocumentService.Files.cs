@@ -10,7 +10,7 @@ using LuminaPath.Infrastructure.Services.Storage;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
-namespace LuminaPath.Infrastructure.Services.ModelServices;
+namespace LuminaPath.Infrastructure.Services.Documents;
 
 public partial class DocumentService
 {
@@ -125,7 +125,7 @@ public partial class DocumentService
 
         if (existingDocument.MediaId != null)
         {
-            var media = await context.Set<Media>()
+            var media = await context.Set<Core.Models.Base.Media>()
                 .FirstOrDefaultAsync(item => item.Id == existingDocument.MediaId);
             if (media != null)
             {

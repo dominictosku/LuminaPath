@@ -1,7 +1,7 @@
 using LuminaPath.Core.Enums;
 using LuminaPath.Core.Models;
 
-namespace Test.Utilities
+namespace LuminaPath.Tests.Utilities
 {
     public static class Seeding
 	{

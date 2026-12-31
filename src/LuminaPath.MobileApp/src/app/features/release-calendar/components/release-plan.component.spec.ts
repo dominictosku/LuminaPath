@@ -1,5 +1,5 @@
-import { Game, MyGame } from '../../games/models/games.model';
-import { GameStatus } from '../../library/models/library-status.model';
+import { Game, MyGame } from 'src/app/media/models/games.model';
+import { GameStatus } from 'src/app/media/models/library-status.model';
 import { ReleasePlanComponent } from './release-plan.component';
 
 describe('ReleasePlanComponent forecasts', () => {

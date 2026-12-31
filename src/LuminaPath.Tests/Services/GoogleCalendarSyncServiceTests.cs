@@ -2,11 +2,11 @@ using LuminaPath.Core.Enums;
 using LuminaPath.Core.Models;
 using LuminaPath.Core.Models.ThirdParty;
 using LuminaPath.Infrastructure;
-using LuminaPath.Infrastructure.Services;
-using LuminaPath.Infrastructure.Services.ThirdParty.GoogleCalendar;
+using LuminaPath.Infrastructure.Services.Integrations.GoogleCalendar;
+using LuminaPath.Infrastructure.Services.Settings;
+using LuminaPath.Tests.Utilities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
-using Test.Utilities;
 
 namespace LuminaPath.Tests.Services;
 
@@ -17,7 +17,7 @@ public class GoogleCalendarSyncServiceTests
     [Fact]
     public async Task SyncAsync_PushesLibraryReleasesAndDatedOpenQuests_AndDeletesStale()
     {
-        var options = Test.Utilities.DbContext.TestDbContextOptions();
+        var options = LuminaPath.Tests.Utilities.DbContext.TestDbContextOptions();
         int futureGameId, questId, scheduledQuestId, sessionId;
 
         await using (var db = new LuminaPathDbContext(options))
@@ -134,7 +134,7 @@ public class GoogleCalendarSyncServiceTests
     [Fact]
     public async Task SyncAsync_StoresResolvedCalendarIdAndLastSyncedAt()
     {
-        var options = Test.Utilities.DbContext.TestDbContextOptions();
+        var options = LuminaPath.Tests.Utilities.DbContext.TestDbContextOptions();
         await using (var db = new LuminaPathDbContext(options))
         {
             db.CalendarIntegrations.Add(new CalendarIntegration
@@ -163,7 +163,7 @@ public class GoogleCalendarSyncServiceTests
     [Fact]
     public async Task SyncAsync_WhenNotConnected_Throws()
     {
-        var options = Test.Utilities.DbContext.TestDbContextOptions();
+        var options = LuminaPath.Tests.Utilities.DbContext.TestDbContextOptions();
         var service = NewService(options, new FakeCalendarApi());
 
         await Assert.ThrowsAsync<InvalidOperationException>(

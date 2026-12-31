@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using LuminaPath.Infrastructure;
 
-namespace Test.Utilities
+namespace LuminaPath.Tests.Utilities
 {
 	public static class DbContext
 	{

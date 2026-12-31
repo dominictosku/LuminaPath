@@ -25,26 +25,26 @@ import {
   IonSpinner,
 } from '@ionic/angular/standalone';
 import { firstValueFrom } from 'rxjs';
-import { Movie } from '../models/movies.model';
-import { MyMovieService } from '../services/my-movie.service';
-import { MovieService } from '../services/movie.service';
+import { Movie } from 'src/app/media/models/movies.model';
+import { MyMovieService } from 'src/app/media/services/my-movie.service';
+import { MovieService } from 'src/app/media/services/movie.service';
 import { AuthService } from 'src/app/core/auth/services/auth.service';
-import { MediaStore } from 'src/app/features/library/state/media.store';
-import { MediaDetailToolbarComponent } from 'src/app/features/library/components/media-detail-toolbar/media-detail-toolbar.component';
-import { MediaDetailController } from 'src/app/features/library/services/media-detail.controller';
-import { LibraryCreateDialogComponent } from 'src/app/features/library/components/library-create-dialog/library-create-dialog.component';
+import { MediaStore } from 'src/app/media/state/media.store';
+import { MediaDetailToolbarComponent } from 'src/app/media/components/media-detail-toolbar/media-detail-toolbar.component';
+import { MediaDetailController } from 'src/app/media/services/media-detail.controller';
+import { LibraryCreateDialogComponent } from 'src/app/media/components/library-create-dialog/library-create-dialog.component';
 import {
   CreateMediaForm,
   emptyCreateForm,
-} from 'src/app/features/library/components/library-create-dialog/library-create-dialog.model';
+} from 'src/app/media/components/library-create-dialog/library-create-dialog.model';
 import { MEDIA_MODE_OPTIONS, MediaModeOption } from 'src/app/shared/services/media-mode.service';
-import { MediaLibraryViewService } from 'src/app/features/library/services/media-library-view.service';
-import { RequestCache } from 'src/app/shared/services/request-cache.service';
+import { MediaLibraryViewService } from 'src/app/media/services/media-library-view.service';
+import { RequestCache } from 'src/app/core/services/request-cache.service';
 import { extractErrorMessage } from 'src/app/shared/utils/extract-error';
 import { formatHoursMinutes, formatShortDate } from 'src/app/shared/utils/format';
 import { toDateInputValue } from 'src/app/shared/utils/date-helpers';
 import { goBackOrHome } from 'src/app/shared/utils/navigation';
-import { watchStatusLabel } from 'src/app/features/library/models/library-status.model';
+import { watchStatusLabel } from 'src/app/media/models/library-status.model';
 import { mediaImageUrl } from 'src/app/shared/utils/media-url';
 import { DetailTabOption, DetailTabsComponent } from 'src/app/shared/components/detail-tabs/detail-tabs.component';
 import { MediaAvailabilityComponent } from 'src/app/shared/components/media-availability/media-availability.component';

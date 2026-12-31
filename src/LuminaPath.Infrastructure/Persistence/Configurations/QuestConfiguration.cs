@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace LuminaPath.Infrastructure.ModelConfiguration
+namespace LuminaPath.Infrastructure.Persistence.Configurations
 {
     public class QuestConfiguration : IEntityTypeConfiguration<Quest>
     {

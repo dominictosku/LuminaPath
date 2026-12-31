@@ -1,7 +1,8 @@
+using LuminaPath.Infrastructure.Services.Integrations;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace LuminaPath.Infrastructure.Services.Application.BackgroundJobs;
+namespace LuminaPath.Infrastructure.Services.BackgroundJobs;
 
 internal static class BackgroundJobServiceCollectionExtensions
 {

@@ -1,6 +1,6 @@
 using static LuminaPath.Core.Entities.PSN.PSNTrophy;
 
-namespace LuminaPath.Infrastructure.Services.ThirdParty;
+namespace LuminaPath.Infrastructure.Services.Integrations;
 
 public interface IPsnTrophyClient
 {

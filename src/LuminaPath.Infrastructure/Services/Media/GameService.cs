@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using LuminaPath.Core.Dtos;
 using LuminaPath.Core.Entities;
 using LuminaPath.Core.Entities.Results;
@@ -6,11 +7,11 @@ using LuminaPath.Core.Extensions;
 using LuminaPath.Core.Mapping;
 using LuminaPath.Core.Models;
 using LuminaPath.Infrastructure.Services.Auditing;
-using LuminaPath.Infrastructure.Services.ModelServices.Base;
+using LuminaPath.Infrastructure.Services.Documents;
+using LuminaPath.Infrastructure.Services.Media.Base;
 using Microsoft.EntityFrameworkCore;
-using System.Linq.Expressions;
 
-namespace LuminaPath.Infrastructure.Services.ModelServices
+namespace LuminaPath.Infrastructure.Services.Media
 {
     public class GameService : MediaModelService<Game, MyGame>
     {

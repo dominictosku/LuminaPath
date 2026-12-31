@@ -3,7 +3,7 @@
   class="library-shell"
   [scrollEvents]="true"
   (ionScroll)="onContentScroll($event)">
-  <ion-refresher slot="fixed" (ionRefresh)="loadGames($event)">
+  <ion-refresher slot="fixed" (ionRefresh)="loadMedia($event)">
     <ion-refresher-content></ion-refresher-content>
   </ion-refresher>
 
@@ -89,7 +89,7 @@
       <section class="notice" role="alert">
         <ion-icon name="search-outline"></ion-icon>
         <span>{{ errorMessage }}</span>
-        <ion-button fill="clear" (click)="loadGames()">Retry</ion-button>
+        <ion-button fill="clear" (click)="loadMedia()">Retry</ion-button>
       </section>
     }
 
@@ -110,7 +110,7 @@
       </section>
     }
 
-    @if (!isLoading && (filteredGames().length || showingPrevious() || bulk.selectionMode || creator.canCreate || sortMode !== 'title')) {
+    @if (!isLoading && (filteredItems().length || showingPrevious() || bulk.selectionMode || creator.canCreate || sortMode !== 'title')) {
       <section class="results-heading">
         <div>
           <h2 aria-live="polite">
@@ -118,8 +118,8 @@
               {{ refreshing() ? 'Updating results…' : 'Showing previous results' }}
             } @else {
               {{ resultTitle }} {{ hasActiveFilters ? 'matching your filters' : isDiscover ? 'to explore' : 'in your library' }}
-              @if (resultCount === null || filteredGames().length < resultCount) {
-                <span class="loaded-count">· {{ filteredGames().length }} loaded</span>
+              @if (resultCount === null || filteredItems().length < resultCount) {
+                <span class="loaded-count">· {{ filteredItems().length }} loaded</span>
               }
             }
           </h2>
@@ -196,18 +196,18 @@
       </section>
     }
 
-    @if (!isLoading && viewMode === 'grid' && filteredGames().length) {
+    @if (!isLoading && viewMode === 'grid' && filteredItems().length) {
       <section #listAnchor class="game-grid" [attr.aria-busy]="refreshing()" [attr.inert]="showingPrevious() ? '' : null"
                [style.padding-top.px]="scroll.gridPadding().top" [style.padding-bottom.px]="scroll.gridPadding().bottom">
-        @for (game of scroll.visibleItems(); track trackByGameId($index, game)) {
+        @for (item of scroll.visibleItems(); track item.id) {
           <app-library-card
-            [item]="game"
+            [item]="item"
             [mediaMode]="mediaMode"
-            [isAdding]="isAdding(game)"
+            [isAdding]="isAdding(item)"
             [selectionMode]="bulk.selectionMode"
-            [selectable]="bulk.isSelectable(game)"
-            [selected]="bulk.isSelected(game)"
-            (edit)="openGameListDialog($event)"
+            [selectable]="bulk.isSelectable(item)"
+            [selected]="bulk.isSelected(item)"
+            (edit)="openEntryDialog($event)"
             (details)="openDetails($event)"
             (selectionChange)="bulk.toggleItemSelection($event)">
           </app-library-card>
@@ -215,19 +215,19 @@
       </section>
     }
 
-    @if (!isLoading && viewMode === 'table' && filteredGames().length) {
+    @if (!isLoading && viewMode === 'table' && filteredItems().length) {
       <section #listAnchor class="table-anchor" [attr.aria-busy]="refreshing()" [attr.inert]="showingPrevious() ? '' : null">
         <app-library-table
           [items]="scroll.visibleItems()"
           [window]="scroll.window()"
           [mediaMode]="mediaMode"
-          [savingId]="selectedGame && isAdding(selectedGame) ? selectedGame.id : null"
+          [savingId]="selectedItem && isAdding(selectedItem) ? selectedItem.id : null"
           (details)="openDetails($event)"
-          (edit)="openGameListDialog($event)" />
+          (edit)="openEntryDialog($event)" />
       </section>
     }
 
-    @if (!isLoading && viewMode === 'list' && filteredGames().length) {
+    @if (!isLoading && viewMode === 'list' && filteredItems().length) {
       <!-- Virtualised: only the visible-window slice is rendered. The
            container's height matches the *full* list so the scrollbar +
            infinite-scroll trigger behave as if every row were present. -->
@@ -235,16 +235,16 @@
         #listAnchor
         class="game-list" [attr.aria-busy]="refreshing()" [attr.inert]="showingPrevious() ? '' : null"
         [style.height.px]="scroll.window().totalHeight">
-        @for (game of scroll.visibleItems(); track trackByGameId($index, game); let i = $index) {
+        @for (item of scroll.visibleItems(); track item.id; let i = $index) {
           <app-library-list-row
             class="game-list__virtual-row"
-            [item]="game"
+            [item]="item"
             [mediaMode]="mediaMode"
-            [isAdding]="isAdding(game)"
+            [isAdding]="isAdding(item)"
             [selectionMode]="bulk.selectionMode"
-            [selectable]="bulk.isSelectable(game)"
-            [selected]="bulk.isSelected(game)"
-            (edit)="openGameListDialog($event)"
+            [selectable]="bulk.isSelectable(item)"
+            [selected]="bulk.isSelected(item)"
+            (edit)="openEntryDialog($event)"
             (details)="openDetails($event)"
             (selectionChange)="bulk.toggleItemSelection($event)"
             [style.top.px]="(scroll.window().start + i) * listRowStride">
@@ -253,7 +253,7 @@
       </section>
     }
 
-    @if (!isLoading && !errorMessage && !filteredGames().length) {
+    @if (!isLoading && !errorMessage && !filteredItems().length) {
       <section class="empty-state">
         <ion-icon [name]="mediaMode.icon" aria-hidden="true"></ion-icon>
         @if (hasActiveFilters) {
@@ -277,7 +277,7 @@
   <ion-infinite-scroll
     threshold="160px"
     [disabled]="!hasMorePages || isLoading || refreshing() || showingPrevious()"
-    (ionInfinite)="loadMoreGames($event)">
+    (ionInfinite)="loadMoreMedia($event)">
     <ion-infinite-scroll-content
       loadingSpinner="crescent"
       loadingText="Loading more">
@@ -287,18 +287,18 @@
 
 <app-library-add-dialog
   [(isOpen)]="isAddDialogOpen"
-  [(form)]="addGameForm"
-  [selectedGame]="selectedGame"
+  [(form)]="entryForm"
+  [selectedItem]="selectedItem"
   [mediaMode]="mediaMode"
   [statusOptions]="statusOptions"
   [isGamesMode]="isGamesMode"
   [isEpisodeMode]="isEpisodeMode"
-  [isEditing]="isEditingSelectedGame()"
+  [isEditing]="isEditingEntry()"
   [errorMessage]="errorMessage"
   (details)="openDetails($event)"
-  [isSaving]="selectedGame ? isAdding(selectedGame) : false"
+  [isSaving]="selectedItem ? isAdding(selectedItem) : false"
   (dismiss)="closeAddDialog()"
-  (submitted)="submitAddGame()" />
+  (submitted)="saveEntry()" />
 
 <app-library-create-dialog
   [(isOpen)]="creator.isOpen"
@@ -312,26 +312,26 @@
 
 <ion-modal
   class="media-detail-modal"
-  [isOpen]="isDetailOpen()"
+  [isOpen]="details.isOpen()"
   [canDismiss]="true"
-  (willDismiss)="onDetailModalWillDismiss($event)"
-  (didDismiss)="onDetailModalDismiss($event)"
+  (willDismiss)="details.willDismiss($event)"
+  (didDismiss)="details.didDismiss($event)"
   aria-label="Media details">
   <ng-template>
-    @defer (when isDetailOpen()) {
-      @if (activeDetail(); as detail) {
+    @defer (when details.isOpen()) {
+      @if (details.active(); as detail) {
         @switch (detail.kind) {
           @case ('games') {
-            <app-my-game-details class="ion-page" [gameId]="detail.id" [isModal]="true" (dismiss)="closeDetails()" />
+            <app-my-game-details class="ion-page" [gameId]="detail.id" [isModal]="true" (dismiss)="details.close()" />
           }
           @case ('movies') {
-            <app-movie-details class="ion-page" [movieId]="detail.id" [isModal]="true" (dismiss)="closeDetails()" />
+            <app-movie-details class="ion-page" [movieId]="detail.id" [isModal]="true" (dismiss)="details.close()" />
           }
           @case ('animes') {
-            <app-anime-details-modal class="ion-page" [mediaId]="detail.id" (dismiss)="closeDetails()" />
+            <app-anime-details-modal class="ion-page" [mediaId]="detail.id" (dismiss)="details.close()" />
           }
           @case ('series') {
-            <app-series-details-modal class="ion-page" [mediaId]="detail.id" (dismiss)="closeDetails()" />
+            <app-series-details-modal class="ion-page" [mediaId]="detail.id" (dismiss)="details.close()" />
           }
         }
       }

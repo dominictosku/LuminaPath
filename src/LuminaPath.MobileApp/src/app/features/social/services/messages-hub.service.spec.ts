@@ -1,7 +1,7 @@
 import { Injectable, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { HubConnection, HubConnectionState } from '@microsoft/signalr';
-import { ApiEndpointService } from 'src/app/shared/services/api-endpoint.service';
+import { ApiEndpointService } from 'src/app/core/services/api-endpoint.service';
 import { MessagesHubService } from './messages-hub.service';
 
 class FakeHubConnection {

@@ -3,7 +3,7 @@ using LuminaPath.Infrastructure;
 using LuminaPath.Infrastructure.Identity;
 using Microsoft.EntityFrameworkCore;
 
-namespace Test.Infrastructure
+namespace LuminaPath.Tests.Infrastructure
 {
     public class UtcDateTimeTests
     {

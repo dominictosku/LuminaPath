@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 
 import { MediaModeOption } from 'src/app/shared/services/media-mode.service';
-import { MediaItem } from '../models/media-item.model';
+import { MediaItem } from 'src/app/media/models/media-item.model';
 import {
   LibraryIntelligenceSummary,
   summarizeLibraryIntelligence,

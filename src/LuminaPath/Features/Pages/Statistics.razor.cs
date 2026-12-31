@@ -1,6 +1,6 @@
-using LuminaPath.Core.Models;
 using LuminaPath.Core.Enums;
-using LuminaPath.Infrastructure.Services.ModelServices;
+using LuminaPath.Core.Models;
+using LuminaPath.Infrastructure.Services.Media;
 
 namespace LuminaPath.Features.Pages;
 

@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using LuminaPath.Core.Dtos;
 using LuminaPath.Core.Enums;
-using LuminaPath.Infrastructure.Services.ModelServices;
+using LuminaPath.Infrastructure.Services.Quests;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace LuminaPath.Infrastructure.Services.AiChat.Tools;

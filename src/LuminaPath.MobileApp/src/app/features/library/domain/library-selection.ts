@@ -1,4 +1,4 @@
-import { MediaItem } from '../models/media-item.model';
+import { MediaItem } from 'src/app/media/models/media-item.model';
 
 export function selectableLibraryItems(items: readonly MediaItem[]): MediaItem[] {
   return items.filter((item) => !!item.libraryEntry);

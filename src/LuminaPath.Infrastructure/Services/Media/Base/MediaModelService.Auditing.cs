@@ -3,10 +3,10 @@ using LuminaPath.Core.Interfaces;
 using LuminaPath.Core.Models.Base;
 using LuminaPath.Infrastructure.Services.Auditing;
 
-namespace LuminaPath.Infrastructure.Services.ModelServices.Base;
+namespace LuminaPath.Infrastructure.Services.Media.Base;
 
 public abstract partial class MediaModelService<TMedia, TUserMedia> : GenericModelService<TMedia>
-    where TMedia : Media
+    where TMedia : Core.Models.Base.Media
     where TUserMedia : MyMedia, IMyMedia
 {
     private sealed record MediaAuditSnapshot(

@@ -8,7 +8,7 @@ import {
 import {
   ApiEndpointService,
   resolveApiEndpoint,
-} from 'src/app/shared/services/api-endpoint.service';
+} from 'src/app/core/services/api-endpoint.service';
 
 import { TwoFactorService } from './two-factor.service';
 

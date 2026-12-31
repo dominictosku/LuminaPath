@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using LuminaPath.Api.Controllers;
 using LuminaPath.Core.Dtos;
 using LuminaPath.Core.Entities;
 using LuminaPath.Core.Entities.Results;
@@ -9,16 +10,17 @@ using LuminaPath.Core.Models;
 using LuminaPath.Core.Models.Base;
 using LuminaPath.Core.Models.ThirdParty;
 using LuminaPath.Infrastructure;
-using LuminaPath.Api.Controllers;
 using LuminaPath.Infrastructure.Identity;
-using LuminaPath.Infrastructure.Services.ModelServices;
+using LuminaPath.Infrastructure.Services.Documents;
+using LuminaPath.Infrastructure.Services.Media;
+using LuminaPath.Infrastructure.Services.Quests;
+using LuminaPath.Tests.Utilities;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
-using Test.Utilities;
 
 namespace LuminaPath.Tests.Infrastructure;
 
@@ -27,7 +29,7 @@ public sealed class DomainModelAndConcurrencyRegressionTests
     [Fact]
     public void DbContextModel_ConsolidatesAnimeAndSeriesOntoEpisodicMedia_AndConfiguresXminConcurrencyTokens()
     {
-        var options = Test.Utilities.DbContext.TestDbContextOptions();
+        var options = LuminaPath.Tests.Utilities.DbContext.TestDbContextOptions();
         using var dbContext = new LuminaPathDbContext(options);
 
         var episodicType = dbContext.Model.FindEntityType(typeof(EpisodicMedia));
@@ -68,7 +70,7 @@ public sealed class DomainModelAndConcurrencyRegressionTests
     [Fact]
     public async Task SeriesService_PutAsync_RecalculatesPersistedUserWatchTimesInSameUnitOfWork()
     {
-        var options = Test.Utilities.DbContext.TestDbContextOptions();
+        var options = LuminaPath.Tests.Utilities.DbContext.TestDbContextOptions();
         const string userId = "user-1";
         int seriesId;
 
@@ -120,7 +122,7 @@ public sealed class DomainModelAndConcurrencyRegressionTests
     [Fact]
     public async Task MyGameService_PutAsync_PreservesServerOwnedFieldsAndMyGameInfo()
     {
-        var options = Test.Utilities.DbContext.TestDbContextOptions();
+        var options = LuminaPath.Tests.Utilities.DbContext.TestDbContextOptions();
         const string userId = "owner-1";
         int gameId;
         int myGameId;
@@ -179,7 +181,7 @@ public sealed class DomainModelAndConcurrencyRegressionTests
     [Fact]
     public async Task MediaModelService_DeleteAsync_DeletesMediaAndDocumentThenCleansUpUnreferencedBlob()
     {
-        var options = Test.Utilities.DbContext.TestDbContextOptions();
+        var options = LuminaPath.Tests.Utilities.DbContext.TestDbContextOptions();
         int gameId;
 
         await using (var seed = new LuminaPathDbContext(options))
@@ -220,7 +222,7 @@ public sealed class DomainModelAndConcurrencyRegressionTests
     [Fact]
     public async Task GameService_Search_IsCaseInsensitive()
     {
-        var options = Test.Utilities.DbContext.TestDbContextOptions();
+        var options = LuminaPath.Tests.Utilities.DbContext.TestDbContextOptions();
         await using (var seed = new LuminaPathDbContext(options))
         {
             seed.Games.AddRange(
@@ -255,7 +257,7 @@ public sealed class DomainModelAndConcurrencyRegressionTests
     [Fact]
     public async Task QuestsController_MapsValidationErrorsToBadRequest_AndMissingEntitiesToNotFound()
     {
-        var options = Test.Utilities.DbContext.TestDbContextOptions();
+        var options = LuminaPath.Tests.Utilities.DbContext.TestDbContextOptions();
         const string userId = "user-1";
         var factory = new TestDbContextFactory(options);
         var questService = new QuestService(factory);

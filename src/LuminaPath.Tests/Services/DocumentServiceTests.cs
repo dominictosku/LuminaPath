@@ -5,14 +5,14 @@ using LuminaPath.Core.Models;
 using LuminaPath.Extensions;
 using LuminaPath.Infrastructure;
 using LuminaPath.Infrastructure.Services.Auditing;
-using LuminaPath.Infrastructure.Services.ModelServices;
+using LuminaPath.Infrastructure.Services.Documents;
+using LuminaPath.Tests.Utilities;
 using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Moq;
-using Test.Utilities;
 
-namespace Test.Services
+namespace LuminaPath.Tests.Services
 {
     public class DocumentServiceTests
     {

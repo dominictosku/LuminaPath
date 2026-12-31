@@ -2,7 +2,7 @@ using LuminaPath.Core.Enums;
 using Microsoft.VisualBasic.FileIO;
 using System.Text.RegularExpressions;
 
-namespace LuminaPath.Infrastructure.Services;
+namespace LuminaPath.Infrastructure.Services.Imports;
 
 public partial class ExcelService
 {

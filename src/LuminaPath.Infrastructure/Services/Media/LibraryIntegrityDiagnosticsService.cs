@@ -2,7 +2,7 @@ using LuminaPath.Core.Models;
 using LuminaPath.Core.Models.Base;
 using Microsoft.EntityFrameworkCore;
 
-namespace LuminaPath.Infrastructure.Services.Application;
+namespace LuminaPath.Infrastructure.Services.Media;
 
 public sealed class LibraryIntegrityDiagnosticsService
 {
@@ -103,7 +103,7 @@ public sealed class LibraryIntegrityDiagnosticsService
             documentsMissingStorageDetails);
     }
 
-    private static string GetMediaType(Media? media)
+    private static string GetMediaType(Core.Models.Base.Media? media)
     {
         return media switch
         {

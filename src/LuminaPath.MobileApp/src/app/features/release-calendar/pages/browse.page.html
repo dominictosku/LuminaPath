@@ -60,7 +60,7 @@
     }
   </main>
   <app-library-add-dialog [(isOpen)]="isAddDialogOpen" [(form)]="addGameForm"
-    [selectedGame]="selectedMedia" [mediaMode]="mediaMode" [statusOptions]="statusOptions"
+    [selectedItem]="selectedMedia" [mediaMode]="mediaMode" [statusOptions]="statusOptions"
     [isGamesMode]="isGamesMode" [isEpisodeMode]="isEpisodeMode" [isEditing]="isEditingSelectedGame()"
     [isSaving]="selectedItem ? isAdding(selectedItem) : false" [errorMessage]="errorMessage"
     (details)="openSelectedDetails($event)" (dismiss)="closeAddDialog()" (submitted)="submitAddGame()" />

@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.DataProtection;
 
-namespace LuminaPath.Infrastructure.Services.ThirdParty.GoogleCalendar;
+namespace LuminaPath.Infrastructure.Services.Integrations.GoogleCalendar;
 
 /// <summary>
 /// Encrypts/decrypts OAuth refresh tokens before they touch the database,

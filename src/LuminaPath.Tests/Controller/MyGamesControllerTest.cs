@@ -1,17 +1,17 @@
+using LuminaPath.Api.Controllers;
 using LuminaPath.Core.Dtos;
 using LuminaPath.Core.Entities;
 using LuminaPath.Core.Enums;
 using LuminaPath.Core.Mapping;
 using LuminaPath.Core.Models;
 using LuminaPath.Infrastructure;
-using LuminaPath.Api.Controllers;
 using LuminaPath.Infrastructure.Identity;
-using LuminaPath.Infrastructure.Services.ModelServices;
+using LuminaPath.Infrastructure.Services.Media;
+using LuminaPath.Tests.Utilities;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Test.Utilities;
 
-namespace Test.Controller
+namespace LuminaPath.Tests.Controller
 {
     public class MyGamesControllerTest
     {

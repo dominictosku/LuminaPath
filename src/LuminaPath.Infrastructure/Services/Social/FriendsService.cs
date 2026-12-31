@@ -8,7 +8,7 @@ using LuminaPath.Infrastructure.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace LuminaPath.Infrastructure.Services.ModelServices
+namespace LuminaPath.Infrastructure.Services.Social
 {
     public class FriendsService : IFriendsService
     {

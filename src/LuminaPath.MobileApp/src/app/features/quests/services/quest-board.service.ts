@@ -1,8 +1,8 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { ApiEndpointService } from 'src/app/shared/services/api-endpoint.service';
-import { RequestCache } from 'src/app/shared/services/request-cache.service';
+import { ApiEndpointService } from 'src/app/core/services/api-endpoint.service';
+import { RequestCache } from 'src/app/core/services/request-cache.service';
 
 import type { ApiSchemas } from 'src/app/shared/api/api-schema.types';
 import type {

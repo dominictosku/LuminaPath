@@ -1,9 +1,8 @@
+import { BacklogItem, KIND_COLORS, KIND_ICONS, libraryKindFor } from 'src/app/media/models/backlog-item.model';
 import { startOfDay } from 'src/app/shared/utils/date-helpers';
 import { mediaImageUrl } from 'src/app/shared/utils/media-url';
 import { AchievementInfo, Quest } from '../../quests/services/quest-board.service';
 import { BrowseItem } from '../../release-calendar/models/browse.model';
-import { BacklogItem, KIND_COLORS, KIND_ICONS } from '../../statistics/models/statistic.model';
-import { galaxyLibraryKind } from '../../statistics/domain/media-galaxy.layout';
 import {
   JOURNEY_CATEGORY_COLORS,
   JourneyCategory,
@@ -91,7 +90,7 @@ export function collectJourneyMilestones(input: JourneySourceInput): JourneyMile
       detailText: details || item.statusLabel,
       featured: (item.rating ?? 0) >= 9 || item.consumedHours >= 45,
       route: ['/library'],
-      queryParams: { mediaKind: galaxyLibraryKind(item.kind), mediaId: item.id },
+      queryParams: { mediaKind: libraryKindFor(item.kind), mediaId: item.id },
     });
   }
 

@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideIonicAngular } from '@ionic/angular/standalone';
 
-import { Game } from '../../games/models/games.model';
+import { Game } from 'src/app/media/models/games.model';
 import { ReleaseCalendarComponent } from './release-calendar.component';
 
 function releaseGame(id: number, name: string, daysFromToday: number): Game {

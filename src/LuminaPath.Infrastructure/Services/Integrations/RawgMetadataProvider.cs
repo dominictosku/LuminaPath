@@ -3,11 +3,11 @@ using System.Text.Json.Serialization;
 using LuminaPath.Core.Enums;
 using LuminaPath.Core.Extensions;
 using LuminaPath.Core.Models;
-using LuminaPath.Infrastructure.Services;
+using LuminaPath.Infrastructure.Services.Settings;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
-namespace LuminaPath.Infrastructure.Services.ThirdParty;
+namespace LuminaPath.Infrastructure.Services.Integrations;
 
 public sealed class RawgMetadataProvider : IGameMetadataProvider
 {

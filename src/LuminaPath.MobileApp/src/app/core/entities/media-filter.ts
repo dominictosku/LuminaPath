@@ -12,18 +12,9 @@ export class MediaFilter {
   SmartFilter = 'none';
   Paging = new Paging();
 
-  resetPaging(): void {
-    this.setPageIndex(1);
-  }
-
   setCount(count: number): void {
     this.Paging.Count = count;
     this.Paging.PageIndex = 1;
-  }
-
-  setPageIndex(pageIndex: number): void {
-    this.Paging.PageIndex = pageIndex;
-    this.Paging.Count = 0;
   }
 }
 

@@ -1,7 +1,7 @@
 using LuminaPath.Core.Entities;
 using LuminaPath.Infrastructure.Extensions;
 
-namespace LuminaPath.Infrastructure.Services.ModelServices.Base;
+namespace LuminaPath.Infrastructure.Services.Media.Base;
 
 internal static class PaginationFactory
 {

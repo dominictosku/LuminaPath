@@ -6,15 +6,15 @@ import { MediaMode, MediaModeService } from 'src/app/shared/services/media-mode.
 import { extractErrorMessage } from 'src/app/shared/utils/extract-error';
 import { capitalize } from 'src/app/shared/utils/format';
 import { normalizeIsoDate } from 'src/app/shared/utils/date-helpers';
-import { buildGamePost } from 'src/app/features/games/domain/game-catalog';
-import { Anime } from 'src/app/features/anime/models/anime.model';
-import { Series } from 'src/app/features/series/models/series.model';
-import { GameService } from 'src/app/features/games/services/game.service';
-import { AnimeService } from 'src/app/features/anime/services/anime.service';
-import { SeriesService } from 'src/app/features/series/services/series.service';
+import { buildGamePost } from 'src/app/media/domain/game-catalog';
+import { Anime } from 'src/app/media/models/anime.model';
+import { Series } from 'src/app/media/models/series.model';
+import { GameService } from 'src/app/media/services/game.service';
+import { AnimeService } from 'src/app/media/services/anime.service';
+import { SeriesService } from 'src/app/media/services/series.service';
 
-import { MediaStore } from '../state/media.store';
-import { CreateMediaForm, emptyCreateForm } from '../components/library-create-dialog/library-create-dialog.model';
+import { MediaStore } from 'src/app/media/state/media.store';
+import { CreateMediaForm, emptyCreateForm } from 'src/app/media/components/library-create-dialog/library-create-dialog.model';
 
 /**
  * Admin-only "create a catalog entry" flow. Owns the create dialog's state and

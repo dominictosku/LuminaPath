@@ -1,9 +1,9 @@
 using LuminaPath.Infrastructure;
-using LuminaPath.Infrastructure.Services;
-using LuminaPath.Infrastructure.Services.ThirdParty.GoogleCalendar;
+using LuminaPath.Infrastructure.Services.Integrations.GoogleCalendar;
+using LuminaPath.Infrastructure.Services.Settings;
+using LuminaPath.Tests.Utilities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
-using Test.Utilities;
 
 namespace LuminaPath.Tests.Services;
 
@@ -12,7 +12,7 @@ public class GoogleCalendarSettingsResolverTests
     [Fact]
     public async Task GetAsync_WithNoStoredSettings_FallsBackToOptions()
     {
-        var options = Test.Utilities.DbContext.TestDbContextOptions();
+        var options = LuminaPath.Tests.Utilities.DbContext.TestDbContextOptions();
         var resolver = NewResolver(options, new GoogleCalendarOptions
         {
             ClientId = "env-id",
@@ -31,7 +31,7 @@ public class GoogleCalendarSettingsResolverTests
     [Fact]
     public async Task GetAsync_WithStoredSettings_OverridesOptions()
     {
-        var options = Test.Utilities.DbContext.TestDbContextOptions();
+        var options = LuminaPath.Tests.Utilities.DbContext.TestDbContextOptions();
         var settings = new ApplicationSettingsService(new TestDbContextFactory(options));
         await settings.SaveGoogleCalendarSettingsAsync(
             new GoogleCalendarSettings("db-id", "db-secret", "DbCalendar"));
@@ -54,7 +54,7 @@ public class GoogleCalendarSettingsResolverTests
     [Fact]
     public async Task GetAsync_WithNothingConfigured_IsNotConfigured()
     {
-        var options = Test.Utilities.DbContext.TestDbContextOptions();
+        var options = LuminaPath.Tests.Utilities.DbContext.TestDbContextOptions();
         var resolver = NewResolver(options, new GoogleCalendarOptions());
 
         var effective = await resolver.GetAsync(CancellationToken.None);
@@ -67,7 +67,7 @@ public class GoogleCalendarSettingsResolverTests
     [Fact]
     public async Task GetAsync_WithStoredClientIdButNoSecret_FallsBackToOptionSecretPerField()
     {
-        var options = Test.Utilities.DbContext.TestDbContextOptions();
+        var options = LuminaPath.Tests.Utilities.DbContext.TestDbContextOptions();
         var settings = new ApplicationSettingsService(new TestDbContextFactory(options));
         // Only the client id is stored; the secret is left blank.
         await settings.SaveGoogleCalendarSettingsAsync(

@@ -6,22 +6,22 @@ import { BehaviorSubject, Observable, Subject, of, throwError } from 'rxjs';
 import { signal } from '@angular/core';
 
 import { MediaModeService } from 'src/app/shared/services/media-mode.service';
-import { LibraryQueryService } from '../services/library-query.service';
-import { MediaStore } from '../state/media.store';
+import { LibraryQueryService } from 'src/app/media/services/library-query.service';
+import { MediaStore } from 'src/app/media/state/media.store';
 import { LibraryPage } from './library.page';
 import { ReleaseNotificationService } from 'src/app/shared/services/release-notification.service';
 import { DataExportService } from 'src/app/shared/services/data-export.service';
 import { PaginateResult } from 'src/app/core/entities/paginated-result';
-import { MediaLibraryFacade } from '../services/media-library.facade';
-import { MediaItem, UserMediaEntry } from '../models/media-item.model';
-import { GameStatus } from '../models/library-status.model';
-import { GameService } from 'src/app/features/games/services/game.service';
-import { AnimeService } from 'src/app/features/anime/services/anime.service';
-import { SeriesService } from 'src/app/features/series/services/series.service';
+import { MediaLibraryFacade } from 'src/app/media/services/media-library.facade';
+import { MediaItem, UserMediaEntry } from 'src/app/media/models/media-item.model';
+import { GameStatus } from 'src/app/media/models/library-status.model';
+import { GameService } from 'src/app/media/services/game.service';
+import { AnimeService } from 'src/app/media/services/anime.service';
+import { SeriesService } from 'src/app/media/services/series.service';
 import { AuthService } from 'src/app/core/auth/services/auth.service';
-import { Game } from 'src/app/features/games/models/games.model';
-import { Anime } from 'src/app/features/anime/models/anime.model';
-import { Series } from 'src/app/features/series/models/series.model';
+import { Game } from 'src/app/media/models/games.model';
+import { Anime } from 'src/app/media/models/anime.model';
+import { Series } from 'src/app/media/models/series.model';
 
 function makeGame(overrides: Partial<MediaItem> = {}): MediaItem {
   return {
@@ -162,8 +162,8 @@ describe('LibraryPage', () => {
     await flushMicrotasks();
 
     expect(mediaLibrary.getAll).toHaveBeenCalledTimes(1);
-    expect(component.games.length).toBe(2);
-    expect(component.filteredGames().length).toBe(2);
+    expect(component.items.length).toBe(2);
+    expect(component.filteredItems().length).toBe(2);
     expect(component.isLoading).toBe(false);
     expect(component.errorMessage).toBe('');
   });
@@ -176,7 +176,7 @@ describe('LibraryPage', () => {
     TestBed.flushEffects();
     expect(component.resultTitle).toBe('101 games');
     component.viewMode = 'table';
-    expect(component.filteredGames()).toHaveLength(1);
+    expect(component.filteredItems()).toHaveLength(1);
     expect(mediaLibrary.getAll).toHaveBeenCalledTimes(1);
     expect(localStorage.getItem('luminapath.library.layout')).toBe('table');
 
@@ -201,13 +201,13 @@ describe('LibraryPage', () => {
     TestBed.flushEffects();
 
     const complete = vi.fn();
-    component.loadMoreGames({ target: { complete } } as unknown as CustomEvent);
+    component.loadMoreMedia({ target: { complete } } as unknown as CustomEvent);
     await flushMicrotasks();
     TestBed.flushEffects();
 
     expect(mediaLibrary.getAll).toHaveBeenCalledTimes(2);
-    expect(component.games.map((game) => game.id)).toEqual([1, 2]);
-    expect(component.filteredGames().map((game) => game.id)).toEqual([1, 2]);
+    expect(component.items.map((game) => game.id)).toEqual([1, 2]);
+    expect(component.filteredItems().map((game) => game.id)).toEqual([1, 2]);
     expect(component.hasMorePages).toBe(false);
     expect(complete).toHaveBeenCalled();
   });
@@ -245,8 +245,8 @@ describe('LibraryPage', () => {
     fixture.detectChanges();
     await flushMicrotasks();
 
-    expect(component.games).toEqual([]);
-    expect(component.filteredGames()).toEqual([]);
+    expect(component.items).toEqual([]);
+    expect(component.filteredItems()).toEqual([]);
     expect(component.errorMessage).toBe('Games could not be loaded.');
     expect(component.isLoading).toBe(false);
   });
@@ -389,7 +389,7 @@ describe('LibraryPage', () => {
     expect(component.priorities).toEqual([]);
   });
 
-  it('submitAddGame calls addToLibrary for a catalog game and updates state on success', async () => {
+  it('saveEntry calls addToLibrary for a catalog game and updates state on success', async () => {
     const game = makeGame({ id: 7, name: 'Hades' });
     await configure(of(pageOf([game])));
     fixture.detectChanges();
@@ -401,8 +401,8 @@ describe('LibraryPage', () => {
     });
     mediaLibrary.addToLibrary.mockReturnValue(of(persistedMyGame));
 
-    component.openGameListDialog(game);
-    component.addGameForm = {
+    component.openEntryDialog(game);
+    component.entryForm = {
       status: 1,
       timeSpend: 5,
       rating: null,
@@ -411,7 +411,7 @@ describe('LibraryPage', () => {
       currentEpisode: null,
     };
 
-    component.submitAddGame();
+    component.saveEntry();
     await flushMicrotasks();
 
     expect(mediaLibrary.addToLibrary).toHaveBeenCalledWith(7, {
@@ -428,7 +428,7 @@ describe('LibraryPage', () => {
     expect(component.isAdding(game)).toBe(false);
   });
 
-  it('submitAddGame routes to updateLibraryEntry when the game is already owned', async () => {
+  it('saveEntry routes to updateLibraryEntry when the game is already owned', async () => {
     const existing = makeEntry({ id: 99, status: 1 });
     const game = makeGame({ id: 7, name: 'Hades', libraryEntry: existing });
     await configure(of(pageOf([game])));
@@ -437,8 +437,8 @@ describe('LibraryPage', () => {
     const updated = makeEntry({ id: 99, status: 2 });
     mediaLibrary.updateLibraryEntry.mockReturnValue(of(updated));
 
-    component.openGameListDialog(game);
-    component.addGameForm = {
+    component.openEntryDialog(game);
+    component.entryForm = {
       status: 2,
       timeSpend: 0,
       rating: null,
@@ -447,7 +447,7 @@ describe('LibraryPage', () => {
       currentEpisode: null,
     };
 
-    component.submitAddGame();
+    component.saveEntry();
     await flushMicrotasks();
 
     expect(mediaLibrary.updateLibraryEntry).toHaveBeenCalledWith(99, 7, {
@@ -462,7 +462,7 @@ describe('LibraryPage', () => {
     expect(component.successMessage).toBe('Hades was saved.');
   });
 
-  it('submitAddGame surfaces backend duplicate-error messages', async () => {
+  it('saveEntry surfaces backend duplicate-error messages', async () => {
     const game = makeGame({ id: 7, name: 'Hades' });
     await configure(of(pageOf([game])));
     fixture.detectChanges();
@@ -471,8 +471,8 @@ describe('LibraryPage', () => {
       throwError(() => ({ error: 'This is game already added' })),
     );
 
-    component.openGameListDialog(game);
-    component.submitAddGame();
+    component.openEntryDialog(game);
+    component.saveEntry();
     await flushMicrotasks();
 
     expect(component.errorMessage).toBe('This is game already added');
@@ -489,13 +489,13 @@ describe('LibraryPage', () => {
     await fixture.whenStable();
     mediaLibrary.getAll.mockReturnValue(of(pageOf([])));
     mediaLibrary.updateLibraryEntry.mockReturnValue(of(makeEntry({ id: 9, status: GameStatus.Completed })));
-    component.openGameListDialog(item);
-    component.addGameForm.status = GameStatus.Completed;
-    await component.submitAddGame();
+    component.openEntryDialog(item);
+    component.entryForm.status = GameStatus.Completed;
+    await component.saveEntry();
     await fixture.whenStable();
     expect(mediaLibrary.getAll).toHaveBeenCalledTimes(2);
     expect(mediaLibrary.getAll.mock.lastCall![0]?.Status).toBe(GameStatus.Playing);
-    expect(component.filteredGames()).toEqual([]);
+    expect(component.filteredItems()).toEqual([]);
     expect(component.resultCount).toBe(0);
   });
 
@@ -510,20 +510,20 @@ describe('LibraryPage', () => {
     TestBed.inject(MediaStore).libraryEntryRemoved(item.id, 'games');
     await fixture.whenStable();
     expect(mediaLibrary.getAll.mock.lastCall![0]?.SearchString).toBe('trail');
-    expect(component.filteredGames()).toEqual([next]);
+    expect(component.filteredItems()).toEqual([next]);
     expect(component.hasMorePages).toBe(false);
   });
 
-  it('submitAddGame ignores re-entry while a request is in-flight', async () => {
+  it('saveEntry ignores re-entry while a request is in-flight', async () => {
     const game = makeGame({ id: 7, name: 'Hades' });
     await configure(of(pageOf([game])));
     fixture.detectChanges();
 
     mediaLibrary.addToLibrary.mockReturnValue(new Observable<UserMediaEntry>(() => {}));
 
-    component.openGameListDialog(game);
-    component.submitAddGame();
-    component.submitAddGame();
+    component.openEntryDialog(game);
+    component.saveEntry();
+    component.saveEntry();
 
     expect(mediaLibrary.addToLibrary).toHaveBeenCalledTimes(1);
   });
@@ -532,7 +532,7 @@ describe('LibraryPage', () => {
     await configure(of(pageOf([])));
     fixture.detectChanges();
 
-    component.submitAddGame();
+    component.saveEntry();
 
     expect(mediaLibrary.addToLibrary).not.toHaveBeenCalled();
     expect(mediaLibrary.updateLibraryEntry).not.toHaveBeenCalled();
@@ -564,7 +564,7 @@ describe('LibraryPage', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     TestBed.flushEffects();
-    mediaLibrary.updateLibraryEntry.mockImplementation((libraryEntryId, mediaId, details) =>
+    mediaLibrary.updateLibraryEntry.mockImplementation((libraryEntryId, _mediaId, details) =>
       of(makeEntry({ id: libraryEntryId, status: details.status, timeSpend: details.timeSpend })),
     );
 
@@ -609,10 +609,10 @@ describe('LibraryPage', () => {
     TestBed.flushEffects();
 
     expect(mediaLibrary.removeFromLibrary).toHaveBeenCalledWith(99);
-    expect(component.games.find((game) => game.id === 7)?.libraryEntry).toBeNull();
-    expect(component.games.find((game) => game.id === 8)).toBeTruthy();
+    expect(component.items.find((game) => game.id === 7)?.libraryEntry).toBeNull();
+    expect(component.items.find((game) => game.id === 8)).toBeTruthy();
     expect(component.successMessage).toBe('1 game removed from your library.');
-    expect(component.filteredGames()).toEqual([]);
+    expect(component.filteredItems()).toEqual([]);
     expect(component.bulk.selectionMode).toBe(false);
   });
 
@@ -670,10 +670,26 @@ describe('LibraryPage', () => {
     queryParams.next(convertToParamMap({ mediaKind: 'games', editMediaId: '42' }));
     await flushMicrotasks();
     expect(mediaLibrary.get).toHaveBeenCalledWith(42, 'games');
-    expect(component.selectedGame?.id).toBe(42);
+    expect(component.selectedItem?.id).toBe(42);
     expect(component.isAddDialogOpen).toBe(true);
     queryParams.next(convertToParamMap({}));
     expect(component.isAddDialogOpen).toBe(false);
+  });
+
+  it('cancels a pending tracking lookup when a different detail opens', async () => {
+    const delayed = new Subject<MediaItem>();
+    await configure(of(pageOf([])));
+    mediaLibrary.get.mockReturnValue(delayed);
+    fixture.detectChanges();
+
+    queryParams.next(convertToParamMap({ mediaKind: 'games', editMediaId: '42' }));
+    queryParams.next(convertToParamMap({ mediaKind: 'games', mediaId: '7' }));
+    delayed.next(makeGame({ id: 42 }));
+    await flushMicrotasks();
+
+    expect(component.details.active()).toEqual({ kind: 'games', id: 7 });
+    expect(component.isAddDialogOpen).toBe(false);
+    expect(component.selectedItem).toBeNull();
   });
 
   it('replaces a tracking link with details in one navigation', async () => {
@@ -685,7 +701,7 @@ describe('LibraryPage', () => {
     await flushMicrotasks();
     component.openDetails(game);
     expect(component.isAddDialogOpen).toBe(false);
-    expect(component.selectedGame).toBeNull();
+    expect(component.selectedItem).toBeNull();
     expect(router.navigate).toHaveBeenCalledExactlyOnceWith(['/library'], {
       queryParams: { mediaKind: 'games', mediaId: 42, editMediaId: null }, queryParamsHandling: 'merge', replaceUrl: true,
     });
@@ -717,8 +733,8 @@ describe('LibraryPage', () => {
     queryParams.next(convertToParamMap({ mediaKind: 'games', mediaId: '42' }));
     fixture.detectChanges();
     await flushMicrotasks();
-    expect(component.activeDetail()).toEqual({ kind: 'games', id: 42 });
-    expect(component.isDetailOpen()).toBe(true);
+    expect(component.details.active()).toEqual({ kind: 'games', id: 42 });
+    expect(component.details.isOpen()).toBe(true);
     expect(component.searchTerm).toBe('Hades');
     expect(mediaLibrary.getAll.mock.calls.length).toBe(calls);
   });
@@ -727,11 +743,11 @@ describe('LibraryPage', () => {
     await configure(of(pageOf([])));
     fixture.detectChanges();
     queryParams.next(convertToParamMap({ mediaKind: 'games', mediaId: '42' }));
-    component.closeDetails();
-    expect(component.isDetailOpen()).toBe(false);
-    expect(component.activeDetail()).toEqual({ kind: 'games', id: 42 });
-    component.onDetailModalDismiss();
-    expect(component.activeDetail()).toBeNull();
+    component.details.close();
+    expect(component.details.isOpen()).toBe(false);
+    expect(component.details.active()).toEqual({ kind: 'games', id: 42 });
+    component.details.didDismiss();
+    expect(component.details.active()).toBeNull();
     expect(router.navigate).toHaveBeenCalledWith(['/library'], {
       queryParams: { mediaKind: null, mediaId: null, editMediaId: null }, queryParamsHandling: 'merge', replaceUrl: true,
     });
@@ -744,12 +760,12 @@ describe('LibraryPage', () => {
     const outer = document.createElement('div');
     const editor = document.createElement('div');
     outer.append(editor);
-    outer.addEventListener('willDismiss', event => component.onDetailModalWillDismiss(event));
-    outer.addEventListener('didDismiss', event => component.onDetailModalDismiss(event));
+    outer.addEventListener('willDismiss', event => component.details.willDismiss(event));
+    outer.addEventListener('didDismiss', event => component.details.didDismiss(event));
     editor.dispatchEvent(new Event('willDismiss', { bubbles: true }));
     editor.dispatchEvent(new Event('didDismiss', { bubbles: true }));
-    expect(component.activeDetail()).toEqual({ kind: 'games', id: 42 });
-    expect(component.isDetailOpen()).toBe(true);
+    expect(component.details.active()).toEqual({ kind: 'games', id: 42 });
+    expect(component.details.isOpen()).toBe(true);
     expect(router.navigate).not.toHaveBeenCalled();
   });
 
@@ -759,8 +775,8 @@ describe('LibraryPage', () => {
     await flushMicrotasks();
     queryParams.next(convertToParamMap({ mediaKind: 'games', mediaId: '42' }));
     queryParams.next(convertToParamMap({}));
-    component.onDetailModalDismiss();
-    expect(component.isDetailOpen()).toBe(false);
+    component.details.didDismiss();
+    expect(component.details.isOpen()).toBe(false);
     expect(mediaLibrary.getAll).toHaveBeenCalledTimes(1);
     expect(router.navigate).not.toHaveBeenCalled();
   });
@@ -771,7 +787,7 @@ describe('LibraryPage', () => {
     await flushMicrotasks();
     component.ionViewWillEnter();
     expect(mediaLibrary.getAll).toHaveBeenCalledTimes(1);
-    expect(component.filteredGames().length).toBe(1);
+    expect(component.filteredItems().length).toBe(1);
   });
 
   it('recovers a cleared store on tab return without requiring Clear filters', async () => {
@@ -782,7 +798,7 @@ describe('LibraryPage', () => {
     TestBed.flushEffects();
     component.ionViewWillEnter();
     await flushMicrotasks();
-    expect(component.filteredGames().map(item => item.id)).toEqual([42]);
+    expect(component.filteredItems().map(item => item.id)).toEqual([42]);
     expect(mediaLibrary.getAll).toHaveBeenCalledTimes(2);
   });
 

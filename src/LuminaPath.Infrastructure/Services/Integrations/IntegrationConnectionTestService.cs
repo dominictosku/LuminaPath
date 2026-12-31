@@ -4,11 +4,11 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using LuminaPath.Infrastructure.Services.AiChat;
-using LuminaPath.Infrastructure.Services.ThirdParty;
-using LuminaPath.Infrastructure.Services.ThirdParty.GoogleCalendar;
+using LuminaPath.Infrastructure.Services.Integrations.GoogleCalendar;
+using LuminaPath.Infrastructure.Services.Settings;
 using Microsoft.Extensions.Options;
 
-namespace LuminaPath.Infrastructure.Services.Application;
+namespace LuminaPath.Infrastructure.Services.Integrations;
 
 public sealed class IntegrationConnectionTestService
 {

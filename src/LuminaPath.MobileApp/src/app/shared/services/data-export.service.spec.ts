@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 
-import { ApiEndpointService } from './api-endpoint.service';
+import { ApiEndpointService } from 'src/app/core/services/api-endpoint.service';
 import { DataExportService } from './data-export.service';
 
 describe('DataExportService', () => {

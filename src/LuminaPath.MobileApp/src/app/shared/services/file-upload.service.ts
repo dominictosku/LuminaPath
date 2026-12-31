@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
-import { ApiEndpointService } from './api-endpoint.service';
+import { ApiEndpointService } from 'src/app/core/services/api-endpoint.service';
 
 /**
  * Shape returned by `POST /api/files`. Mirrors the backend's response

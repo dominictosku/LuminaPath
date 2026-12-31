@@ -5,10 +5,10 @@ import { MediaModeService } from 'src/app/shared/services/media-mode.service';
 import { extractErrorMessage } from 'src/app/shared/utils/extract-error';
 import { serializeDate } from 'src/app/shared/utils/date-helpers';
 
-import { MediaStore } from '../state/media.store';
-import { MediaLibraryViewService } from './media-library-view.service';
-import { LibraryEntryDetails, MediaItem, UserMediaEntry } from '../models/media-item.model';
-import { GameStatus } from '../models/library-status.model';
+import { MediaStore } from 'src/app/media/state/media.store';
+import { MediaLibraryViewService } from 'src/app/media/services/media-library-view.service';
+import { LibraryEntryDetails, MediaItem, UserMediaEntry } from 'src/app/media/models/media-item.model';
+import { GameStatus } from 'src/app/media/models/library-status.model';
 import {
   bulkSelectionSummary,
   pruneSelectedMediaIds,
@@ -20,7 +20,7 @@ import {
 
 interface BulkActionsConfig {
   /** Source of the currently filtered/visible items (the page's signal). */
-  filteredGames: Signal<MediaItem[]>;
+  filteredItems: Signal<MediaItem[]>;
   onSuccess: (message: string) => void;
   onError: (message: string) => void;
 }
@@ -55,12 +55,12 @@ export class LibraryBulkActions {
   get isBulkMutating(): boolean { return this.isBulkMutatingSignal(); }
   set isBulkMutating(value: boolean) { this.isBulkMutatingSignal.set(value); }
 
-  private filteredGames: Signal<MediaItem[]> = signal<MediaItem[]>([]);
+  private filteredItems: Signal<MediaItem[]> = signal<MediaItem[]>([]);
   private onSuccess: (message: string) => void = () => {};
   private onError: (message: string) => void = () => {};
 
   configure(config: BulkActionsConfig): void {
-    this.filteredGames = config.filteredGames;
+    this.filteredItems = config.filteredItems;
     this.onSuccess = config.onSuccess;
     this.onError = config.onError;
   }
@@ -74,7 +74,7 @@ export class LibraryBulkActions {
   }
 
   get visibleLibraryItems(): MediaItem[] {
-    return selectableLibraryItems(this.filteredGames());
+    return selectableLibraryItems(this.filteredItems());
   }
 
   get selectedLibraryItems(): MediaItem[] {
@@ -106,7 +106,7 @@ export class LibraryBulkActions {
   }
 
   selectVisible(): void {
-    this.selectedItemIds = selectVisibleLibraryItemIds(this.selectedItemIds, this.filteredGames());
+    this.selectedItemIds = selectVisibleLibraryItemIds(this.selectedItemIds, this.filteredItems());
   }
 
   clearSelection(): void {

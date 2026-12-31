@@ -1,7 +1,7 @@
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { ApiEndpointService } from 'src/app/shared/services/api-endpoint.service';
+import { ApiEndpointService } from 'src/app/core/services/api-endpoint.service';
 import { LibraryImportService } from './library-import.service';
 
 describe('LibraryImportService', () => {

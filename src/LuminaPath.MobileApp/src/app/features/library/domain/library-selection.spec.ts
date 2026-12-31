@@ -7,7 +7,7 @@ import {
   selectedMediaItems,
   toggleSelectedMediaId,
 } from './library-selection';
-import { MediaItem, UserMediaEntry } from '../models/media-item.model';
+import { MediaItem, UserMediaEntry } from 'src/app/media/models/media-item.model';
 
 function entry(overrides: Partial<UserMediaEntry> = {}): UserMediaEntry {
   return {

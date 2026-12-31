@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
-import { ApiEndpointService } from 'src/app/shared/services/api-endpoint.service';
+import { ApiEndpointService } from 'src/app/core/services/api-endpoint.service';
 
 /**
  * Mirrors ASP.NET Core Identity's `TwoFactorRequest`. All fields are

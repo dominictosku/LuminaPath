@@ -2,7 +2,7 @@ using LuminaPath.Core.Models;
 using LuminaPath.Core.Models.Base;
 using Microsoft.EntityFrameworkCore;
 
-namespace LuminaPath.Infrastructure.Services.Application;
+namespace LuminaPath.Infrastructure.Services.Integrations;
 
 public sealed class MetadataRefreshMaintenanceService
 {
@@ -104,7 +104,7 @@ public sealed class MetadataRefreshMaintenanceService
         string mediaType,
         string label,
         CancellationToken cancellationToken)
-        where TMedia : Media
+        where TMedia : Core.Models.Base.Media
     {
         await using var context = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
         var candidates = await context.Set<TMedia>()

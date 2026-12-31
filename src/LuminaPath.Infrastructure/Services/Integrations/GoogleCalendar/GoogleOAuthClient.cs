@@ -2,7 +2,7 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 
-namespace LuminaPath.Infrastructure.Services.ThirdParty.GoogleCalendar;
+namespace LuminaPath.Infrastructure.Services.Integrations.GoogleCalendar;
 
 /// <summary>
 /// Google OAuth 2.0 calls (authorization URL, code exchange, refresh, revoke).

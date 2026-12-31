@@ -1,6 +1,6 @@
 using LuminaPath.Core.Entities;
 using LuminaPath.Core.Models;
-using LuminaPath.Infrastructure.Services.ModelServices;
+using LuminaPath.Infrastructure.Services.Documents;
 
 namespace LuminaPath.Features.Documents
 {

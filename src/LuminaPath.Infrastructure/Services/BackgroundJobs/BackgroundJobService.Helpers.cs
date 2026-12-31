@@ -3,7 +3,7 @@ using LuminaPath.Core.Models;
 using LuminaPath.Infrastructure.Services.Auditing;
 using Microsoft.EntityFrameworkCore;
 
-namespace LuminaPath.Infrastructure.Services.Application.BackgroundJobs;
+namespace LuminaPath.Infrastructure.Services.BackgroundJobs;
 
 public sealed partial class BackgroundJobService
 {

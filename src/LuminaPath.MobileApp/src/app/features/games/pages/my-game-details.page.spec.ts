@@ -6,14 +6,14 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { provideIonicAngular } from '@ionic/angular/standalone';
 import { of, Subject, throwError } from 'rxjs';
-import { RequestCache } from 'src/app/shared/services/request-cache.service';
+import { RequestCache } from 'src/app/core/services/request-cache.service';
 
 import { MyGameDetailsPage } from './my-game-details.page';
-import { GameService } from 'src/app/features/games/services/game.service';
+import { GameService } from 'src/app/media/services/game.service';
 import { QuestBoardService } from 'src/app/features/quests/services/quest-board.service';
-import { Game, MyGame } from 'src/app/features/games/models/games.model';
+import { Game, MyGame } from 'src/app/media/models/games.model';
 import { GamingSessionService } from 'src/app/features/planning/services/gaming-session.service';
-import { MyGameService } from 'src/app/features/games/services/my-game.service';
+import { MyGameService } from 'src/app/media/services/my-game.service';
 
 function makeGame(overrides: Partial<Game> = {}): Game {
   return Object.assign(new Game(), overrides);

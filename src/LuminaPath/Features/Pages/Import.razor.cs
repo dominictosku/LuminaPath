@@ -1,9 +1,8 @@
 using LuminaPath.Components.Dialogs;
 using LuminaPath.Core.Dtos;
 using LuminaPath.Core.Models.ThirdParty;
-using LuminaPath.Infrastructure.Services;
 using LuminaPath.Infrastructure.Services.Imports;
-using LuminaPath.Infrastructure.Services.ThirdParty;
+using LuminaPath.Infrastructure.Services.Integrations;
 using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.JSInterop;
 using MudBlazor;

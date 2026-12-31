@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { ApiEndpointService } from 'src/app/shared/services/api-endpoint.service';
+import { ApiEndpointService } from 'src/app/core/services/api-endpoint.service';
 import { BrowseItem } from '../models/browse.model';
 
 @Injectable({

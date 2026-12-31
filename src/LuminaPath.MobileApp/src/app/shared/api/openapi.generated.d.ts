@@ -1405,7 +1405,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["SteamStatusResponse"];
+                        "application/json": components["schemas"]["SteamStatusResponse"];
+                        "text/json": components["schemas"]["SteamStatusResponse"];
+                    };
                 };
             };
         };
@@ -1446,7 +1450,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["SteamLibraryPreview"];
+                        "application/json": components["schemas"]["SteamLibraryPreview"];
+                        "text/json": components["schemas"]["SteamLibraryPreview"];
+                    };
                 };
             };
         };
@@ -1485,7 +1493,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["SteamImportResponse"];
+                        "application/json": components["schemas"]["SteamImportResponse"];
+                        "text/json": components["schemas"]["SteamImportResponse"];
+                    };
                 };
             };
         };
@@ -6832,6 +6844,44 @@ export interface components {
         };
         SteamIdentifierRequest: {
             identifier?: string;
+        };
+        SteamImportResponse: {
+            result: components["schemas"]["SteamImportResult"];
+            message?: null | string;
+        };
+        SteamImportResult: {
+            steamId?: string;
+            /** Format: int32 */
+            total?: number | string;
+            /** Format: int32 */
+            added?: number | string;
+            /** Format: int32 */
+            updated?: number | string;
+        };
+        SteamLibraryPreview: {
+            profile?: components["schemas"]["SteamProfile"];
+            /** Format: int32 */
+            gameCount: number | string;
+            games?: components["schemas"]["SteamOwnedGame"][];
+        };
+        SteamOwnedGame: {
+            /** Format: uint32 */
+            appId?: number | string;
+            name?: string;
+            /** Format: int32 */
+            playtimeMinutes?: number | string;
+            /** Format: date-time */
+            lastPlayed?: null | string;
+            iconUrl?: null | string;
+        };
+        SteamProfile: {
+            steamId?: string;
+            personaName?: string;
+            avatarUrl?: null | string;
+            profileUrl?: null | string;
+        };
+        SteamStatusResponse: {
+            configured: boolean;
         };
         TwoFactorRequest: {
             enable?: null | boolean;

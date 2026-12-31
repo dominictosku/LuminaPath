@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { EpisodicMediaDetailsPage } from '../../pages/episodic-media-details/episodic-media-details.page';
-import { animeDetailsProviders } from '../../../anime/pages/anime-details.providers';
-import { seriesDetailsProviders } from '../../../series/pages/series-details.providers';
+import { animeDetailsProviders } from 'src/app/media/adapters/anime-details.providers';
+import { seriesDetailsProviders } from 'src/app/media/adapters/series-details.providers';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,

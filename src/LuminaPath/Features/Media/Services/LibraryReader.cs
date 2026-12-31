@@ -1,5 +1,5 @@
 using LuminaPath.Features.Media.Models;
-using LuminaPath.Infrastructure.Services.ModelServices;
+using LuminaPath.Infrastructure.Services.Media;
 
 namespace LuminaPath.Features.Media.Services;
 

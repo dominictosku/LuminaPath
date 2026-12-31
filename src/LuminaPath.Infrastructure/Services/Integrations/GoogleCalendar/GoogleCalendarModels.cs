@@ -1,4 +1,4 @@
-namespace LuminaPath.Infrastructure.Services.ThirdParty.GoogleCalendar;
+namespace LuminaPath.Infrastructure.Services.Integrations.GoogleCalendar;
 
 /// <summary>Tokens returned by the Google OAuth token endpoint.</summary>
 public sealed record GoogleTokenResult(string AccessToken, string? RefreshToken, string? Email);

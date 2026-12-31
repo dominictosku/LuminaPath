@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { IonBadge, IonIcon } from '@ionic/angular/standalone';
 
-import { BacklogItem } from '../../models/statistic.model';
+import { BacklogItem } from 'src/app/media/models/backlog-item.model';
 import { formatHours } from '../../domain/statistic.computations';
 
 /** Short backlog items (under 12h) the user could realistically finish soon. */

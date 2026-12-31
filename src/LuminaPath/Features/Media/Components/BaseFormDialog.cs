@@ -2,7 +2,7 @@
 using Microsoft.AspNetCore.Components;
 using MudBlazor;
 
-namespace LuminaPath.Pages.Media.Components
+namespace LuminaPath.Features.Media.Components
 {
     public abstract class BaseFormDialog<TEntity> : MudComponentBase
     {

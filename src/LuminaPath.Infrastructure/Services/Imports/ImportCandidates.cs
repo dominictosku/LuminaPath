@@ -9,7 +9,7 @@ internal static class ImportCandidates
     // graphs for matching titles or external IDs, never the entire catalog.
     public static async Task<int[]> ForAsync<T>(
         IQueryable<T> media, IEnumerable<string> titles, IEnumerable<string> externalIds,
-        CancellationToken token = default) where T : Media
+        CancellationToken token = default) where T : Core.Models.Base.Media
     {
         var requested = titles.ToHashSet(StringComparer.OrdinalIgnoreCase);
         var external = externalIds.ToHashSet(StringComparer.OrdinalIgnoreCase);

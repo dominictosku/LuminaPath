@@ -1,6 +1,6 @@
 import { MediaFilter } from 'src/app/core/entities/media-filter';
 import { HttpClient } from '@angular/common/http';
-import { ApiEndpointService } from './api-endpoint.service';
+import { ApiEndpointService } from 'src/app/core/services/api-endpoint.service';
 import { ApiService } from './api.service';
 
 class TestApiService extends ApiService<unknown> {

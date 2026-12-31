@@ -3,7 +3,7 @@ using LuminaPath.Core.Enums;
 using LuminaPath.Core.Models;
 using static LuminaPath.Core.Entities.PSN.PSNTrophy;
 
-namespace LuminaPath.Infrastructure.Services.ThirdParty;
+namespace LuminaPath.Infrastructure.Services.Integrations;
 
 public sealed partial class AchievementSyncService
 {

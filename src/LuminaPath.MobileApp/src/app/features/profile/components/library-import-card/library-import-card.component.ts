@@ -10,7 +10,6 @@ import {
   LibraryExcelPreviewResult,
   LibraryImportService,
   PsnStatusResponse,
-  SteamPreviewResponse,
 } from '../../services/library-import.service';
 
 export type ImportSourceTab = 'steam' | 'excel' | 'psn';
@@ -34,7 +33,6 @@ export class LibraryImportCardComponent implements OnInit {
   // Steam state
   readonly steamConfigured = signal(false);
   readonly steamIdentifier = signal('');
-  readonly steamPreview = signal<SteamPreviewResponse | null>(null);
 
   // Excel state
   readonly selectedExcelFile = signal<File | null>(null);
@@ -100,9 +98,7 @@ export class LibraryImportCardComponent implements OnInit {
 
     await this.runTask(async () => {
       const preview = await firstValueFrom(this.importService.previewSteam(id));
-      this.steamPreview.set(preview);
-      const count = preview.totalGames ?? preview.games?.length ?? 0;
-      this.setFeedback(`Found ${count} Steam game(s) ready to import.`, 'success');
+      this.setFeedback(`Found ${preview.gameCount} Steam game(s) ready to import.`, 'success');
     }, 'Could not preview Steam library.');
   }
 
@@ -113,7 +109,6 @@ export class LibraryImportCardComponent implements OnInit {
     await this.runTask(async () => {
       const response = await firstValueFrom(this.importService.importSteam(id));
       const total = response.result?.total ?? 0;
-      this.steamPreview.set(null);
       this.setFeedback(response.message ?? `Imported ${total} Steam game(s).`, 'success');
     }, 'Could not import Steam library.');
   }

@@ -1,7 +1,7 @@
 using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 
-namespace LuminaPath.Infrastructure.Services.ModelServices.Base;
+namespace LuminaPath.Infrastructure.Services.Media.Base;
 
 internal static class QueryableHelper
 {

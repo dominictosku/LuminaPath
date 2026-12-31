@@ -141,7 +141,7 @@ For complete details on S3, Google Drive, and Azure Blob setups, see the [Storag
 | Variable | Default | Description |
 |---|---|---|
 | `Storage__Provider` | `FileSystem` | Storage provider: `FileSystem`, `S3`, `GoogleDrive`, or `Azure`. |
-| `Storage__FallbackProvider` | empty | Secondary provider to check during provider migration for zero-downtime cutover. |
+| `Storage__FallbackProvider` | empty | Secondary provider to check during a storage migration. |
 | `Storage__Path` | `App_Data/storage` | Local directory path for `FileSystem` uploads. |
 | `Azure__BlobConnectionString` | empty | Azure Blob connection string. |
 | `Azure__BlobContainerName` | `media` | Azure container name. |

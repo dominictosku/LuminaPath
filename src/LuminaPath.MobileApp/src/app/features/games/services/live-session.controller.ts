@@ -3,8 +3,8 @@ import { firstValueFrom } from 'rxjs';
 import { extractErrorMessage } from 'src/app/shared/utils/extract-error';
 import { LiveSessionTrackerService } from 'src/app/shared/services/live-session-tracker.service';
 import { GamingSessionService } from 'src/app/features/planning/services/gaming-session.service';
-import { MyGameService } from 'src/app/features/games/services/my-game.service';
-import { GameLibraryEntry } from 'src/app/features/games/models/my-game.model';
+import { MyGameService } from 'src/app/media/services/my-game.service';
+import { GameLibraryEntry } from 'src/app/media/models/my-game.model';
 import {
   addTrackedHours,
   buildLibraryUpdate,

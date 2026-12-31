@@ -2,7 +2,7 @@ using LuminaPath.Core.Models.Base;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace LuminaPath.Infrastructure.ModelConfiguration
+namespace LuminaPath.Infrastructure.Persistence.Configurations
 {
     public class MediaConfiguration : IEntityTypeConfiguration<Media>
     {

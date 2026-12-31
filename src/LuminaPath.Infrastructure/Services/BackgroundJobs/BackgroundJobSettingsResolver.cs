@@ -1,7 +1,7 @@
-using LuminaPath.Infrastructure.Services;
+using LuminaPath.Infrastructure.Services.Settings;
 using Microsoft.Extensions.Options;
 
-namespace LuminaPath.Infrastructure.Services.Application.BackgroundJobs;
+namespace LuminaPath.Infrastructure.Services.BackgroundJobs;
 
 public sealed class BackgroundJobSettingsResolver
 {

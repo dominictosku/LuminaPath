@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { IonIcon, IonProgressBar } from '@ionic/angular/standalone';
 
-import { BacklogItem } from '../../models/statistic.model';
+import { BacklogItem } from 'src/app/media/models/backlog-item.model';
 import { formatHours } from '../../domain/statistic.computations';
 
 /** Top time sinks: the items consuming the largest share of remaining hours. */

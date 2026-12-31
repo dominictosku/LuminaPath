@@ -3,8 +3,8 @@ using LuminaPath.Core.Mapping;
 using LuminaPath.Core.Models;
 using LuminaPath.Features.Media.Models;
 using LuminaPath.Features.Media.Services;
-using LuminaPath.Infrastructure.Services.ModelServices;
-using Test.Utilities;
+using LuminaPath.Infrastructure.Services.Media;
+using LuminaPath.Tests.Utilities;
 
 namespace LuminaPath.Tests.Features;
 

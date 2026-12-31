@@ -7,7 +7,7 @@ import { Credentials } from 'src/app/core/auth/models/user.model';
 import { AuthService } from '../../services/auth.service';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { ApiEndpointService } from 'src/app/shared/services/api-endpoint.service';
+import { ApiEndpointService } from '../../../services/api-endpoint.service';
 
 @Component({
     selector: 'app-login',

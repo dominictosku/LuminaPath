@@ -4,7 +4,7 @@ using LuminaPath.Infrastructure.Identity;
 using LuminaPath.Infrastructure.Services;
 using LuminaPath.Infrastructure.Services.AiChat;
 using LuminaPath.Infrastructure.Services.Auditing;
-using LuminaPath.Infrastructure.Services.ThirdParty;
+using LuminaPath.Infrastructure.Services.Integrations;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;

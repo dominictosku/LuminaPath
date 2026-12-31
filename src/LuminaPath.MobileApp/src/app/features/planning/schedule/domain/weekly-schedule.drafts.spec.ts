@@ -1,4 +1,4 @@
-import { Game, MyGame } from '../../../games/models/games.model';
+import { Game, MyGame } from 'src/app/media/models/games.model';
 import type { GamingSession } from '../../services/gaming-session.service';
 import type { Quest } from '../../../quests/services/quest-board.service';
 import { buildWeekDays } from './weekly-schedule.helpers';

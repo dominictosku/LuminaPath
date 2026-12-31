@@ -3,7 +3,7 @@ using LuminaPath.Core.Models;
 using LuminaPath.Core.Models.Base;
 using Microsoft.EntityFrameworkCore;
 
-namespace LuminaPath.Infrastructure.Services.ModelServices;
+namespace LuminaPath.Infrastructure.Services.Search;
 
 public sealed class GlobalSearchService : IGlobalSearchService
 {
@@ -208,7 +208,7 @@ public sealed class GlobalSearchService : IGlobalSearchService
     private static void TryAddMediaHit(
         string query,
         List<SearchHit> hits,
-        Media? media,
+        Core.Models.Base.Media? media,
         string status,
         string singularLabel,
         string routeKind,
@@ -381,7 +381,7 @@ public sealed class GlobalSearchService : IGlobalSearchService
         return $"%{escaped}%";
     }
 
-    private static string GenresText(Media? media)
+    private static string GenresText(Core.Models.Base.Media? media)
     {
         return media is null ? string.Empty : string.Join(", ", media.Genres);
     }

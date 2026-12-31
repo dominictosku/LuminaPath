@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using LuminaPath.Core.Entities;
 using LuminaPath.Core.Entities.Results;
 using LuminaPath.Core.Enums;
@@ -5,12 +6,11 @@ using LuminaPath.Core.Interfaces;
 using LuminaPath.Core.Models;
 using LuminaPath.Core.Models.Base;
 using LuminaPath.Infrastructure.Services.Auditing;
-using LuminaPath.Infrastructure.Services.ModelServices.Base;
+using LuminaPath.Infrastructure.Services.Media.Base;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
-using System.Linq.Expressions;
 
-namespace LuminaPath.Infrastructure.Services.ModelServices
+namespace LuminaPath.Infrastructure.Services.Documents
 {
     public partial class DocumentService
     {
@@ -166,7 +166,7 @@ namespace LuminaPath.Infrastructure.Services.ModelServices
                 }
                 else if (entity.Id > 0)
                 {
-                    var dbMedia = await context.Set<Media>().Include(m => m.Image).FirstOrDefaultAsync(m => m.Id == entity.Id);
+                    var dbMedia = await context.Set<Core.Models.Base.Media>().Include(m => m.Image).FirstOrDefaultAsync(m => m.Id == entity.Id);
                     if (dbMedia != null)
                     {
                         dbMedia.Image = null;

@@ -2,9 +2,9 @@ import { canEditCatalog, Credentials, hasAdminRole, User } from '../models/user.
 import { catchError, defaultIfEmpty, defer, finalize, from, map, Observable, of, shareReplay, Subject, switchMap, takeUntil, tap, throwError, timeout, TimeoutError } from 'rxjs';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { ApiEndpointService } from 'src/app/shared/services/api-endpoint.service';
+import { ApiEndpointService } from '../../services/api-endpoint.service';
 import { SessionScope } from './session-scope.service';
-import { RequestCache } from 'src/app/shared/services/request-cache.service';
+import { RequestCache } from '../../services/request-cache.service';
 
 export interface LoginResult {
   authenticated: boolean;

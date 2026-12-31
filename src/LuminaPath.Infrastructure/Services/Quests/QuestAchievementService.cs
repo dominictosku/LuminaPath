@@ -2,7 +2,7 @@ using LuminaPath.Core.Enums;
 using LuminaPath.Core.Models;
 using Microsoft.EntityFrameworkCore;
 
-namespace LuminaPath.Infrastructure.Services.ModelServices;
+namespace LuminaPath.Infrastructure.Services.Quests;
 
 internal static class QuestAchievementService
 {

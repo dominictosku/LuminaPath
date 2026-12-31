@@ -2,7 +2,7 @@ using LuminaPath.Infrastructure.Services.Storage;
 using Microsoft.Extensions.Logging;
 using Moq;
 
-namespace Test.Services.Storage
+namespace LuminaPath.Tests.Services.Storage
 {
     public sealed class FileSystemStorageTests : IDisposable
     {

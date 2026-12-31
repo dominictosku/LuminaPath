@@ -5,11 +5,11 @@ using LuminaPath.Core.Models;
 using LuminaPath.Core.Models.ThirdParty;
 using LuminaPath.Infrastructure;
 using LuminaPath.Infrastructure.Identity;
-using LuminaPath.Infrastructure.Services.ModelServices;
+using LuminaPath.Infrastructure.Services.Media;
+using LuminaPath.Tests.Utilities;
 using Microsoft.EntityFrameworkCore;
-using Test.Utilities;
 
-namespace Test.Services
+namespace LuminaPath.Tests.Services
 {
     public class MyGameServiceTests
     {

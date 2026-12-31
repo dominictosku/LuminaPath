@@ -1,5 +1,5 @@
-import { MediaItem } from '../models/media-item.model';
-import { GameStatus, WatchStatus } from '../models/library-status.model';
+import { MediaItem } from 'src/app/media/models/media-item.model';
+import { GameStatus, WatchStatus } from 'src/app/media/models/library-status.model';
 import {
   LibraryModeContext,
   expectedHoursOf,
@@ -9,7 +9,7 @@ import {
   progressOf,
   remainingOf,
   statusOf,
-} from './media-library-metrics';
+} from 'src/app/media/domain/media-library-metrics';
 
 export type LibraryIntelligenceSummary = {
   totalGames: number;

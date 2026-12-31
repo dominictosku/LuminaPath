@@ -50,12 +50,28 @@ describe('LibraryImportCardComponent', () => {
     expect(component.steamConfigured()).toBe(true);
     expect(component.psnOnlineId()).toBe('DomPSN');
 
-    importService.previewSteam.mockReturnValue(of({ steamId: '123', totalGames: 42 }));
+    importService.previewSteam.mockReturnValue(of({
+      profile: { steamId: '123', personaName: 'Demo' },
+      gameCount: 87,
+      games: Array.from({ length: 12 }, (_, i) => ({ appId: i + 1, name: 'Sample ' + i, playtimeMinutes: 90 })),
+    }));
     component.steamIdentifier.set('my-steam');
     await component.previewSteam();
 
     expect(importService.previewSteam).toHaveBeenCalledWith('my-steam');
-    expect(component.message()).toContain('42 Steam game(s)');
+    expect(component.message()).toContain('87 Steam game(s)');
+  });
+
+  it('reports zero when Steam returns an empty library', async () => {
+    importService.previewSteam.mockReturnValue(of({
+      profile: { steamId: '123', personaName: 'Demo' },
+      gameCount: 0,
+      games: [],
+    }));
+    component.steamIdentifier.set('123');
+    await component.previewSteam();
+
+    expect(component.message()).toContain('0 Steam game(s)');
     expect(component.messageTone()).toBe('success');
   });
 

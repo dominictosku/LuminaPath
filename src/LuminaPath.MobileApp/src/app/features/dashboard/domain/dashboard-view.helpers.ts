@@ -1,5 +1,5 @@
-import { GameStatus, WatchStatus, gameStatusLabel, watchStatusLabel } from '../../library/models/library-status.model';
-import { releaseDateOfGame } from '../../games/domain/game-library-metrics';
+import { GameStatus, WatchStatus, gameStatusLabel, watchStatusLabel } from 'src/app/media/models/library-status.model';
+import { releaseDateOfGame } from 'src/app/media/domain/game-library-metrics';
 import { startOfDay } from 'src/app/shared/utils/date-helpers';
 import { DashboardMediaItem } from '../models/dashboard.model';
 

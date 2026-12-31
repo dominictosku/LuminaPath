@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
-import { KIND_COLORS, StatisticKind } from '../../models/statistic.model';
+import { KIND_COLORS, StatisticKind } from 'src/app/media/models/backlog-item.model';
 import { GalaxyCluster, GalaxyEdge, GalaxyLayout, GalaxyStar } from '../../domain/media-galaxy.layout';
 
 export type GalaxyHoverEvent = {

@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 
-import { Game } from '../../games/models/games.model';
+import { Game } from 'src/app/media/models/games.model';
 import { Quest } from '../../quests/services/quest-board.service';
 import { GamingSession } from './gaming-session.service';
 import { PlanningCalendarService } from './planning-calendar.service';

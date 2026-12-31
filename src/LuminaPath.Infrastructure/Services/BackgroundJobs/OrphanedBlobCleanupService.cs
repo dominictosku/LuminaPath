@@ -3,7 +3,7 @@ using LuminaPath.Infrastructure.Services.Auditing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
-namespace LuminaPath.Infrastructure.Services.Application.BackgroundJobs;
+namespace LuminaPath.Infrastructure.Services.BackgroundJobs;
 
 /// <summary>
 /// Periodic janitor that removes blobs from the configured storage backend

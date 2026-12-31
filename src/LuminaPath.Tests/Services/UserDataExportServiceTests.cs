@@ -5,10 +5,10 @@ using LuminaPath.Core.Models;
 using LuminaPath.Core.Models.ThirdParty;
 using LuminaPath.Infrastructure;
 using LuminaPath.Infrastructure.Identity;
-using LuminaPath.Infrastructure.Services.ModelServices;
-using Test.Utilities;
+using LuminaPath.Infrastructure.Services.Accounts;
+using LuminaPath.Tests.Utilities;
 
-namespace Test.Services;
+namespace LuminaPath.Tests.Services;
 
 public class UserDataExportServiceTests
 {

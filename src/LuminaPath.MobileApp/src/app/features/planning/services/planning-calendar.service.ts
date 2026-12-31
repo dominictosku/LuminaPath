@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 
 import { calendarDay, startOfDay } from 'src/app/shared/utils/date-helpers';
-import { Game } from '../../games/models/games.model';
+import { Game } from 'src/app/media/models/games.model';
 import { Quest } from '../../quests/services/quest-board.service';
 import {
   dateKey as calendarDateKey,

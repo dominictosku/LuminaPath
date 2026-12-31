@@ -2,7 +2,7 @@ using LuminaPath.Core.Enums;
 using LuminaPath.Core.Models;
 using LuminaPath.Infrastructure.Services.Auditing;
 
-namespace LuminaPath.Infrastructure.Services.ModelServices;
+namespace LuminaPath.Infrastructure.Services.Documents;
 
 public partial class DocumentService
 {

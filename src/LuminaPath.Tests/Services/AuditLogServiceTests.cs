@@ -1,14 +1,14 @@
+using System.Security.Claims;
 using LuminaPath.Core.Models;
 using LuminaPath.Infrastructure;
 using LuminaPath.Infrastructure.Services.Auditing;
+using LuminaPath.Tests.Utilities;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Moq;
-using System.Security.Claims;
-using Test.Utilities;
 
-namespace Test.Services;
+namespace LuminaPath.Tests.Services;
 
 public class AuditLogServiceTests
 {

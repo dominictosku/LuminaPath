@@ -8,8 +8,8 @@ import {
 import { EmptyStateComponent } from 'src/app/shared/components/empty-state/empty-state.component';
 import { firstValueFrom } from 'rxjs';
 
-import { GameNewsItem } from 'src/app/features/games/models/games.model';
-import { GameService } from 'src/app/features/games/services/game.service';
+import { GameNewsItem } from 'src/app/media/models/games.model';
+import { GameService } from 'src/app/media/services/game.service';
 import { formatShortDate } from 'src/app/shared/utils/format';
 
 @Component({

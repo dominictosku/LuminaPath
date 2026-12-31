@@ -7,7 +7,7 @@ using LuminaPath.Infrastructure.Identity;
 using Microsoft.EntityFrameworkCore;
 using System.Globalization;
 
-namespace LuminaPath.Infrastructure.Services;
+namespace LuminaPath.Infrastructure.Services.Imports;
 
 public partial class ExcelService
 {
@@ -302,7 +302,7 @@ public partial class ExcelService
     private static int WriteCommonLibraryColumns(
         IXLWorksheet worksheet,
         int row,
-        Media media,
+        Core.Models.Base.Media media,
         string status,
         int priority)
     {

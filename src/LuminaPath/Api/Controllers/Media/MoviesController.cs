@@ -1,8 +1,8 @@
+using LuminaPath.Api.Controllers.Base;
 using LuminaPath.Core.Dtos;
 using LuminaPath.Core.Mapping;
 using LuminaPath.Core.Models;
-using LuminaPath.Api.Controllers.Base;
-using LuminaPath.Infrastructure.Services.ModelServices;
+using LuminaPath.Infrastructure.Services.Media;
 
 namespace LuminaPath.Api.Controllers
 {

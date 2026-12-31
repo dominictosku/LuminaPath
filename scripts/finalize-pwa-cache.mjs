@@ -16,6 +16,17 @@ export function finalizePwaCache(output) {
   if (!existsSync(manifestPath)) return;
 
   const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+  // Exercise the generated navigation regexes. A dev server has no active worker.
+  const matches = (path, positive) => manifest.navigationUrls.some(rule =>
+    rule.positive === positive && new RegExp(rule.regex).test(path));
+  const servesShell = path => matches(path, true) && !matches(path, false);
+  for (const path of ['/Admin', '/Admin/Overview', '/Admin/Settings', '/Account', '/Account/Login', '/Account/Manage']) {
+    if (servesShell(path)) throw new Error('The Angular worker intercepts the server route ' + path);
+  }
+  for (const path of ['/home', '/library', '/settings']) {
+    if (!servesShell(path)) throw new Error('The Angular worker cannot serve ' + path + ' offline.');
+  }
+
   const { outputs } = JSON.parse(readFileSync(resolve(output, 'stats.json'), 'utf8'));
   const shell = manifest.assetGroups.find((group) => group.name === 'app');
   const code = manifest.assetGroups.find((group) => group.name === 'code');

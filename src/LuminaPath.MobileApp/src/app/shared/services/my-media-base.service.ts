@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { inject } from '@angular/core';
-import { ApiEndpointService } from './api-endpoint.service';
+import { ApiEndpointService } from 'src/app/core/services/api-endpoint.service';
 import { ApiService } from './api.service';
 import type { LibraryEntryDetails } from '../models/library-entry-details';
 

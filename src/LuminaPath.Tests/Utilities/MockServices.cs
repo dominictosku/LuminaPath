@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using Moq;
 using System.Security.Claims;
 
-namespace Test.Utilities
+namespace LuminaPath.Tests.Utilities
 {
     public static class MockServices
     {

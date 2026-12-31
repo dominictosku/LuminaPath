@@ -5,7 +5,7 @@ using LuminaPath.Core.Mapping;
 using Microsoft.EntityFrameworkCore;
 using System.Linq.Expressions;
 
-namespace LuminaPath.Infrastructure.Services.ModelServices.Base
+namespace LuminaPath.Infrastructure.Services.Media.Base
 {
     public class GenericModelService<TEntity> : IGenericModelService<TEntity> where TEntity : class, IBasicInfo
     {

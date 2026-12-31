@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace LuminaPath.Infrastructure.Services;
+namespace LuminaPath.Infrastructure.Services.Settings;
 
 public sealed class ApplicationSettingsService
 {

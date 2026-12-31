@@ -1,8 +1,8 @@
+using LuminaPath.Api.Controllers.Base;
 using LuminaPath.Api.RateLimiting;
 using LuminaPath.Core.Dtos;
-using LuminaPath.Api.Controllers.Base;
 using LuminaPath.Infrastructure.Identity;
-using LuminaPath.Infrastructure.Services.ModelServices;
+using LuminaPath.Infrastructure.Services.Search;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;

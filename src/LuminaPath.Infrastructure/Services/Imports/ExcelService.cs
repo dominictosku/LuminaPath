@@ -1,7 +1,7 @@
 using LuminaPath.Infrastructure.Services.Imports;
 using Microsoft.EntityFrameworkCore;
 
-namespace LuminaPath.Infrastructure.Services;
+namespace LuminaPath.Infrastructure.Services.Imports;
 
 public partial class ExcelService : IExcelImportService, IExcelExportService
 {

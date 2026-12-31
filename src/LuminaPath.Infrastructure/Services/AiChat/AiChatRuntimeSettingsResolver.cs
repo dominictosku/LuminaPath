@@ -1,4 +1,4 @@
-using LuminaPath.Infrastructure.Services;
+using LuminaPath.Infrastructure.Services.Settings;
 using Microsoft.Extensions.Options;
 
 namespace LuminaPath.Infrastructure.Services.AiChat;

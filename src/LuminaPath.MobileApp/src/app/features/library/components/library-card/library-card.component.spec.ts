@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { LibraryCardComponent } from './library-card.component';
 import { MEDIA_MODE_OPTIONS } from 'src/app/shared/services/media-mode.service';
-import { MediaItem } from '../../models/media-item.model';
+import { MediaItem } from 'src/app/media/models/media-item.model';
 
 const item: MediaItem = { id: 1, name: 'A story', kind: 'games', image: null, genre: '', description: '', releaseDate: null, libraryEntry: null };
 

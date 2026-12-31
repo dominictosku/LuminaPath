@@ -1,6 +1,6 @@
 import { Signal, computed, signal } from '@angular/core';
 
-import { MediaItem } from '../models/media-item.model';
+import { MediaItem } from 'src/app/media/models/media-item.model';
 import { ViewMode } from '../models/library-filter.model';
 import { computeLibraryListWindow, GridMetrics } from '../domain/library-virtual-list';
 
@@ -9,7 +9,7 @@ import { computeLibraryListWindow, GridMetrics } from '../domain/library-virtual
  * viewport height, and the list's offset inside the scroll container, and
  * derives the slice of items to render (plus the spacer height).
  *
- * Plain class (not a service): it's seeded with the page's `filteredGames`
+ * Plain class (not a service): it's seeded with the page's `filteredItems`
  * signal and owns only reactive state — the DOM wiring (scroll/resize events,
  * anchor measurement) stays in the page where the element refs live.
  */

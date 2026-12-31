@@ -5,11 +5,11 @@ using LuminaPath.Core.Models.Base;
 using Microsoft.EntityFrameworkCore;
 using System.Linq.Expressions;
 
-namespace LuminaPath.Infrastructure.Services.ModelServices.Base;
+namespace LuminaPath.Infrastructure.Services.Media.Base;
 
 public abstract class UserMediaModelService<TUserMedia, TMedia> : GenericMyModelService<TUserMedia>
     where TUserMedia : MyMedia, IMyMedia
-    where TMedia : Media
+    where TMedia : Core.Models.Base.Media
 {
     protected UserMediaModelService(IDbContextFactory<LuminaPathDbContext> dbContextFactory, IObjectMapper mapper)
         : base(dbContextFactory, mapper)

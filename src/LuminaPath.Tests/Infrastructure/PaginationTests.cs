@@ -1,16 +1,17 @@
-using LuminaPath.Core.Entities;
 using LuminaPath.Core.Dtos;
+using LuminaPath.Core.Entities;
 using LuminaPath.Core.Mapping;
 using LuminaPath.Core.Models;
 using LuminaPath.Infrastructure;
 using LuminaPath.Infrastructure.Extensions;
-using LuminaPath.Infrastructure.Services.ModelServices;
+using LuminaPath.Infrastructure.Services.Documents;
+using LuminaPath.Infrastructure.Services.Media;
+using LuminaPath.Tests.Utilities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Moq;
-using Test.Utilities;
 
-namespace Test.Infrastructure
+namespace LuminaPath.Tests.Infrastructure
 {
     public class PaginationTests
     {

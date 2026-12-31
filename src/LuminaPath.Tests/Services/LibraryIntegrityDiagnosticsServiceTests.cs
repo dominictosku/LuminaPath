@@ -1,11 +1,11 @@
 using LuminaPath.Core.Enums;
 using LuminaPath.Core.Models;
 using LuminaPath.Infrastructure;
-using LuminaPath.Infrastructure.Services.Application;
+using LuminaPath.Infrastructure.Services.Media;
+using LuminaPath.Tests.Utilities;
 using Microsoft.EntityFrameworkCore;
-using Test.Utilities;
 
-namespace Test.Services;
+namespace LuminaPath.Tests.Services;
 
 public class LibraryIntegrityDiagnosticsServiceTests
 {

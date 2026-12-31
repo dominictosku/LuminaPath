@@ -2,28 +2,11 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { ApiSchemas } from 'src/app/shared/api/api-schema.types';
-import { ApiEndpointService } from 'src/app/shared/services/api-endpoint.service';
+import { ApiEndpointService } from 'src/app/core/services/api-endpoint.service';
 
-export interface SteamStatusResponse {
-  configured: boolean;
-}
-
-export interface SteamPreviewResponse {
-  steamId: string;
-  personaName?: string | null;
-  totalGames?: number;
-  games?: { name: string; playtimeHours?: number }[];
-}
-
-export interface SteamImportResponse {
-  result?: {
-    steamId: string;
-    total: number;
-    imported?: number;
-    updated?: number;
-  };
-  message?: string;
-}
+export type SteamStatusResponse = ApiSchemas['SteamStatusResponse'];
+export type SteamPreviewResponse = ApiSchemas['SteamLibraryPreview'];
+export type SteamImportResponse = ApiSchemas['SteamImportResponse'];
 
 export type PsnStatusResponse = ApiSchemas['PsnStatusResponse'];
 export type PsnProfileSyncResponse = ApiSchemas['PsnProfileSyncResponse'];

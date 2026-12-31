@@ -5,7 +5,7 @@ using LuminaPath.Infrastructure.Services.Auditing;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
-namespace LuminaPath.Infrastructure.Services.ModelServices
+namespace LuminaPath.Infrastructure.Services.Accounts
 {
     public partial class LuminaUserService
     {

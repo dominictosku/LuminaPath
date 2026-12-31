@@ -1,4 +1,4 @@
-import type { QuestEditDraft } from '../components/quest-detail-sheet/quest-detail-sheet.component';
+import { QuestEditDraft } from '../models/quest-board-view.model';
 import type { Quest, QuestFolder, QuestSkill } from '../services/quest-board.service';
 import {
   buildEditedQuest,

@@ -18,7 +18,7 @@ using static LuminaPath.Core.Entities.PSN.PSNProfile;
 using static LuminaPath.Core.Entities.PSN.PSNTitles;
 using static LuminaPath.Core.Entities.PSN.PSNTrophy;
 
-namespace LuminaPath.Infrastructure.Services.ThirdParty
+namespace LuminaPath.Infrastructure.Services.Integrations
 {
     public class PSNService(
         HttpClient httpClient,

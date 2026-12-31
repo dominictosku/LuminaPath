@@ -3,7 +3,7 @@ using LuminaPath.Core.Models;
 using LuminaPath.Core.Models.Base;
 using Microsoft.EntityFrameworkCore;
 
-namespace LuminaPath.Infrastructure.Services;
+namespace LuminaPath.Infrastructure.Services.Imports;
 
 public partial class ExcelService
 {
@@ -13,7 +13,7 @@ public partial class ExcelService
         Func<TMedia, IEnumerable<TMyMedia>?> LibraryItems,
         Func<TMedia, TMyMedia> CreateLibraryItem,
         Action<TMedia, TMedia>? SetParent)
-        where TMedia : Media
+        where TMedia : Core.Models.Base.Media
         where TMyMedia : MyMedia;
 
     private static readonly LibrarySheetImportSpec<Anime, MyAnime> AnimeSheet = new(
@@ -56,7 +56,7 @@ public partial class ExcelService
         private int? CurrentEpisode { get; set; }
         private int? CurrentWatchTimeMinutes { get; } = row.Integer("Current Watch Time Minutes");
 
-        public static LibraryWorkbookItem Read<TMedia>(WorkbookRow row, string name) where TMedia : Media
+        public static LibraryWorkbookItem Read<TMedia>(WorkbookRow row, string name) where TMedia : Core.Models.Base.Media
         {
             var item = new LibraryWorkbookItem(row, name);
             if (typeof(TMedia) == typeof(Anime))
@@ -83,7 +83,7 @@ public partial class ExcelService
             return item;
         }
 
-        public void Apply(Media media, MyMedia entry)
+        public void Apply(Core.Models.Base.Media media, MyMedia entry)
         {
             media.Description = Description ?? media.Description;
             media.Source = Source ?? media.Source;

@@ -1,11 +1,11 @@
 using LuminaPath.Core.Models;
 using LuminaPath.Infrastructure;
-using LuminaPath.Infrastructure.Services;
-using LuminaPath.Infrastructure.Services.Application.BackgroundJobs;
+using LuminaPath.Infrastructure.Services.BackgroundJobs;
+using LuminaPath.Infrastructure.Services.Settings;
+using LuminaPath.Tests.Utilities;
 using Microsoft.Extensions.Options;
-using Test.Utilities;
 
-namespace Test.Services;
+namespace LuminaPath.Tests.Services;
 
 public class BackgroundJobSettingsResolverTests
 {

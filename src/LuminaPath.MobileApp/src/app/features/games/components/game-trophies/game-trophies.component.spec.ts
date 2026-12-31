@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideIonicAngular } from '@ionic/angular/standalone';
 
-import { UserGameAchievement } from '../../models/my-game.model';
+import { UserGameAchievement } from 'src/app/media/models/my-game.model';
 import { GameTrophiesComponent } from './game-trophies.component';
 
 function trophy(overrides: Partial<UserGameAchievement> = {}): UserGameAchievement {

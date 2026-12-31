@@ -1,5 +1,5 @@
 import { calendarDay } from 'src/app/shared/utils/date-helpers';
-import type { MyGame } from '../../../games/models/games.model';
+import type { MyGame } from 'src/app/media/models/games.model';
 import type { GamingSession } from '../../services/gaming-session.service';
 import type { Quest, QuestEditScope, QuestPriority, QuestRecurrence, QuestType } from '../../../quests/services/quest-board.service';
 import {

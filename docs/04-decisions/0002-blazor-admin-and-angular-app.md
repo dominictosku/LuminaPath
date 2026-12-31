@@ -9,7 +9,7 @@
 LuminaPath ships two distinct user interfaces:
 
 - An **Angular 21 + Ionic** app for everyday end-user use (library, quest board, planning, skill tree). Designed to run as a web SPA and as a Capacitor-wrapped native mobile app.
-- A **Blazor Server** UI inside the API project for admin / debugging surfaces.
+- A **Blazor Server** UI inside the API project for administration, account management and the existing server-rendered user pages.
 
 This is unusual — most projects pick one. The question came up: should we collapse to one front-end and reduce the surface?
 
@@ -17,8 +17,24 @@ This is unusual — most projects pick one. The question came up: should we coll
 
 We will keep both.
 
-- **Angular + Ionic** owns user-facing features. It is the only thing a normal user opens.
-- **Blazor** owns admin, internal tooling, and any view that benefits from being colocated with the server (one-click ops on the DB, ad-hoc data inspection, full-trust server interactivity).
+Angular is the primary client for everyday use. Blazor serves the administration
+and account pages. The standalone ASP.NET Core host also runs Blazor versions of
+Library, Catalog, Quests and other user pages.
+
+### Route ownership
+
+| Host | Paths | Handler |
+|---|---|---|
+| Shared Docker web origin | `/Admin`, `/Admin/**`, `/Account`, `/Account/**` | nginx forwards these to ASP.NET Core. The bare paths redirect to `/Admin/Overview` and `/Account/Login`. |
+| Shared Docker web origin | `/settings`, `/library`, `/discover` and other app routes | Angular, including offline navigation |
+| Standalone ASP.NET Core | `/Admin/Settings` and the existing `/settings` alias | Blazor administrator settings |
+| Standalone ASP.NET Core | `/library`, `/catalog` and legacy `/Media/*` links | Blazor user pages |
+
+Use `/Admin/Settings` for links to server settings on either host. When adding a
+server route on the shared host, keep the nginx proxy rules and Angular's
+`ngsw-config.json` navigation exclusions in sync. Test with a production web
+build after the service worker has taken control. Development and native
+builds disable the worker.
 
 ## Consequences
 
@@ -29,8 +45,6 @@ We will keep both.
 - **Negative**
     - Two component libraries to learn; theme tokens have to be defined in two places if we want visual parity.
     - Risk of admin features quietly drifting into "I'll just do it in Blazor because it's easier" when they should be in the user app.
-- **Neutral / follow-ups**
-    - We should keep a clear rule: **if an end user will ever see it, it goes in the Angular app**. Admin = operator only.
 
 ## Alternatives considered
 

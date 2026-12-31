@@ -1,4 +1,4 @@
-namespace LuminaPath.Infrastructure.Services.ModelServices;
+namespace LuminaPath.Infrastructure.Services.Accounts;
 
 public sealed record UserDataExportFile(byte[] Content, string FileName);
 

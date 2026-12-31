@@ -1,7 +1,7 @@
 using LuminaPath.Core.Enums;
 using Microsoft.EntityFrameworkCore;
 
-namespace LuminaPath.Infrastructure.Services.ModelServices;
+namespace LuminaPath.Infrastructure.Services.Media;
 
 public sealed record LibrarySummary(int Total, int Completed, int Active);
 public sealed record CollectionStats(int Total, int Active, double? RemainingHours, int Short, int Stalled, int Finishable);

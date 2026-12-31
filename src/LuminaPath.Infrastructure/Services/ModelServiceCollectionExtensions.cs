@@ -1,10 +1,16 @@
 using LuminaPath.Core.Interfaces;
 using LuminaPath.Core.Models;
-using LuminaPath.Infrastructure.Services.ModelServices.Base;
-using LuminaPath.Infrastructure.Services.ModelServices.Statistics;
+using LuminaPath.Infrastructure.Services.Accounts;
+using LuminaPath.Infrastructure.Services.Documents;
+using LuminaPath.Infrastructure.Services.Media;
+using LuminaPath.Infrastructure.Services.Planning;
+using LuminaPath.Infrastructure.Services.Quests;
+using LuminaPath.Infrastructure.Services.Search;
+using LuminaPath.Infrastructure.Services.Social;
+using LuminaPath.Infrastructure.Services.Statistics;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace LuminaPath.Infrastructure.Services.ModelServices;
+namespace LuminaPath.Infrastructure.Services;
 
 internal static class ModelServiceCollectionExtensions
 {

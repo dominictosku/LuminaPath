@@ -1,7 +1,6 @@
 using LuminaPath.Core.Dtos;
-using LuminaPath.Infrastructure.Services.ThirdParty;
 
-namespace LuminaPath.Infrastructure.Services.Application;
+namespace LuminaPath.Infrastructure.Services.Integrations;
 
 public sealed class NewsAggregationService
 {

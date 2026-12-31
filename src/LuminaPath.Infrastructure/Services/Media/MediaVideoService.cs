@@ -7,7 +7,7 @@ using LuminaPath.Core.Models.Base;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
-namespace LuminaPath.Infrastructure.Services.ModelServices;
+namespace LuminaPath.Infrastructure.Services.Media;
 
 public class MediaVideoService
 {
@@ -87,7 +87,7 @@ public class MediaVideoService
         }
 
         await using var context = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
-        var mediaExists = await context.Set<Media>()
+        var mediaExists = await context.Set<Core.Models.Base.Media>()
             .AsNoTracking()
             .AnyAsync(media => media.Id == mediaId, cancellationToken);
         if (!mediaExists)

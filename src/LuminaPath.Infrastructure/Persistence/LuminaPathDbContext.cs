@@ -3,7 +3,7 @@ using LuminaPath.Core.Models.Base;
 using LuminaPath.Core.Models.ThirdParty;
 using LuminaPath.Infrastructure.Helper;
 using LuminaPath.Infrastructure.Identity;
-using LuminaPath.Infrastructure.ModelConfiguration;
+using LuminaPath.Infrastructure.Persistence.Configurations;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 

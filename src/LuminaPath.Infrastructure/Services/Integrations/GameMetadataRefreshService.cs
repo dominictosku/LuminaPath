@@ -1,13 +1,13 @@
 using LuminaPath.Core.Entities.Results;
 using LuminaPath.Core.Models;
 using LuminaPath.Core.Models.Base;
-using LuminaPath.Infrastructure.Services.ModelServices;
-using LuminaPath.Infrastructure.Services.ThirdParty;
+using LuminaPath.Infrastructure.Services.Documents;
+using LuminaPath.Infrastructure.Services.Settings;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
-namespace LuminaPath.Infrastructure.Services.Application;
+namespace LuminaPath.Infrastructure.Services.Integrations;
 
 public sealed class GameMetadataRefreshService
 {

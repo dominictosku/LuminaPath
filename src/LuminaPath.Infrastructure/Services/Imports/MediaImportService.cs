@@ -1,7 +1,7 @@
 using LuminaPath.Infrastructure.Identity;
-using LuminaPath.Infrastructure.Services.ThirdParty;
+using LuminaPath.Infrastructure.Services.Integrations;
 
-namespace LuminaPath.Infrastructure.Services.Application;
+namespace LuminaPath.Infrastructure.Services.Imports;
 
 public sealed class MediaImportService
 {

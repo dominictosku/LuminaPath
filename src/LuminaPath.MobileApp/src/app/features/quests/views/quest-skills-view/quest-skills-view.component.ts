@@ -1,11 +1,11 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, inject } from '@angular/core';
 import { AlertController } from '@ionic/angular/standalone';
 
+import { ModalMode, SKILL_COLOR_OPTIONS, SKILL_ICON_OPTIONS, SkillForm } from '../../models/quest-board-view.model';
 import { QuestSkill } from '../../services/quest-board.service';
-import { ModalMode, SKILL_COLOR_OPTIONS, SKILL_ICON_OPTIONS } from '../../models/quest-board-view.model';
 import { QuestBoardStore } from '../../state/quest-board.store';
 import { SkillsListComponent } from '../../components/skills-list/skills-list.component';
-import { SkillForm, SkillModalComponent } from '../../components/skill-modal/skill-modal.component';
+import { SkillModalComponent } from '../../components/skill-modal/skill-modal.component';
 
 /**
  * "Skills" mode: the skill list with inline train/unlock and the add/edit

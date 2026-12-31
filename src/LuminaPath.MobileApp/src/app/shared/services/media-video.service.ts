@@ -6,7 +6,7 @@ import {
   MediaVideoUpdate,
   MediaVideoUpload,
 } from '../models/media-video.model';
-import { ApiEndpointService } from './api-endpoint.service';
+import { ApiEndpointService } from 'src/app/core/services/api-endpoint.service';
 
 @Injectable({
   providedIn: 'root',

@@ -36,7 +36,13 @@ Administrators and editors can use **Add DLC** on a base game. Choose **Create n
 | REST controllers | [`MyGamesController`](https://github.com/dominictosku/LuminaPath/blob/main/src/LuminaPath/Api/Controllers/Media/UserLibrary/MyGamesController.cs), `MyAnimesController`, `MyMoviesController`, `MySeriesController` (all extend `UserMediaController`) |
 | Mobile library list | [`features/library/`](../../src/LuminaPath.MobileApp/src/app/features/library/) |
 | Mobile detail pages | [`features/games/pages/my-game-details.page.ts`](../../src/LuminaPath.MobileApp/src/app/features/games/pages/), `features/movies/` and the shared `features/library/components/episodic-details-modal/` for anime and series |
-| Shared media facade | [`features/library/services/media-library.facade.ts`](https://github.com/dominictosku/LuminaPath/blob/main/src/LuminaPath.MobileApp/src/app/features/library/services/media-library.facade.ts) |
+| Shared media facade | [`media/services/media-library.facade.ts`](https://github.com/dominictosku/LuminaPath/blob/main/src/LuminaPath.MobileApp/src/app/media/services/media-library.facade.ts) |
+
+The Angular Library page opens media details and owns the URL for each modal.
+Shared models, status rules, API services, and state live under `src/app/media`.
+The game and movie detail pages consume those services. The anime and series
+adapters in `media/adapters` share an episodic detail view. Journey and Statistics
+use the same mapping in `media/domain/backlog.mappers.ts`.
 
 The catalog uses a shared `Media` table with a discriminator. Each user tracks titles through separate library entries. See [adding a media type](../backend-media-types.md).
 

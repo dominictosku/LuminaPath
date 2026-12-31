@@ -2,8 +2,8 @@ import { ChangeDetectionStrategy, Component, Input, OnChanges, SimpleChanges } f
 import { IonBadge, IonIcon, IonSkeletonText } from '@ionic/angular/standalone';
 
 import { EmptyStateComponent } from 'src/app/shared/components/empty-state/empty-state.component';
-import { Game, platformLabelFromValue } from '../../games/models/games.model';
-import { releaseDateOfGame } from '../../games/domain/game-library-metrics';
+import { Game, platformLabelFromValue } from 'src/app/media/models/games.model';
+import { releaseDateOfGame } from 'src/app/media/domain/game-library-metrics';
 
 type CalendarDay = {
   label: number;

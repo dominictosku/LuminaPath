@@ -91,6 +91,35 @@ test.describe('LuminaPath smoke E2E', () => {
     await expect(page.locator('app-library-import-card')).toBeVisible();
   });
 
+  test('Steam preview shows the full count when the API samples the first 12', async ({ page }) => {
+    await page.route('**/api/steam/status', route => route.fulfill({ json: { configured: true } }));
+    await page.route('**/api/steam/preview', route => route.fulfill({ json: {
+      profile: { steamId: '1234', personaName: 'Demo' },
+      gameCount: 87,
+      games: Array.from({ length: 12 }, (_, i) => ({ name: 'Sample ' + i, appId: 1 + i, playtimeMinutes: 120 })),
+    } }));
+    await page.goto('/settings');
+    const card = page.locator('app-library-import-card');
+    await card.locator('input[name=steamIdentifier]').fill('1234');
+    await card.locator('ion-button').filter({ hasText: 'Preview' }).click();
+    await expect(card.locator('.settings-card__message')).toContainText('Found 87 Steam');
+  });
+
+  test('Statistics shows the same completion rate in the headline and status mix', async ({ page }) => {
+    const games = [3, 4, 5].map(status => ({ ...game, id: status, myGames: { id: status, status } }));
+    await page.route('**/api/games?*', route => route.fulfill({ json: mediaPage(games) }));
+    await page.route('**/api/statistics/psn-trophies', route => route.fulfill({
+      json: { bronze: 0, silver: 0, gold: 0, platinum: 0, total: 0 },
+    }));
+
+    await page.goto('/statistic');
+    const metric = page.locator('app-statistic-metrics article').filter({ hasText: '1/3 finished' });
+    await expect(metric.locator('strong')).toHaveText('33%');
+    const completed = page.locator('app-statistic-status-mix li').filter({ hasText: 'Completed' });
+    await expect(completed.locator('.status-legend__count')).toHaveText('1');
+    await expect(completed.locator('.status-legend__percent')).toHaveText('33%');
+  });
+
   test('reopens a verified account offline and reconnects', async ({ page }) => {
     await page.goto('/home');
     await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeVisible();

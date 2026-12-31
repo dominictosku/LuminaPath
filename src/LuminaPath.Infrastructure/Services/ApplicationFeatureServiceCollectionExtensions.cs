@@ -1,7 +1,11 @@
+using LuminaPath.Infrastructure.Services.DatabaseBackups;
+using LuminaPath.Infrastructure.Services.Imports;
+using LuminaPath.Infrastructure.Services.Integrations;
+using LuminaPath.Infrastructure.Services.Media;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace LuminaPath.Infrastructure.Services.Application;
+namespace LuminaPath.Infrastructure.Services;
 
 internal static class ApplicationFeatureServiceCollectionExtensions
 {

@@ -5,9 +5,9 @@ import { Router, RouterLink } from '@angular/router';
 import { MediaPosterComponent } from 'src/app/shared/components/media-poster/media-poster.component';
 import { MediaFilterTabsComponent } from 'src/app/shared/components/media-filter-tabs/media-filter-tabs.component';
 import { CollectionSectionComponent } from 'src/app/shared/components/collection-section/collection-section.component';
-import { MediaStore } from '../../library/state/media.store';
-import { MediaPriorityBadgeComponent } from '../../library/components/media-priority-badge/media-priority-badge.component';
-import { LibraryAddDialogComponent } from '../../library/components/library-add-dialog/library-add-dialog.component';
+import { MediaStore } from 'src/app/media/state/media.store';
+import { MediaPriorityBadgeComponent } from 'src/app/media/components/media-priority-badge/media-priority-badge.component';
+import { LibraryAddDialogComponent } from 'src/app/media/components/library-add-dialog/library-add-dialog.component';
 import { FormsModule } from '@angular/forms';
 import {
   IonButton,
@@ -16,14 +16,14 @@ import {
   IonSkeletonText,
 } from '@ionic/angular/standalone';
 import { forkJoin, Subscription } from 'rxjs';
-import { platformLabelFromValue } from '../../games/models/games.model';
+import { platformLabelFromValue } from 'src/app/media/models/games.model';
 import { mediaImageUrl } from 'src/app/shared/utils/media-url';
 import { MediaModeOption, MediaModeService } from 'src/app/shared/services/media-mode.service';
-import { MediaItem } from '../../library/models/media-item.model';
-import { MediaLibraryForm } from '../../library/models/media-library-form.model';
-import { MediaLibraryViewService } from '../../library/services/media-library-view.service';
-import { GameStatus } from '../../library/models/library-status.model';
-import { MediaLibraryFacade } from '../../library/services/media-library.facade';
+import { MediaItem } from 'src/app/media/models/media-item.model';
+import { MediaLibraryForm } from 'src/app/media/models/media-library-form.model';
+import { MediaLibraryViewService } from 'src/app/media/services/media-library-view.service';
+import { GameStatus } from 'src/app/media/models/library-status.model';
+import { MediaLibraryFacade } from 'src/app/media/services/media-library.facade';
 import { BrowseGroup, BrowseItem, BrowseKind } from '../models/browse.model';
 import { BrowseService } from '../services/browse.service';
 import { addMonths, calendarDay, startOfMonth } from 'src/app/shared/utils/date-helpers';

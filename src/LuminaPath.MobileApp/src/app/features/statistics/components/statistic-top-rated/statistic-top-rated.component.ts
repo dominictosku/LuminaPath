@@ -1,7 +1,7 @@
+import { BacklogItem } from 'src/app/media/models/backlog-item.model';
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { IonIcon } from '@ionic/angular/standalone';
 
-import { BacklogItem } from '../../models/statistic.model';
 
 /** Favourites list: highest-rated owned items. Parent hides when empty. */
 @Component({

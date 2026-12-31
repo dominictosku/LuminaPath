@@ -538,6 +538,8 @@ ion-badge {
 .status-bar__slice--planned    { background: rgba(137, 180, 255, 0.5); }
 .status-bar__slice--active     { background: var(--accent); }
 .status-bar__slice--on-hold    { background: #fbbf24; }
+.status-bar__slice--main-game { background: #a78bfa; }
+.status-bar__slice--story-complete { background: #2dd4bf; }
 .status-bar__slice--completed  { background: var(--accent-2); }
 .status-bar__slice--dropped    { background: #fb7185; }
 

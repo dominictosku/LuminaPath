@@ -1,17 +1,14 @@
+import { BacklogItem, KIND_COLORS, KIND_ICONS, StatisticKind } from 'src/app/media/models/backlog-item.model';
 import {
-  BacklogItem,
   DONUT_CIRCUMFERENCE,
   DonutSegment,
   GenreSlice,
   HealthFlag,
   HealthTone,
-  KIND_COLORS,
-  KIND_ICONS,
   KindBreakdown,
   RatingBucket,
   STATUS_ORDER,
   StatMetric,
-  StatisticKind,
   StatusSlice,
   TimeBar,
   TREND_HEIGHT,
@@ -247,7 +244,7 @@ export function computeTimeBars(breakdown: KindBreakdown[]): TimeBar[] {
 export function computeStatusSlices(ownedItems: BacklogItem[]): StatusSlice[] {
   const counts = new Map<string, number>();
   for (const item of ownedItems) {
-    const key = normalizeStatus(item.statusLabel);
+    const key = item.completed ? 'Completed' : item.active ? 'Active' : item.statusLabel;
     counts.set(key, (counts.get(key) ?? 0) + 1);
   }
   const total = ownedItems.length;
@@ -262,7 +259,6 @@ export function computeStatusSlices(ownedItems: BacklogItem[]): StatusSlice[] {
 
 export function computeFlags(
   activeItems: BacklogItem[],
-  backlogItems: BacklogItem[],
   quickWins: BacklogItem[],
   remainingHours: number,
   completionRate: number,
@@ -365,15 +361,6 @@ export function computeMetrics(input: {
       icon: 'trending-up-outline',
     },
   ];
-}
-
-function normalizeStatus(raw: string): string {
-  if (raw === 'Playing' || raw === 'Watching') return 'Active';
-  if (raw === 'Story complete' || raw === 'Main game' || raw === 'Completed') return 'Completed';
-  if (raw === 'On hold') return 'On hold';
-  if (raw === 'Dropped') return 'Dropped';
-  if (raw === 'Planned') return 'Planned';
-  return raw;
 }
 
 function toTitleCase(value: string): string {

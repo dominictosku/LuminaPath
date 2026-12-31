@@ -125,7 +125,7 @@ flowchart TD
     </td>
     <td width="50%" valign="top">
       <h3>🛡️ Sovereign Data & Storage Freedom</h3>
-      <p>Deploy in seconds with Docker. Choose between local disk storage, AWS S3 / MinIO, or private Google Drive, with built-in zero-downtime migration and integrity verification tools.</p>
+      <p>Deploy in seconds with Docker. Choose between local disk storage, AWS S3 / MinIO, or private Google Drive, with built-in migration and integrity verification tools.</p>
     </td>
   </tr>
 </table>
@@ -147,7 +147,7 @@ LuminaPath pairs a high-performance ASP.NET Core & PostgreSQL backend with two p
 - **Google Calendar Sync**: Push upcoming media release dates and scheduled quests directly into a dedicated Google Calendar.
 - **RPG Productivity System**: Real-life quest board with main and side quests, skill trees, levels, and faction alignment.
 - **Streaming AI Assistant**: In-app AI companion with user-scoped database tools and Model Context Protocol (MCP) server support.
-- **Flexible Storage Backends**: Use local disk storage out of the box, or seamlessly connect AWS S3, Cloudflare R2, MinIO, Azure Blob, or personal Google Drive with zero-downtime migration tooling.
+- **Flexible Storage Backends**: Use local disk storage out of the box, or seamlessly connect AWS S3, Cloudflare R2, MinIO, Azure Blob, or personal Google Drive with migration and verification tools.
 - **Self-Hosted & Container-Ready**: Single-command startup with Docker Compose, including health checks, automated database migrations, and optional local LLM execution.
 
 ### Excel library import and export
@@ -259,7 +259,7 @@ Comprehensive project documentation lives in the [`docs/`](docs/index.md) folder
 | Guide | Description |
 |---|---|
 | **[Configuration Reference](docs/05-runbooks/configuration.md)** | Full environment variable reference, network proxies, security headers, and secrets. |
-| **[Storage Providers & Migration](docs/05-runbooks/storage-providers.md)** | S3, MinIO, Google Drive, Azure Blob setup, and zero-downtime migration runbooks. |
+| **[Storage Providers & Migration](docs/05-runbooks/storage-providers.md)** | S3, MinIO, Google Drive, Azure Blob setup, and planned migration runbooks. |
 | **[AI Assistant & MCP Guide](docs/03-features/ai-assistant.md)** | AI chat architecture, database tool calling, and MCP server configuration. |
 | **[Third-Party Integrations](docs/03-features/integrations.md)** | Setup for Google Calendar sync, Steam, PSN, and IGDB/RAWG metadata. |
 | **[Database Migrations](docs/05-runbooks/migrations.md)** | EF Core migration workflows and production SQL script generation. |
@@ -295,7 +295,7 @@ mkdocs serve
 Prerequisites for local development outside Docker:
 - [.NET 10 SDK](https://dotnet.microsoft.com/)
 - [Node.js 22+ & npm](https://nodejs.org/)
-- Running PostgreSQL 17 and Redis instances (or use `docker compose -f compose.yml up -d db redis`)
+- Running PostgreSQL 17 and Redis instances (or use `docker compose -f compose.yml -f compose.dev.yml up -d db redis`)
 
 ```sh
 # Run the backend API and Blazor user and admin pages

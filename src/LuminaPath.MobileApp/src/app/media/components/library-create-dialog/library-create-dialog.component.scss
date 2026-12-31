@@ -1,0 +1,35 @@
+@use '../../../shared/styles/media-dialog' as dialog;
+@include dialog.shell;
+.create-dialog__section { display: grid; gap: 20px; padding-top: 24px; border-top: 1px solid var(--collection-line); }
+.create-dialog__section:first-of-type { padding-top: 0; border: 0; }
+.create-dialog__notice { padding: 12px 14px; border: 1px solid #fb718544; border-radius: 8px; color: #fecdd3; background: #fb718510; font-size: 13px; }
+.create-dialog__cover { display: grid; grid-template-columns: 110px 1fr; align-items: center; gap: 22px; }
+.create-dialog__cover-preview { position: relative; aspect-ratio: .76; border: 1px solid var(--collection-line); border-radius: 10px; overflow: hidden; }
+.create-dialog__cover-preview img { width: 100%; height: 100%; object-fit: cover; }
+.create-dialog__cover-placeholder, .create-dialog__cover-overlay { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; height: 100%; color: var(--collection-muted); font-size: 11px; }
+.create-dialog__cover-placeholder ion-icon { font-size: 28px; }
+.create-dialog__cover-overlay { position: absolute; inset: 0; background: #0008; }
+.create-dialog__cover-actions { display: grid; justify-items: start; gap: 12px; }
+.create-dialog__upload-button { display: flex; align-items: center; gap: 8px; border: 1px solid var(--collection-line); border-radius: 8px; padding: 12px 16px; color: var(--collection-text); font-size: 13px; cursor: pointer; }
+.create-dialog__upload-button:focus-within { outline: 2px solid var(--collection-accent); outline-offset: 3px; }
+.create-dialog__upload-button input, .create-dialog__switch input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.create-dialog__link-button { border: 0; background: transparent; color: var(--ion-color-danger, #fb7185); padding: 0; font-size: 12px; cursor: pointer; }
+.create-dialog__hint, .create-dialog__cover-error { color: var(--collection-muted); font-size: 11px; line-height: 1.6; }
+.create-dialog__cover-error { color: #fda4af; }
+.create-dialog__chip-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.create-dialog__chip, .create-dialog__status-option { border: 1px solid var(--collection-line); border-radius: 7px; padding: 10px 14px; background: transparent; color: var(--collection-muted); font: inherit; font-size: 13px; cursor: pointer; }
+.create-dialog__chip.is-active, .create-dialog__status-option.is-active { color: var(--collection-accent); border-color: var(--app-theme-accent-border); background: var(--app-theme-accent-soft); }
+.create-dialog__toggle-header { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+.create-dialog__toggle-header strong { display: block; font-size: 15px; font-weight: 500; }
+.create-dialog__toggle-header small { display: block; color: var(--collection-muted); font-size: 12px; margin-top: 7px; line-height: 1.5; }
+.create-dialog__switch { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+.create-dialog__switch-track { display: block; width: 42px; height: 24px; padding: 3px; border-radius: 99px; background: #ffffff25; }
+.create-dialog__switch-thumb { display: block; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .2s; }
+.create-dialog__switch input:checked + .create-dialog__switch-track { background: var(--collection-accent); }
+.create-dialog__switch input:checked + .create-dialog__switch-track .create-dialog__switch-thumb { transform: translateX(18px); }
+.create-dialog__switch input:focus-visible + .create-dialog__switch-track { outline: 2px solid var(--collection-accent); outline-offset: 4px; }
+.create-dialog__switch-label { font-size: 12px; color: var(--collection-muted); }
+.create-dialog__status-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+.create-dialog__status-option { display: flex; align-items: center; gap: 6px; }
+@media (max-width: 600px) { .create-dialog__status-grid { grid-template-columns: 1fr 1fr; } .create-dialog__cover { grid-template-columns: 86px 1fr; gap: 16px; } }
+@media (prefers-reduced-motion: reduce) { .create-dialog__switch-thumb { transition: none; } }

@@ -13,7 +13,7 @@ import { catchError, firstValueFrom, finalize, of } from 'rxjs';
 import { AuthService } from 'src/app/core/auth/services/auth.service';
 import { DataExportService } from 'src/app/shared/services/data-export.service';
 import { ReleaseNotificationService } from 'src/app/shared/services/release-notification.service';
-import { RequestCache } from 'src/app/shared/services/request-cache.service';
+import { RequestCache } from 'src/app/core/services/request-cache.service';
 import { ThemePreferenceService } from 'src/app/shared/services/theme-preference.service';
 import { triggerDownload } from 'src/app/shared/utils/download-file';
 import { ProfileService } from '../services/profile.service';

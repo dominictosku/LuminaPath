@@ -1,4 +1,4 @@
-namespace LuminaPath.Infrastructure.Services.ThirdParty;
+namespace LuminaPath.Infrastructure.Services.Integrations;
 
 public sealed class SteamOptions
 {

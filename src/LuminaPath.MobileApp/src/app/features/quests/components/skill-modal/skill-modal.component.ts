@@ -1,15 +1,9 @@
+import { SkillForm, SkillIconOption } from '../../models/quest-board-view.model';
 import { ChangeDetectionStrategy, Component, input, model, output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { IonButton, IonIcon } from '@ionic/angular/standalone';
 
-export type SkillForm = {
-  name: string;
-  icon: string;
-  color: string;
-};
-
 type ModalMode = 'skill' | 'node';
-type SkillIconOption = { label: string; icon: string };
 
 /**
  * Modal that handles both "new/edit skill" and "add node to skill" flows.

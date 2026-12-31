@@ -3,13 +3,13 @@ using LuminaPath.Core.Extensions;
 using LuminaPath.Core.Models;
 using LuminaPath.Infrastructure.Helper;
 using LuminaPath.Infrastructure.Identity;
-using LuminaPath.Infrastructure.Services;
+using LuminaPath.Infrastructure.Services.Settings;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using static LuminaPath.Core.Entities.PSN.PSNTrophy;
 
-namespace LuminaPath.Infrastructure.Services.ThirdParty;
+namespace LuminaPath.Infrastructure.Services.Integrations;
 
 public sealed partial class AchievementSyncService
 {

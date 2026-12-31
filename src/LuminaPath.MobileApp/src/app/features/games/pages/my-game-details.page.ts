@@ -28,22 +28,22 @@ import {
 import { firstValueFrom } from 'rxjs';
 
 import { AuthService } from 'src/app/core/auth/services/auth.service';
-import { GameService } from 'src/app/features/games/services/game.service';
-import { platformLabelFromValue } from 'src/app/features/games/models/games.model';
-import { MyGameService } from 'src/app/features/games/services/my-game.service';
+import { GameService } from 'src/app/media/services/game.service';
+import { platformLabelFromValue } from 'src/app/media/models/games.model';
+import { MyGameService } from 'src/app/media/services/my-game.service';
 import {
   GameLibraryEntry,
   GameWithFlexibleLibrary,
   UserGameAchievement,
-} from 'src/app/features/games/models/my-game.model';
+} from 'src/app/media/models/my-game.model';
 import { GameForecast, GamingSessionService } from 'src/app/features/planning/services/gaming-session.service';
-import { gameStatusLabel } from 'src/app/features/library/models/library-status.model';
-import { MediaStore } from 'src/app/features/library/state/media.store';
-import { MediaDetailToolbarComponent } from 'src/app/features/library/components/media-detail-toolbar/media-detail-toolbar.component';
-import { MediaDetailController } from 'src/app/features/library/services/media-detail.controller';
+import { gameStatusLabel } from 'src/app/media/models/library-status.model';
+import { MediaStore } from 'src/app/media/state/media.store';
+import { MediaDetailToolbarComponent } from 'src/app/media/components/media-detail-toolbar/media-detail-toolbar.component';
+import { MediaDetailController } from 'src/app/media/services/media-detail.controller';
 import { MEDIA_MODE_OPTIONS, MediaModeOption } from 'src/app/shared/services/media-mode.service';
-import { RequestCache } from 'src/app/shared/services/request-cache.service';
-import { MediaLibraryViewService } from 'src/app/features/library/services/media-library-view.service';
+import { RequestCache } from 'src/app/core/services/request-cache.service';
+import { MediaLibraryViewService } from 'src/app/media/services/media-library-view.service';
 import { extractErrorMessage } from 'src/app/shared/utils/extract-error';
 import { formatShortDate } from 'src/app/shared/utils/format';
 import { goBackOrHome } from 'src/app/shared/utils/navigation';
@@ -53,7 +53,7 @@ import { DetailTabOption, DetailTabsComponent } from 'src/app/shared/components/
 import { MediaAvailabilityComponent } from 'src/app/shared/components/media-availability/media-availability.component';
 import { MediaVideosComponent } from 'src/app/shared/components/media-videos/media-videos.component';
 import { CompletionCardService } from 'src/app/shared/services/completion-card.service';
-import { LibraryCreateDialogComponent } from 'src/app/features/library/components/library-create-dialog/library-create-dialog.component';
+import { LibraryCreateDialogComponent } from 'src/app/media/components/library-create-dialog/library-create-dialog.component';
 import { GameNewsComponent } from '../components/game-news/game-news.component';
 import { GameNotesComponent } from '../components/game-notes/game-notes.component';
 import { GameQuestsComponent } from '../components/game-quests/game-quests.component';
@@ -63,7 +63,7 @@ import { GameForecastComponent } from '../components/game-forecast/game-forecast
 import { GameTrophiesComponent } from '../components/game-trophies/game-trophies.component';
 import { GameDlcListComponent } from '../components/game-dlc-list/game-dlc-list.component';
 import { LiveSessionController } from '../services/live-session.controller';
-import { buildCatalogPut, gameToCreateForm } from '../domain/game-catalog';
+import { buildCatalogPut, gameToCreateForm } from 'src/app/media/domain/game-catalog';
 import {
   buildLibraryUpdate,
   trackedHoursLabel as formatTrackedHours,

@@ -3,7 +3,7 @@ using LuminaPath.Core.Entities.Results;
 using LuminaPath.Core.Models;
 using Microsoft.EntityFrameworkCore;
 
-namespace LuminaPath.Infrastructure.Services.ModelServices;
+namespace LuminaPath.Infrastructure.Services.Quests;
 
 public sealed class QuestSubtaskService(
     IDbContextFactory<LuminaPathDbContext> factory, TimeProvider clock) : IQuestSubtaskService

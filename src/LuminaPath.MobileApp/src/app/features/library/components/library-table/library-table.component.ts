@@ -3,10 +3,10 @@ import { IonIcon } from '@ionic/angular/standalone';
 import { MediaModeOption } from 'src/app/shared/services/media-mode.service';
 import { mediaImageUrl } from 'src/app/shared/utils/media-url';
 import { LIBRARY_TABLE_ROW_HEIGHT, LibraryListWindow } from '../../domain/library-virtual-list';
-import { MediaItem } from '../../models/media-item.model';
+import { MediaItem } from 'src/app/media/models/media-item.model';
 import { LibraryBulkActions } from '../../services/library-bulk-actions';
-import { MediaLibraryViewService } from '../../services/media-library-view.service';
-import { MediaPriorityBadgeComponent } from '../media-priority-badge/media-priority-badge.component';
+import { MediaLibraryViewService } from 'src/app/media/services/media-library-view.service';
+import { MediaPriorityBadgeComponent } from 'src/app/media/components/media-priority-badge/media-priority-badge.component';
 
 @Component({
   selector: 'app-library-table',

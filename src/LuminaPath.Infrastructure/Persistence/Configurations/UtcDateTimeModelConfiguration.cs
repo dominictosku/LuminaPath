@@ -2,7 +2,7 @@ using LuminaPath.Infrastructure.Helper;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
-namespace LuminaPath.Infrastructure.ModelConfiguration
+namespace LuminaPath.Infrastructure.Persistence.Configurations
 {
     public static class UtcDateTimeModelConfiguration
     {

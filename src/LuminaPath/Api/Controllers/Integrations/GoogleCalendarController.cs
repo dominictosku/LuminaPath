@@ -1,7 +1,7 @@
-using LuminaPath.Api.RateLimiting;
 using LuminaPath.Api.Controllers.Base;
+using LuminaPath.Api.RateLimiting;
 using LuminaPath.Infrastructure.Identity;
-using LuminaPath.Infrastructure.Services.ThirdParty.GoogleCalendar;
+using LuminaPath.Infrastructure.Services.Integrations.GoogleCalendar;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;

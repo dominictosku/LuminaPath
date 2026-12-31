@@ -1,6 +1,6 @@
 using LuminaPath.Infrastructure.Configuration;
 
-namespace LuminaPath.Infrastructure.Services.ThirdParty.GoogleCalendar;
+namespace LuminaPath.Infrastructure.Services.Integrations.GoogleCalendar;
 
 /// <summary>
 /// Configures the optional Google Calendar integration. The integration is

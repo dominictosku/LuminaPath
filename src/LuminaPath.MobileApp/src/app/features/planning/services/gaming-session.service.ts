@@ -1,8 +1,8 @@
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, Subject, catchError, of, tap, throwError } from 'rxjs';
-import { RequestCache } from 'src/app/shared/services/request-cache.service';
-import { ApiEndpointService } from 'src/app/shared/services/api-endpoint.service';
+import { RequestCache } from 'src/app/core/services/request-cache.service';
+import { ApiEndpointService } from 'src/app/core/services/api-endpoint.service';
 
 export type GamingSession = {
   id: number;

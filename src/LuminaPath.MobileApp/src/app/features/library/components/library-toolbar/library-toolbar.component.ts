@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, OnDestroy, effect, input, model, output } from '@angular/core';
-import { mediaPriorities, priorityLabel } from '../../models/media-priority';
+import { mediaPriorities, priorityLabel } from 'src/app/media/models/media-priority';
 import { FormsModule } from '@angular/forms';
 import { IonButton, IonIcon } from '@ionic/angular/standalone';
 import { MediaFilterTabsComponent, MediaFilterTab } from 'src/app/shared/components/media-filter-tabs/media-filter-tabs.component';

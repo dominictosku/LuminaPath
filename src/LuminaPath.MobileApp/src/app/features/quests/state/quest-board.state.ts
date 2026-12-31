@@ -1,8 +1,5 @@
+import { LibraryGame, PageMode, QuestEditDraft, QuestQuickAddPreset, QuestViewMode } from '../models/quest-board-view.model';
 import { AchievementInfo, Quest, QuestFolder, QuestSkill } from '../services/quest-board.service';
-import { QuestViewMode } from '../components/quest-board-toolbar/quest-board-toolbar.component';
-import { QuestEditDraft } from '../components/quest-detail-sheet/quest-detail-sheet.component';
-import { QuestQuickAddPreset } from '../components/quest-quick-add/quest-quick-add.component';
-import { LibraryGame, PageMode } from '../models/quest-board-view.model';
 import { QuestFilter } from '../domain/quest-sections.builder';
 
 export type SkillNodeState = 'completed' | 'available' | 'locked';

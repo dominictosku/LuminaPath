@@ -38,10 +38,6 @@ if (existsSync(licenses)) {
     }
   }
   writeFileSync(resolve(output, 'browser/assets/legal/web-licenses.txt'), text);
-  const metadataPath = resolve(output, 'browser/assets/legal/source.json');
-  const metadata = JSON.parse(readFileSync(metadataPath, 'utf8'));
-  metadata.web = true;
-  writeFileSync(metadataPath, `${JSON.stringify(metadata, null, 2)}\n`);
 } else {
   throw new Error('Angular did not emit 3rdpartylicenses.txt; production releases require license extraction.');
 }

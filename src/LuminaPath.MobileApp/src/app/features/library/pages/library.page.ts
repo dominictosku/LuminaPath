@@ -1,4 +1,3 @@
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   AfterViewInit,
   ChangeDetectionStrategy,
@@ -15,7 +14,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import {
   IonButton,
   IonContent,
@@ -29,29 +28,28 @@ import {
 } from '@ionic/angular/standalone';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { firstValueFrom, timer, switchMap } from 'rxjs';
-import { RequestCache } from 'src/app/shared/services/request-cache.service';
+import { RequestCache } from 'src/app/core/services/request-cache.service';
 import { SessionScope } from 'src/app/core/auth/services/session-scope.service';
-import { CollectionStats, LibraryQueryService } from '../services/library-query.service';
-import { Platforms } from '../../games/models/games.model';
+import { CollectionStats, LibraryQueryService } from 'src/app/media/services/library-query.service';
+import { Platforms } from 'src/app/media/models/games.model';
 import { ReleaseNotificationGame, ReleaseNotificationService } from 'src/app/shared/services/release-notification.service';
 import { DataExportService } from 'src/app/shared/services/data-export.service';
 import { MediaModeOption, MediaModeService } from 'src/app/shared/services/media-mode.service';
 import { extractErrorMessage } from 'src/app/shared/utils/extract-error';
 import { capitalize } from 'src/app/shared/utils/format';
 import { triggerDownload } from 'src/app/shared/utils/download-file';
-import { MediaLibraryFacade } from '../services/media-library.facade';
-import { MediaStore } from '../state/media.store';
-import { MediaItem } from '../models/media-item.model';
-import { MediaLibraryForm } from '../models/media-library-form.model';
-import { MediaLibraryViewService } from '../services/media-library-view.service';
-import { GameStatus } from '../models/library-status.model';
+import { MediaStore } from 'src/app/media/state/media.store';
+import { MediaItem } from 'src/app/media/models/media-item.model';
+import { MediaLibraryForm } from 'src/app/media/models/media-library-form.model';
+import { MediaLibraryViewService } from 'src/app/media/services/media-library-view.service';
+import { GameStatus } from 'src/app/media/models/library-status.model';
 import { LibraryCardComponent } from '../components/library-card/library-card.component';
 import { LibraryTableComponent } from '../components/library-table/library-table.component';
 import { LibraryListRowComponent } from '../components/library-list-row/library-list-row.component';
 import { LibraryHeroComponent } from '../components/library-hero/library-hero.component';
 import { LibraryToolbarComponent } from '../components/library-toolbar/library-toolbar.component';
-import { LibraryAddDialogComponent } from '../components/library-add-dialog/library-add-dialog.component';
-import { LibraryCreateDialogComponent } from '../components/library-create-dialog/library-create-dialog.component';
+import { LibraryAddDialogComponent } from 'src/app/media/components/library-add-dialog/library-add-dialog.component';
+import { LibraryCreateDialogComponent } from 'src/app/media/components/library-create-dialog/library-create-dialog.component';
 import { MyGameDetailsPage } from '../../games/pages/my-game-details.page';
 import { MovieDetailsPage } from '../../movies/pages/movie-details.page';
 import {
@@ -73,22 +71,18 @@ import { LibraryFilterPresetService } from '../services/library-filter-preset.se
 import { buildPageFilter } from '../domain/library-filter.helpers';
 import { LIBRARY_LIST_ROW_STRIDE } from '../domain/library-virtual-list';
 import { LibraryVirtualScroll } from '../services/library-virtual-scroll';
+import { LibraryDetailNavigation } from '../services/library-detail-navigation';
 import { LibraryBulkActions } from '../services/library-bulk-actions';
 import { LibraryCatalogCreator } from '../services/library-catalog-creator';
 
 const LIBRARY_LAYOUT_KEY = 'luminapath.library.layout';
-
-export interface ActiveMediaDetail {
-  kind: 'games' | 'movies' | 'series' | 'animes';
-  id: number;
-}
 
 @Component({
   selector: 'app-library',
   templateUrl: './library.page.html',
   styleUrls: ['./library.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  providers: [LibraryBulkActions, LibraryCatalogCreator],
+  providers: [LibraryBulkActions, LibraryCatalogCreator, LibraryDetailNavigation],
   imports: [
     RouterLink,
     IonButton,
@@ -114,7 +108,6 @@ export interface ActiveMediaDetail {
   ],
 })
 export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
-  private mediaLibrary = inject(MediaLibraryFacade);
   private readonly mediaStore = inject(MediaStore);
   readonly refreshing = this.mediaStore.isRefreshing;
   readonly showingPrevious = this.mediaStore.showingPrevious;
@@ -126,16 +119,12 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
   private releaseNotifications = inject(ReleaseNotificationService);
   private dataExport = inject(DataExportService);
   private router = inject(Router);
-  private readonly route = inject(ActivatedRoute, { optional: true });
-  readonly isDiscover = this.route?.snapshot.data?.['discover'] === true;
+  readonly details = inject(LibraryDetailNavigation);
+  readonly isDiscover = this.details.isDiscover;
   private readonly viewActive = signal(true);
-  private editRevision = 0;
-  private routeEditorOpen = false;
   private readonly destroyRef = inject(DestroyRef);
   private readonly cdr = inject(ChangeDetectorRef);
-  readonly isDetailOpen = signal(false);
   private loadRevision = 0;
-  readonly activeDetail = signal<ActiveMediaDetail | null>(null);
   private mediaModeService = inject(MediaModeService);
   readonly mediaOptions = this.mediaModeService.options;
   readonly mediaView = inject(MediaLibraryViewService);
@@ -144,14 +133,14 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
   readonly bulk = inject(LibraryBulkActions);
   readonly creator = inject(LibraryCatalogCreator);
 
-  games: MediaItem[] = [];
+  items: MediaItem[] = [];
   /**
    * Signal-backed so the virtualisation window (which reads the list length
    * to compute total height + slice bounds) reacts whenever the data set
    * changes — refresh, infinite-scroll page, mediaStore upsert from a
    * detail page, etc. Kept narrow on purpose; templates read via `()`.
    */
-  filteredGames = signal<MediaItem[]>([]);
+  filteredItems = signal<MediaItem[]>([]);
   searchTerm = '';
   ownershipFilter: OwnershipFilter = this.isDiscover ? 'all' : 'mine';
   priorities: number[] = [];
@@ -166,7 +155,7 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
   savedPresets: LibraryFilterPreset[] = [];
   // Only summarize loaded rows for the offline fallback or a finish pick.
   readonly loadedSummary = computed(() =>
-    this.libraryIntelligence.summarize(this.filteredGames(), this.mediaModeService.mode()));
+    this.libraryIntelligence.summarize(this.filteredItems(), this.mediaModeService.mode()));
   private readonly layout = signal<ViewMode>(this.initialLayout());
   get viewMode(): ViewMode { return this.layout(); }
   set viewMode(value: ViewMode) {
@@ -190,10 +179,10 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
   exportState: 'idle' | 'working' = 'idle';
   errorMessage = '';
   successMessage = '';
-  addingGameIds = new Set<number>();
-  selectedGame: MediaItem | null = null;
+  savingItemIds = new Set<number>();
+  selectedItem: MediaItem | null = null;
   isAddDialogOpen = false;
-  addGameForm: MediaLibraryForm = {
+  entryForm: MediaLibraryForm = {
     status: GameStatus.Planned,
     timeSpend: 0,
     rating: null,
@@ -209,7 +198,7 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
 
   // All layouts use the existing Ionic scroll container.
   protected readonly listRowStride = LIBRARY_LIST_ROW_STRIDE;
-  protected readonly scroll = new LibraryVirtualScroll(this.filteredGames, this.layout);
+  protected readonly scroll = new LibraryVirtualScroll(this.filteredItems, this.layout);
 
   private scrollElement?: HTMLElement;
   private warmedPage = 0;
@@ -250,7 +239,7 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
     // Only the visible tab may issue the request, and only once per bulk edit.
     effect(() => {
       if (!this.viewActive() || !this.mediaStore.needsRefresh() || this.bulk.isBulkMutating) return;
-      untracked(() => this.loadGames());
+      untracked(() => this.loadMedia());
     });
     effect(() => {
       const mode = this.mediaModeService.mode();
@@ -260,7 +249,7 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
         this.bulk.resetForMode();
         this.clearFilters(false);
         this.loadSavedPresets();
-        if (this.viewActive()) this.loadGames();
+        if (this.viewActive()) this.loadMedia();
         this.cdr.markForCheck();
       });
     });
@@ -297,14 +286,14 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
     effect(() => {
       const items = this.mediaStore.items();
       if (!this.viewActive()) return;
-      this.games = items;
+      this.items = items;
       this.currentPage = this.mediaStore.page();
       this.totalPages = this.mediaStore.totalPages();
       const storeError = this.mediaStore.error();
       if (storeError) {
         this.errorMessage = storeError;
       }
-      this.applyLoadedGames();
+      this.applyLoadedMedia();
       this.cdr.markForCheck();
     });
 
@@ -315,7 +304,7 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
       const anchor = this.listAnchorRef()?.nativeElement;
       const toolbar = this.toolbarRef()?.nativeElement;
       if (!anchor || !this.viewActive()) return;
-      this.filteredGames();
+      this.filteredItems();
       void this.bulk.selectionMode;
       const measure = () => void this.measureListAnchor();
       queueMicrotask(measure);
@@ -330,7 +319,7 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
 
   ngOnInit() {
     this.bulk.configure({
-      filteredGames: this.filteredGames,
+      filteredItems: this.filteredItems,
       onSuccess: (message) => {
         this.successMessage = message;
         this.cdr.markForCheck();
@@ -340,35 +329,25 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
         this.cdr.markForCheck();
       },
     });
-    this.route?.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
-      const kind = params.get('mediaKind');
-      const id = Number(params.get('mediaId'));
-      const editId = Number(params.get('editMediaId'));
-      const mode = this.mediaOptions.find((option) => option.id === kind);
-      const hasDetail = Number.isInteger(id) && id > 0;
-      if (mode && !hasDetail && Number.isInteger(editId) && editId > 0) {
-        void this.openTrackingEditor(mode, editId);
-      } else {
-        ++this.editRevision;
-        if (this.routeEditorOpen) {
-          this.routeEditorOpen = false;
-          this.isAddDialogOpen = false;
-          this.selectedGame = null;
-        }
-      }
-      if (mode && hasDetail) {
-        this.mediaModeService.select(mode.id);
-        this.activeDetail.set({ kind: mode.id, id });
-        this.isDetailOpen.set(true);
-      } else {
-        this.isDetailOpen.set(false);
-      }
-      this.cdr.markForCheck();
+    this.details.connect({
+      open: item => {
+        this.openEntryDialog(item);
+        this.cdr.markForCheck();
+      },
+      close: () => {
+        this.isAddDialogOpen = false;
+        this.selectedItem = null;
+        this.cdr.markForCheck();
+      },
+      error: message => {
+        this.errorMessage = message;
+        this.cdr.markForCheck();
+      },
     });
     // Resolve a deep link's media kind before the first list request.
     this.mediaMode = this.mediaModeService.mode();
     this.loadSavedPresets();
-    this.loadGames();
+    this.loadMedia();
     if (typeof window !== 'undefined') {
       window.addEventListener('resize', this.handleResize, { passive: true });
     }
@@ -436,17 +415,17 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
 
   ionViewWillEnter(): void {
     this.viewActive.set(true);
-    this.games = this.mediaStore.items();
-    this.applyLoadedGames();
+    this.items = this.mediaStore.items();
+    this.applyLoadedMedia();
     // Ionic retains tab pages. Recover only if another view changed the store;
     // returning to a matching list preserves its filters, pages and scroll.
     if (!this.mediaStore.matchesCatalog(this.createPageFilter(1))) {
-      this.loadGames();
+      this.loadMedia();
     }
     this.cdr.markForCheck();
   }
 
-  loadGames(event?: CustomEvent) {
+  loadMedia(event?: CustomEvent) {
     const revision = ++this.loadRevision;
     this.warmedPage = 0;
     if (event) this.invalidateCollection();
@@ -466,7 +445,7 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
     });
   }
 
-  loadMoreGames(event?: CustomEvent) {
+  loadMoreMedia(event?: CustomEvent) {
     if (this.isLoading || this.isLoadingMore || this.refreshing() || this.showingPrevious() || !this.hasMorePages) {
       this.completeInfiniteScroll(event);
       return;
@@ -488,12 +467,12 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
   }
 
   applyFilters() {
-    this.loadGames();
+    this.loadMedia();
   }
 
-  private applyLoadedGames(): void {
-    this.filteredGames.set(this.ownershipFilter === 'mine'
-      ? this.games.filter((item) => item.libraryEntry != null) : this.games);
+  private applyLoadedMedia(): void {
+    this.filteredItems.set(this.ownershipFilter === 'mine'
+      ? this.items.filter((item) => item.libraryEntry != null) : this.items);
     // Prune on data changes only. Reading selection in the store effect would
     // re-run it every time pruning replaces the selected ID set.
     untracked(() => this.bulk.prune());
@@ -513,7 +492,7 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
     this.smartFilter = 'none';
     this.presetName = '';
     if (apply) {
-      this.loadGames();
+      this.loadMedia();
     }
   }
 
@@ -522,7 +501,7 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
       this.releaseDateFrom = '';
       this.releaseDateTo = '';
     }
-    this.loadGames();
+    this.loadMedia();
   }
 
   setSmartFilter(filter: SmartFilter): void {
@@ -534,7 +513,7 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
       this.searchTerm = '';
       this.sortMode = 'best-finish';
     }
-    this.loadGames();
+    this.loadMedia();
   }
 
   saveCurrentPreset(): void {
@@ -557,7 +536,7 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
     this.releaseDateTo = preset.releaseDateTo ?? '';
     this.sortMode = this.visibleSortOptions.some((option) => option.value === preset.sortMode) ? preset.sortMode : 'title';
     this.smartFilter = this.isDiscover ? 'none' : preset.smartFilter ?? 'none';
-    this.loadGames();
+    this.loadMedia();
   }
 
   deletePreset(preset: LibraryFilterPreset, event?: Event): void {
@@ -570,101 +549,74 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
     if (this.releaseDateFilter !== 'custom') {
       return;
     }
-    this.loadGames();
+    this.loadMedia();
   }
 
-  openGameListDialog(game: MediaItem) {
-    if (this.addingGameIds.has(game.id)) {
+  openEntryDialog(item: MediaItem) {
+    if (this.savingItemIds.has(item.id)) {
       return;
     }
 
     this.errorMessage = '';
     this.successMessage = '';
-    this.selectedGame = game;
-    this.addGameForm = this.createAddGameForm(game);
+    this.selectedItem = item;
+    this.entryForm = this.createEntryForm(item);
     this.isAddDialogOpen = true;
   }
 
   closeAddDialog() {
-    if (this.selectedGame && this.isAdding(this.selectedGame)) {
+    if (this.selectedItem && this.isAdding(this.selectedItem)) {
       return;
     }
 
     this.isAddDialogOpen = false;
-    this.selectedGame = null;
-    this.clearEditRoute();
+    this.selectedItem = null;
+    this.details.clearEditor();
   }
 
-  async submitAddGame(): Promise<void> {
-    const game = this.selectedGame;
+  async saveEntry(): Promise<void> {
+    const item = this.selectedItem;
 
-    if (!game || this.addingGameIds.has(game.id)) {
+    if (!item || this.savingItemIds.has(item.id)) {
       return;
     }
 
     this.errorMessage = '';
     this.successMessage = '';
-    this.addingGameIds.add(game.id);
+    this.savingItemIds.add(item.id);
 
-    const details = this.mediaView.toLibraryEntryDetails(this.addGameForm, this.mediaMode);
-    const existingMyGame = this.libraryEntry(game);
+    const details = this.mediaView.toLibraryEntryDetails(this.entryForm, this.mediaMode);
+    const existingEntry = this.libraryEntry(item);
 
     try {
-      if (existingMyGame) {
-        await this.mediaStore.updateLibraryEntry(existingMyGame.id, game.id, details);
-        this.successMessage = `${game.name} was saved.`;
+      if (existingEntry) {
+        await this.mediaStore.updateLibraryEntry(existingEntry.id, item.id, details);
+        this.successMessage = `${item.name} was saved.`;
       } else {
-        await this.mediaStore.addToLibrary(game.id, details);
-        this.successMessage = `${game.name} was added to your ${this.mediaMode.singular} list.`;
+        await this.mediaStore.addToLibrary(item.id, details);
+        this.successMessage = `${item.name} was added to your ${this.mediaMode.singular} list.`;
       }
       this.isAddDialogOpen = false;
-      this.selectedGame = null;
-      this.clearEditRoute();
+      this.selectedItem = null;
+      this.details.clearEditor();
       this.triggerAddHaptic();
       if (this.mediaMode.id === 'games') {
         this.releaseNotifications.syncForGames(this.gamesForReleaseNotifications());
       }
     } catch (error) {
-      this.errorMessage = this.addGameErrorMessage(error);
+      this.errorMessage = this.entryErrorMessage(error);
     } finally {
-      this.addingGameIds.delete(game.id);
+      this.savingItemIds.delete(item.id);
       this.cdr.markForCheck();
     }
   }
 
-  isAdding(game: MediaItem): boolean {
-    return this.addingGameIds.has(game.id);
+  isAdding(item: MediaItem): boolean {
+    return this.savingItemIds.has(item.id);
   }
 
   browseMedia(): void {
     void this.router.navigate(['/discover']);
-  }
-
-  private async openTrackingEditor(mode: MediaModeOption, id: number): Promise<void> {
-    const revision = ++this.editRevision;
-    this.routeEditorOpen = true;
-    this.mediaModeService.select(mode.id);
-    try {
-      const item = await firstValueFrom(this.mediaLibrary.get(id, mode.id));
-      if (revision !== this.editRevision || this.destroyRef.destroyed || this.mediaModeService.mode().id !== mode.id) return;
-      this.openGameListDialog(item);
-    } catch (error) {
-      if (revision === this.editRevision) {
-        this.errorMessage = extractErrorMessage(error, 'Tracking details could not be loaded. Please try again.');
-        this.clearEditRoute();
-      }
-    } finally {
-      this.cdr.markForCheck();
-    }
-  }
-
-  private clearEditRoute(): void {
-    if (!this.routeEditorOpen) return;
-    this.routeEditorOpen = false;
-    void this.router.navigate([this.isDiscover ? '/discover' : '/library'], {
-      queryParams: { editMediaId: null, mediaKind: null },
-      queryParamsHandling: 'merge', replaceUrl: true,
-    });
   }
 
   get hasActiveFilters(): boolean {
@@ -677,47 +629,16 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
     if (mode) this.mediaModeService.select(mode.id);
   }
 
-  openDetails(game: MediaItem): void {
-    if (this.isAdding(game)) return;
+  openDetails(item: MediaItem): void {
+    if (this.isAdding(item)) return;
     this.successMessage = '';
     this.isAddDialogOpen = false;
-    this.selectedGame = null;
-    void this.router.navigate([this.isDiscover ? '/discover' : '/library'], {
-      queryParams: { mediaKind: game.kind, mediaId: game.id, editMediaId: null },
-      queryParamsHandling: 'merge',
-      replaceUrl: this.routeEditorOpen,
-    });
+    this.selectedItem = null;
+    this.details.open(item);
   }
 
-  closeDetails(): void {
-    if (!this.isDetailOpen()) return;
-    this.isDetailOpen.set(false);
-    this.clearDetailRoute();
-  }
-
-  onDetailModalWillDismiss(event: Event): void {
-    // Ionic overlay events bubble. Dismissing the nested catalog editor
-    // must never dismiss its parent detail overlay or reset the URL.
-    if (event.target !== event.currentTarget || !this.isDetailOpen()) return;
-    this.closeDetails();
-  }
-
-  onDetailModalDismiss(event?: Event): void {
-    if (event && event.target !== event.currentTarget) return;
-    // A newer navigation can reopen details during the exit animation.
-    if (!this.isDetailOpen()) this.activeDetail.set(null);
-  }
-
-  private clearDetailRoute(): void {
-    void this.router.navigate([this.isDiscover ? '/discover' : '/library'], {
-      queryParams: { mediaKind: null, mediaId: null, editMediaId: null },
-      queryParamsHandling: 'merge',
-      replaceUrl: true,
-    });
-  }
-
-  isEditingSelectedGame(): boolean {
-    return !!(this.selectedGame && this.libraryEntry(this.selectedGame));
+  isEditingEntry(): boolean {
+    return !!(this.selectedItem && this.libraryEntry(this.selectedItem));
   }
 
   /** Create the catalog entry via the page-scoped creator, then surface
@@ -727,7 +648,7 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
       this.successMessage = `${name} was created.`;
       this.invalidateCollection();
       this.triggerAddHaptic();
-      this.loadGames();
+      this.loadMedia();
       this.cdr.markForCheck();
     }).finally(() => this.cdr.markForCheck());
   }
@@ -771,7 +692,7 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
 
   get resultCount(): number | null {
     // Older offline snapshots lack a total. Only infer it for a complete list.
-    return this.mediaStore.totalCount() ?? (this.hasMorePages || !this.currentPage ? null : this.filteredGames().length);
+    return this.mediaStore.totalCount() ?? (this.hasMorePages || !this.currentPage ? null : this.filteredItems().length);
   }
 
   get resultTitle(): string {
@@ -791,20 +712,16 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
   // Only the three labels used by the inline "finish-pick" section remain
   // on the page. Display helpers consumed by sub-components are reached
   // through MediaLibraryViewService injected inside those components.
-  statusLabel(game: MediaItem): string {
-    return this.mediaView.statusLabel(game, this.mediaMode);
+  statusLabel(item: MediaItem): string {
+    return this.mediaView.statusLabel(item, this.mediaMode);
   }
 
-  progressOf(game: MediaItem): number {
-    return this.mediaView.progressOf(game, this.mediaMode);
+  progressOf(item: MediaItem): number {
+    return this.mediaView.progressOf(item, this.mediaMode);
   }
 
-  remainingLabel(game: MediaItem): string {
-    return this.mediaView.remainingLabel(game, this.mediaMode);
-  }
-
-  trackByGameId(_: number, game: MediaItem): number {
-    return game.id;
+  remainingLabel(item: MediaItem): string {
+    return this.mediaView.remainingLabel(item, this.mediaMode);
   }
 
   private completeRefresh(event?: CustomEvent) {
@@ -845,24 +762,24 @@ export class LibraryPage implements OnInit, AfterViewInit, OnDestroy {
     });
   }
 
-  private createAddGameForm(game?: MediaItem): MediaLibraryForm {
-    return this.mediaView.createLibraryForm(game ?? null, this.mediaMode);
+  private createEntryForm(item?: MediaItem): MediaLibraryForm {
+    return this.mediaView.createLibraryForm(item ?? null, this.mediaMode);
   }
 
-  private libraryEntry(game: MediaItem) {
-    return this.mediaView.libraryEntry(game);
+  private libraryEntry(item: MediaItem) {
+    return this.mediaView.libraryEntry(item);
   }
 
   private loadSavedPresets(): void {
     this.savedPresets = this.libraryFilterPresets.load(this.mediaMode.id);
   }
 
-  private addGameErrorMessage(error: unknown): string {
+  private entryErrorMessage(error: unknown): string {
     return extractErrorMessage(error, `${capitalize(this.mediaMode.singular)} could not be added to your list.`);
   }
 
   private gamesForReleaseNotifications(): ReleaseNotificationGame[] {
-    return this.games.map((game) => ({
+    return this.items.map((game) => ({
       id: game.id,
       name: game.name,
       releaseDate: game.releaseDate,

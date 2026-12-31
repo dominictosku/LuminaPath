@@ -5,7 +5,7 @@
     "paths": {
       "src/*": ["./src/*"]
     },
-    "types": ["jasmine"],
+    "types": [],
     "outDir": "./dist/out-tsc",
     "forceConsistentCasingInFileNames": true,
     "esModuleInterop": true,

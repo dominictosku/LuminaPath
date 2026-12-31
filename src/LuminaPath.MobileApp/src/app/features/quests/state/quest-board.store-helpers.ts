@@ -1,7 +1,5 @@
+import { LibraryGame, QuestEditDraft, QuestQuickAddSubmit } from '../models/quest-board-view.model';
 import { calendarDay, toISODate } from 'src/app/shared/utils/date-helpers';
-import type { QuestEditDraft } from '../components/quest-detail-sheet/quest-detail-sheet.component';
-import type { QuestQuickAddSubmit } from '../components/quest-quick-add/quest-quick-add.component';
-import type { LibraryGame } from '../models/quest-board-view.model';
 import type {
   Quest,
   QuestCreate,

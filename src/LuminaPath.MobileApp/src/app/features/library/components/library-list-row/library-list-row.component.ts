@@ -3,10 +3,10 @@ import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output, inject
 import { IonBadge, IonButton, IonIcon } from '@ionic/angular/standalone';
 import { MediaModeOption } from 'src/app/shared/services/media-mode.service';
 import { mediaImageUrl } from 'src/app/shared/utils/media-url';
-import { MediaItem } from '../../models/media-item.model';
-import { MediaLibraryViewService } from '../../services/media-library-view.service';
+import { MediaItem } from 'src/app/media/models/media-item.model';
+import { MediaLibraryViewService } from 'src/app/media/services/media-library-view.service';
 
-import { MediaPriorityBadgeComponent } from '../media-priority-badge/media-priority-badge.component';
+import { MediaPriorityBadgeComponent } from 'src/app/media/components/media-priority-badge/media-priority-badge.component';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,

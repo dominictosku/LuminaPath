@@ -1,6 +1,6 @@
 import { GamingSession } from '../../planning/services/gaming-session.service';
 import { Quest, QuestBoardState } from '../../quests/services/quest-board.service';
-import { GameStatus, isGameBacklogStatus } from '../../library/models/library-status.model';
+import { GameStatus, isGameBacklogStatus } from 'src/app/media/models/library-status.model';
 import { startOfDay, toISODate } from 'src/app/shared/utils/date-helpers';
 import { isDueByEndOfToday } from '../../quests/util/quest-due';
 

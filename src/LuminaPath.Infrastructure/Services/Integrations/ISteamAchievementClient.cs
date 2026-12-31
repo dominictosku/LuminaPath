@@ -1,6 +1,6 @@
 using LuminaPath.Core.Models.ThirdParty;
 
-namespace LuminaPath.Infrastructure.Services.ThirdParty;
+namespace LuminaPath.Infrastructure.Services.Integrations;
 
 public interface ISteamAchievementClient
 {

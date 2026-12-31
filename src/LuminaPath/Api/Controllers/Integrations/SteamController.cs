@@ -1,7 +1,9 @@
-using LuminaPath.Api.RateLimiting;
+using System.Text.Json.Serialization;
 using LuminaPath.Api.Controllers.Base;
+using LuminaPath.Api.RateLimiting;
 using LuminaPath.Infrastructure.Identity;
-using LuminaPath.Infrastructure.Services.Application;
+using LuminaPath.Infrastructure.Services.Imports;
+using LuminaPath.Infrastructure.Services.Integrations;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -24,15 +26,15 @@ public sealed class SteamController : AuthorizedControllerBase
 
     [HttpGet("status")]
     [EnableRateLimiting(RateLimitPolicies.BroadReads)]
-    public async Task<IActionResult> GetStatus(CancellationToken cancellationToken)
+    public async Task<ActionResult<SteamStatusResponse>> GetStatus(CancellationToken cancellationToken)
     {
-        return Ok(new { configured = await _mediaImportService.IsSteamConfiguredAsync(cancellationToken) });
+        return new SteamStatusResponse(await _mediaImportService.IsSteamConfiguredAsync(cancellationToken));
     }
 
     [HttpPost("preview")]
     [EnableRateLimiting(RateLimitPolicies.Imports)]
     [RequestSizeLimit(SteamIdentifierRequest.MaxRequestBytes)]
-    public async Task<IActionResult> Preview([FromBody] SteamIdentifierRequest request, CancellationToken cancellationToken)
+    public async Task<ActionResult<SteamLibraryPreview>> Preview([FromBody] SteamIdentifierRequest request, CancellationToken cancellationToken)
     {
         if (!await _mediaImportService.IsSteamConfiguredAsync(cancellationToken))
         {
@@ -55,7 +57,7 @@ public sealed class SteamController : AuthorizedControllerBase
     [HttpPost("import")]
     [EnableRateLimiting(RateLimitPolicies.Imports)]
     [RequestSizeLimit(SteamIdentifierRequest.MaxRequestBytes)]
-    public async Task<IActionResult> Import([FromBody] SteamIdentifierRequest request, CancellationToken cancellationToken)
+    public async Task<ActionResult<SteamImportResponse>> Import([FromBody] SteamIdentifierRequest request, CancellationToken cancellationToken)
     {
         if (!await _mediaImportService.IsSteamConfiguredAsync(cancellationToken))
         {
@@ -78,18 +80,18 @@ public sealed class SteamController : AuthorizedControllerBase
             return NotFound(new { message = "Could not resolve that Steam ID." });
         }
 
-        if (result.Total == 0)
-        {
-            return Ok(new
-            {
-                result,
-                message = "No games returned. Make sure your Steam profile and game details are public.",
-            });
-        }
-
-        return Ok(new { result });
+        var message = result.Total == 0
+            ? "No games returned. Make sure your Steam profile and game details are public."
+            : null;
+        return new SteamImportResponse(result, message);
     }
 }
+
+public sealed record SteamStatusResponse(bool Configured);
+
+public sealed record SteamImportResponse(
+    SteamImportResult Result,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Message = null);
 
 public sealed class SteamIdentifierRequest
 {

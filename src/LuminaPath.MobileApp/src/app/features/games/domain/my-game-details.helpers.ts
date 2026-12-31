@@ -1,4 +1,4 @@
-import { GameLibraryEntry } from 'src/app/features/games/models/my-game.model';
+import { GameLibraryEntry } from 'src/app/media/models/my-game.model';
 import { serializeDate } from 'src/app/shared/utils/date-helpers';
 
 export type LibraryUpdateOverrides = Partial<{

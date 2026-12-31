@@ -1,6 +1,6 @@
 using LuminaPath.Infrastructure.Identity;
 using LuminaPath.Infrastructure.Services.AiChat;
-using LuminaPath.Infrastructure.Services.Application.BackgroundJobs;
+using LuminaPath.Infrastructure.Services.BackgroundJobs;
 using LuminaPath.Infrastructure.Services.Storage;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;

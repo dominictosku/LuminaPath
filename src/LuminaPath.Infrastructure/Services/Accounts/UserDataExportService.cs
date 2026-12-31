@@ -7,7 +7,7 @@ using LuminaPath.Infrastructure.Helper;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace LuminaPath.Infrastructure.Services.ModelServices;
+namespace LuminaPath.Infrastructure.Services.Accounts;
 
 public sealed class UserDataExportService : IUserDataExportService
 {
@@ -375,7 +375,7 @@ public sealed class UserDataExportService : IUserDataExportService
                     ParentId: mySeries.Series.ParentSeriesId));
     }
 
-    private static MediaExport MapMedia(Media media)
+    private static MediaExport MapMedia(Core.Models.Base.Media media)
     {
         return new MediaExport(
             Id: media.Id,

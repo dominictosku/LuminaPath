@@ -3,7 +3,7 @@ using LuminaPath.Infrastructure.Helper;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace LuminaPath.Infrastructure.Services.ThirdParty.GoogleCalendar;
+namespace LuminaPath.Infrastructure.Services.Integrations.GoogleCalendar;
 
 /// <summary>
 /// One-way push of the user's library releases, open quests, and open gaming

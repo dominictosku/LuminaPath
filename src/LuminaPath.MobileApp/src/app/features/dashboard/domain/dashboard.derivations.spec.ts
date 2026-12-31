@@ -15,7 +15,7 @@ import {
   topPlayingItems,
 } from './dashboard.derivations';
 import { DashboardMediaItem } from '../models/dashboard.model';
-import { GameStatus } from '../../library/models/library-status.model';
+import { GameStatus } from 'src/app/media/models/library-status.model';
 import { GamingSession } from '../../planning/services/gaming-session.service';
 import { Quest, QuestBoardState } from '../../quests/services/quest-board.service';
 

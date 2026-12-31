@@ -6,7 +6,7 @@ using LuminaPath.Infrastructure.Services.Auditing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace LuminaPath.Infrastructure.Services.Application.BackgroundJobs;
+namespace LuminaPath.Infrastructure.Services.BackgroundJobs;
 
 public sealed partial class BackgroundJobService
 {

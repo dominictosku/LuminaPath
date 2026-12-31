@@ -1,9 +1,9 @@
+using LuminaPath.Infrastructure.Configuration;
+using LuminaPath.Infrastructure.Services.Integrations.GoogleCalendar;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using LuminaPath.Infrastructure.Configuration;
-using LuminaPath.Infrastructure.Services.ThirdParty.GoogleCalendar;
 
-namespace LuminaPath.Infrastructure.Services.ThirdParty;
+namespace LuminaPath.Infrastructure.Services.Integrations;
 
 internal static class ThirdPartyServiceCollectionExtensions
 {

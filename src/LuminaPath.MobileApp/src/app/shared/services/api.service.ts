@@ -2,7 +2,7 @@ import { MediaFilter } from 'src/app/core/entities/media-filter';
 import { PaginateResult } from 'src/app/core/entities/paginated-result';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { ApiEndpointService } from './api-endpoint.service';
+import { ApiEndpointService } from 'src/app/core/services/api-endpoint.service';
 
 export class ApiService<T> {
   private httpConfig = { withCredentials: true };
@@ -38,10 +38,6 @@ export class ApiService<T> {
 
   delete(id: number): Observable<void> {
     return this.http.delete<void>(`${this.apiUrl}/${id}`, this.httpConfig);
-  }
-
-  getAllPaginated(mediaFilter?: MediaFilter): Observable<PaginateResult<T>> {
-    return this.getAll(mediaFilter);
   }
 
   private createFilterParams(mediaFilter?: MediaFilter): HttpParams {

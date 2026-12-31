@@ -2,7 +2,7 @@ using LuminaPath.Core.Models.ThirdParty;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace LuminaPath.Infrastructure.ModelConfiguration
+namespace LuminaPath.Infrastructure.Persistence.Configurations
 {
     public class CalendarIntegrationConfiguration : IEntityTypeConfiguration<CalendarIntegration>
     {

@@ -1,8 +1,7 @@
 using LuminaPath.Api.Controllers.Base;
 using LuminaPath.Infrastructure.Identity;
-using LuminaPath.Infrastructure.Services;
+using LuminaPath.Infrastructure.Services.Accounts;
 using LuminaPath.Infrastructure.Services.Imports;
-using LuminaPath.Infrastructure.Services.ModelServices;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;

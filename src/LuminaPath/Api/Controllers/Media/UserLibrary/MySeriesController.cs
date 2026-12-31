@@ -1,9 +1,9 @@
+using LuminaPath.Api.Controllers.Base;
 using LuminaPath.Core.Dtos;
 using LuminaPath.Core.Mapping;
 using LuminaPath.Core.Models;
-using LuminaPath.Api.Controllers.Base;
 using LuminaPath.Infrastructure.Identity;
-using LuminaPath.Infrastructure.Services.ModelServices;
+using LuminaPath.Infrastructure.Services.Media;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;

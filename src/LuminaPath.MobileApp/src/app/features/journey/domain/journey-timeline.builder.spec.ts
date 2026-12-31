@@ -1,6 +1,6 @@
+import { BacklogItem } from 'src/app/media/models/backlog-item.model';
 import { AchievementInfo, Quest } from '../../quests/services/quest-board.service';
 import { BrowseItem } from '../../release-calendar/models/browse.model';
-import { BacklogItem } from '../../statistics/models/statistic.model';
 import {
   buildJourneyPathData,
   collectJourneyMilestones,

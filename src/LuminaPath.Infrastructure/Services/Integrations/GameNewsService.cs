@@ -9,13 +9,13 @@ using System.Xml.Linq;
 using LuminaPath.Core.Dtos;
 using LuminaPath.Core.Enums;
 using LuminaPath.Core.Extensions;
-using LuminaPath.Infrastructure.Services;
+using LuminaPath.Infrastructure.Services.Settings;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
-namespace LuminaPath.Infrastructure.Services.ThirdParty;
+namespace LuminaPath.Infrastructure.Services.Integrations;
 
 public sealed class GameNewsService
 {

@@ -1,7 +1,7 @@
 ﻿using Microsoft.AspNetCore.Components;
 using MudBlazor;
 
-namespace LuminaPath.Pages.Media.Components
+namespace LuminaPath.Features.Media.Components
 {
     [CascadingTypeParameter(nameof(T))]
     public class LuminaGrid<T> : MudDataGrid<T>

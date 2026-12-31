@@ -1,34 +1,7 @@
-/**
- * Discriminator for normalized statistic items so we can group / colour-code
- * across all four media services.
- */
-export type StatisticKind = 'Games' | 'Anime' | 'Movies' | 'Series';
+import { StatisticKind } from 'src/app/media/models/backlog-item.model';
 
 /** Tone tokens for the health orbit and flag cards. */
 export type HealthTone = 'good' | 'steady' | 'amber' | 'risk';
-
-/**
- * Normalized view-model row produced from any of the four media types.
- * Every chart / list on the statistic page derives from a list of these.
- */
-export type BacklogItem = {
-  id: number;
-  kind: StatisticKind;
-  name: string;
-  status: number;
-  statusLabel: string;
-  estimatedHours: number;
-  consumedHours: number;
-  remainingHours: number;
-  completed: boolean;
-  active: boolean;
-  dropped: boolean;
-  rating: number | null;
-  genre: string;
-  imageUrl?: string | null;
-  startDate: Date | null;
-  endDate: Date | null;
-};
 
 export type StatMetric = {
   label: string;
@@ -114,21 +87,7 @@ export type StatusSlice = {
   percent: number;
 };
 
-export const KIND_COLORS: Record<StatisticKind, string> = {
-  Games: '#60a5fa',
-  Anime: '#c084fc',
-  Movies: '#fbbf24',
-  Series: '#22d3ee',
-};
-
-export const KIND_ICONS: Record<StatisticKind, string> = {
-  Games: 'game-controller-outline',
-  Anime: 'tv-outline',
-  Movies: 'film-outline',
-  Series: 'layers-outline',
-};
-
-export const STATUS_ORDER = ['Planned', 'Active', 'On hold', 'Completed', 'Dropped'];
+export const STATUS_ORDER = ['Planned', 'Active', 'On hold', 'Main game', 'Story complete', 'Completed', 'Dropped'];
 
 export const DONUT_RADIUS = 46;
 export const DONUT_CIRCUMFERENCE = 2 * Math.PI * DONUT_RADIUS;

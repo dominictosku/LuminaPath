@@ -1,6 +1,6 @@
 using LuminaPath.Core.Models;
 
-namespace LuminaPath.Infrastructure.Services.ThirdParty;
+namespace LuminaPath.Infrastructure.Services.Integrations;
 
 public interface IGameMetadataProvider
 {

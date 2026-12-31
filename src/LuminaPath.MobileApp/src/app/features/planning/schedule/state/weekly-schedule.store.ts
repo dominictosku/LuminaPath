@@ -1,4 +1,4 @@
-import { LibraryQueryService, CalendarRelease } from 'src/app/features/library/services/library-query.service';
+import { LibraryQueryService, CalendarRelease } from 'src/app/media/services/library-query.service';
 import { inject } from '@angular/core';
 import { patchState, signalStore, withMethods, withState } from '@ngrx/signals';
 import { firstValueFrom } from 'rxjs';

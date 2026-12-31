@@ -2,7 +2,7 @@ using LuminaPath.Core.Dtos;
 using LuminaPath.Core.Models;
 using Microsoft.EntityFrameworkCore;
 
-namespace LuminaPath.Infrastructure.Services.Application;
+namespace LuminaPath.Infrastructure.Services.Media;
 
 public sealed class BrowseLibraryService
 {

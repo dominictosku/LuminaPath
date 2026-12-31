@@ -1,4 +1,4 @@
-import { LibraryQueryService } from 'src/app/features/library/services/library-query.service';
+import { LibraryQueryService } from 'src/app/media/services/library-query.service';
 import { TestBed } from '@angular/core/testing';
 import { of, Subject } from 'rxjs';
 import { QuestBoardService } from '../../../quests/services/quest-board.service';

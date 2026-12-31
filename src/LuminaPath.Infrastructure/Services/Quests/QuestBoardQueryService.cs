@@ -1,10 +1,10 @@
-using static LuminaPath.Infrastructure.Services.ModelServices.QuestRules;
 using LuminaPath.Core.Dtos;
 using LuminaPath.Core.Enums;
 using LuminaPath.Core.Models;
 using Microsoft.EntityFrameworkCore;
+using static LuminaPath.Infrastructure.Services.Quests.QuestRules;
 
-namespace LuminaPath.Infrastructure.Services.ModelServices;
+namespace LuminaPath.Infrastructure.Services.Quests;
 
 internal static class QuestBoardQueryService
 {

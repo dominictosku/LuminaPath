@@ -1,7 +1,7 @@
 import { SpyObj, createSpyObj } from 'src/app/testing/vitest-helpers';
 import { TestBed } from '@angular/core/testing';
 import { firstValueFrom, of, Subject, throwError } from 'rxjs';
-import { LibraryQueryService } from '../../library/services/library-query.service';
+import { LibraryQueryService } from 'src/app/media/services/library-query.service';
 import { GamingSessionService } from 'src/app/features/planning/services/gaming-session.service';
 import { SessionScope } from 'src/app/core/auth/services/session-scope.service';
 import { NotificationsService } from './notifications.service';

@@ -1,7 +1,7 @@
 using LuminaPath.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 
-namespace Test.Utilities
+namespace LuminaPath.Tests.Utilities
 {
     public sealed class TestDbContextFactory : IDbContextFactory<LuminaPathDbContext>
     {

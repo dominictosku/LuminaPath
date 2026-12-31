@@ -33,29 +33,29 @@ import { serializeDate, toDateInputValue } from 'src/app/shared/utils/date-helpe
 import { goBackOrHome } from 'src/app/shared/utils/navigation';
 import { extractErrorMessage } from 'src/app/shared/utils/extract-error';
 import { MEDIA_MODE_OPTIONS, MediaModeOption } from 'src/app/shared/services/media-mode.service';
-import { RequestCache } from 'src/app/shared/services/request-cache.service';
+import { RequestCache } from 'src/app/core/services/request-cache.service';
 import { DetailTabOption, DetailTabsComponent } from 'src/app/shared/components/detail-tabs/detail-tabs.component';
 import { MediaAvailabilityComponent } from 'src/app/shared/components/media-availability/media-availability.component';
 import { MediaVideosComponent } from 'src/app/shared/components/media-videos/media-videos.component';
 import { CompletionCardService } from 'src/app/shared/services/completion-card.service';
-import { LibraryEntryDetails } from '../../models/media-item.model';
-import { watchStatusLabel } from '../../models/library-status.model';
-import { MediaLibraryViewService } from '../../services/media-library-view.service';
-import { MediaStore } from '../../state/media.store';
-import { MediaDetailToolbarComponent } from 'src/app/features/library/components/media-detail-toolbar/media-detail-toolbar.component';
-import { MediaDetailController } from '../../services/media-detail.controller';
-import { LibraryCreateDialogComponent } from '../../components/library-create-dialog/library-create-dialog.component';
+import { LibraryEntryDetails } from 'src/app/media/models/media-item.model';
+import { watchStatusLabel } from 'src/app/media/models/library-status.model';
+import { MediaLibraryViewService } from 'src/app/media/services/media-library-view.service';
+import { MediaStore } from 'src/app/media/state/media.store';
+import { MediaDetailToolbarComponent } from 'src/app/media/components/media-detail-toolbar/media-detail-toolbar.component';
+import { MediaDetailController } from 'src/app/media/services/media-detail.controller';
+import { LibraryCreateDialogComponent } from 'src/app/media/components/library-create-dialog/library-create-dialog.component';
 import {
   CreateMediaForm,
   emptyCreateForm,
-} from '../../components/library-create-dialog/library-create-dialog.model';
-import { EPISODIC_MEDIA_ADAPTER, EPISODIC_MEDIA_CONFIG } from './episodic-media.tokens';
+} from 'src/app/media/components/library-create-dialog/library-create-dialog.model';
+import { EPISODIC_MEDIA_ADAPTER, EPISODIC_MEDIA_CONFIG } from 'src/app/media/adapters/episodic-media.tokens';
 import {
   CatalogPatch,
   EpisodicLibraryEntry,
   EpisodicMediaSummary,
   EpisodicMediaView,
-} from './episodic-media.types';
+} from 'src/app/media/adapters/episodic-media.types';
 
 @Component({
   selector: 'app-episodic-media-details',

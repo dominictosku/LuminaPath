@@ -1,3 +1,4 @@
+import { BacklogItem, KIND_COLORS, KIND_ICONS, StatisticKind } from 'src/app/media/models/backlog-item.model';
 import {
   computeBreakdown,
   computeDonut,
@@ -12,16 +13,7 @@ import {
   formatHours,
   statusClass,
 } from './statistic.computations';
-import {
-  BacklogItem,
-  DONUT_CIRCUMFERENCE,
-  GenreSlice,
-  KIND_COLORS,
-  KIND_ICONS,
-  KindBreakdown,
-  StatisticKind,
-  TREND_MONTHS,
-} from '../models/statistic.model';
+import { DONUT_CIRCUMFERENCE, GenreSlice, KindBreakdown, TREND_MONTHS } from '../models/statistic.model';
 
 /** Minimal factory so tests stay focused on the field(s) under test. */
 function makeItem(overrides: Partial<BacklogItem> = {}): BacklogItem {
@@ -380,28 +372,27 @@ describe('statistic.computations', () => {
   });
 
   describe('computeStatusSlices', () => {
-    it('normalises raw labels and follows STATUS_ORDER', () => {
+    it('groups active items while keeping game milestones separate from completion', () => {
       const items: BacklogItem[] = [
-        makeItem({ id: 1, statusLabel: 'Playing' }),
-        makeItem({ id: 2, statusLabel: 'Watching' }),
-        makeItem({ id: 3, statusLabel: 'Story complete' }),
-        makeItem({ id: 4, statusLabel: 'Main game' }),
-        makeItem({ id: 5, statusLabel: 'Completed' }),
+        makeItem({ id: 1, status: 2, active: true, statusLabel: 'Playing' }),
+        makeItem({ id: 2, kind: 'Anime', status: 2, active: true, statusLabel: 'Watching' }),
+        makeItem({ id: 3, status: 3, statusLabel: 'Story complete' }),
+        makeItem({ id: 4, status: 5, statusLabel: 'Main game' }),
+        makeItem({ id: 5, status: 4, completed: true, statusLabel: 'Completed' }),
         makeItem({ id: 6, statusLabel: 'Planned' }),
-        makeItem({ id: 7, statusLabel: 'On hold' }),
-        makeItem({ id: 8, statusLabel: 'Dropped' }),
+        makeItem({ id: 7, status: 0, statusLabel: 'On hold' }),
+        makeItem({ id: 8, kind: 'Series', status: 4, dropped: true, statusLabel: 'Dropped' }),
       ];
       const slices = computeStatusSlices(items);
       const order = slices.map((s) => s.label);
-      expect(order).toEqual(['Planned', 'Active', 'On hold', 'Completed', 'Dropped']);
+      expect(order).toEqual(['Planned', 'Active', 'On hold', 'Main game', 'Story complete', 'Completed', 'Dropped']);
 
       const active = slices.find((s) => s.label === 'Active')!;
       const completed = slices.find((s) => s.label === 'Completed')!;
       expect(active.count).toBe(2);
-      expect(completed.count).toBe(3);
-      // 2/8 = 25%, 3/8 = 37.5 → rounded 38
+      expect(completed.count).toBe(1);
       expect(active.percent).toBe(25);
-      expect(completed.percent).toBe(38);
+      expect(completed.percent).toBe(13);
     });
 
     it('omits unseen statuses entirely', () => {
@@ -416,9 +407,8 @@ describe('statistic.computations', () => {
       const active = Array.from({ length: 5 }, (_, i) =>
         makeItem({ id: i, active: true }),
       );
-      const backlog = [makeItem()];
       const quickWins: BacklogItem[] = [];
-      const flags = computeFlags(active, backlog, quickWins, 200, 30);
+      const flags = computeFlags(active, quickWins, 200, 30);
       expect(flags.length).toBe(4);
       expect(flags[0].tone).toBe('amber'); // 5 active > 3
       expect(flags[1].tone).toBe('risk'); // 200 > 180
@@ -429,7 +419,6 @@ describe('statistic.computations', () => {
     it('flips to good when thresholds are happy', () => {
       const flags = computeFlags(
         [makeItem({ active: true })],
-        [],
         [makeItem({ id: 99 })],
         50,
         80,
@@ -438,12 +427,11 @@ describe('statistic.computations', () => {
     });
 
     it('pluralises the active flag detail', () => {
-      const one = computeFlags([makeItem({ active: true })], [], [], 0, 100);
+      const one = computeFlags([makeItem({ active: true })], [], 0, 100);
       expect(one[0].detail).toBe('1 active item');
 
       const two = computeFlags(
         [makeItem({ id: 1, active: true }), makeItem({ id: 2, active: true })],
-        [],
         [],
         0,
         100,

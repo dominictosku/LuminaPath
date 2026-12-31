@@ -2,13 +2,13 @@ using System.Security.Claims;
 using System.Text.Json;
 using LuminaPath.Core.Models;
 using LuminaPath.Infrastructure;
-using LuminaPath.Infrastructure.Services;
 using LuminaPath.Infrastructure.Services.Auditing;
+using LuminaPath.Infrastructure.Services.Settings;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace Test.Infrastructure;
+namespace LuminaPath.Tests.Infrastructure;
 
 public class AuditSaveChangesInterceptorTests
 {

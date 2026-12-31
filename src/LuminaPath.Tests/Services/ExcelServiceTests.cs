@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using ClosedXML.Excel;
 using LuminaPath.Core.Enums;
 using LuminaPath.Core.Extensions;
@@ -5,13 +6,11 @@ using LuminaPath.Core.Models;
 using LuminaPath.Core.Models.ThirdParty;
 using LuminaPath.Infrastructure;
 using LuminaPath.Infrastructure.Identity;
-using LuminaPath.Infrastructure.Services;
 using LuminaPath.Infrastructure.Services.Imports;
+using LuminaPath.Tests.Utilities;
 using Microsoft.EntityFrameworkCore;
-using System.IO.Compression;
-using Test.Utilities;
 
-namespace Test.Services
+namespace LuminaPath.Tests.Services
 {
     public class ExcelServiceTests
     {

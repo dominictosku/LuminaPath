@@ -7,7 +7,7 @@ LuminaPath supports multiple storage providers for user-uploaded media (covers, 
 - **Google Drive** (private files in a personal Google Drive account)
 - **Azure Blob Storage**
 
-This runbook covers configuring each provider, managing credentials, and executing zero-downtime migrations between storage backends.
+This runbook covers configuring each provider, managing credentials, and moving data between storage backends during a maintenance window.
 
 ---
 

@@ -1,4 +1,4 @@
-import { LibraryQueryService, LibrarySummary } from 'src/app/features/library/services/library-query.service';
+import { BacklogItem } from 'src/app/media/models/backlog-item.model';
 import { collectMediaPages } from 'src/app/shared/services/media-pages';
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, ViewEncapsulation, inject } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
@@ -12,16 +12,15 @@ import {
 // declare which icons they render, so the page is responsible for ensuring
 // every name used by any descendant template (including ones bound from
 // data like `StatMetric.icon` and `HealthFlag.icon`) is registered here.
-import { catchError, finalize, forkJoin, of, Subscription } from 'rxjs';
+import { finalize, forkJoin, Subscription } from 'rxjs';
 
 import { MediaFilter } from 'src/app/core/entities/media-filter';
-import { AnimeService } from '../../anime/services/anime.service';
-import { Game } from '../../games/models/games.model';
-import { GameService } from '../../games/services/game.service';
-import { MovieService } from '../../movies/services/movie.service';
-import { SeriesService } from '../../series/services/series.service';
+import { AnimeService } from 'src/app/media/services/anime.service';
+import { Game } from 'src/app/media/models/games.model';
+import { GameService } from 'src/app/media/services/game.service';
+import { MovieService } from 'src/app/media/services/movie.service';
+import { SeriesService } from 'src/app/media/services/series.service';
 import {
-  BacklogItem,
   DonutSegment,
   GenreSlice,
   HealthFlag,
@@ -33,7 +32,7 @@ import {
   TimeBar,
   TrendData,
 } from '../models/statistic.model';
-import { fromAnime, fromGame, fromMovie, fromSeries } from '../domain/statistic.mappers';
+import { fromAnime, fromGame, fromMovie, fromSeries } from 'src/app/media/domain/backlog.mappers';
 import {
   computeBreakdown,
   computeDonut,
@@ -61,7 +60,7 @@ import { StatisticTopRatedComponent } from '../components/statistic-top-rated/st
 import { StatisticBreakdownComponent } from '../components/statistic-breakdown/statistic-breakdown.component';
 import { StatisticPsnTrophiesComponent } from '../components/statistic-psn-trophies/statistic-psn-trophies.component';
 import { StatisticMediaGalaxyComponent } from '../components/statistic-media-galaxy/statistic-media-galaxy.component';
-import { RequestCache } from 'src/app/shared/services/request-cache.service';
+import { RequestCache } from 'src/app/core/services/request-cache.service';
 import { PsnTrophyTotals, StatisticService } from '../services/statistic.service';
 import { ReleasePlanComponent } from '../../release-calendar/components/release-plan.component';
 
@@ -69,7 +68,6 @@ type StatisticViewMode = 'charts' | 'galaxy';
 
 type StatisticSnapshot = {
   items: BacklogItem[];
-  summary?: LibrarySummary | null;
   releasePlanGames: Game[];
 };
 
@@ -117,7 +115,6 @@ export class StatisticPage implements OnInit {
   private readonly seriesService = inject(SeriesService);
   private readonly statisticService = inject(StatisticService);
   private readonly cache = inject(RequestCache);
-  private readonly queries = inject(LibraryQueryService);
   private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly cdr = inject(ChangeDetectorRef);
 
@@ -238,7 +235,7 @@ export class StatisticPage implements OnInit {
     if (cached) {
       this.items = cached.items;
       this.releasePlanGames = cached.releasePlanGames;
-      this.buildStatistics(cached.summary);
+      this.buildStatistics();
       this.isLoading = false;
       if (!event && !force && this.cache.isFresh(STATISTIC_CACHE_KEY)) {
         return;
@@ -250,13 +247,12 @@ export class StatisticPage implements OnInit {
     const filter = new MediaFilter();
     filter.MyMedia = true;
     this.dataRequest = forkJoin({
-      summary: this.queries.summary().pipe(catchError(() => of(null))),
       games: collectMediaPages(this.gameService),
       animes: collectMediaPages(this.animeService, filter),
       movies: collectMediaPages(this.movieService, filter),
       series: collectMediaPages(this.seriesService, filter),
     }).pipe(finalize(() => this.completeRefresh(event))).subscribe({
-      next: ({ summary, games, animes, movies, series }) => {
+      next: ({ games, animes, movies, series }) => {
         this.releasePlanGames = games.data ?? [];
         this.items = [
           ...this.releasePlanGames.map(fromGame),
@@ -265,11 +261,11 @@ export class StatisticPage implements OnInit {
           ...(series.data ?? []).map(fromSeries),
         ];
         this.cache.set(STATISTIC_CACHE_KEY, {
-          summary, items: this.items,
+          items: this.items,
           releasePlanGames: this.releasePlanGames,
         });
         this.hasSnapshot = true;
-        this.buildStatistics(summary);
+        this.buildStatistics();
         this.isLoading = false;
         this.cdr.markForCheck();
       },
@@ -288,7 +284,7 @@ export class StatisticPage implements OnInit {
    * and time bars; trend feeds the metrics card; everything funnels into the
    * final metrics + flags so they pick up the latest counts.
    */
-  private buildStatistics(summary?: LibrarySummary | null): void {
+  private buildStatistics(): void {
     this.ownedItems = this.items.filter((item) => item.status >= 0);
     this.completedItems = this.ownedItems.filter((item) => item.completed);
     this.activeItems = this.ownedItems.filter((item) => item.active);
@@ -308,9 +304,9 @@ export class StatisticPage implements OnInit {
     const remainingHours = this.backlogItems.reduce((sum, item) => sum + item.remainingHours, 0);
     const estimatedHours = this.ownedItems.reduce((sum, item) => sum + item.estimatedHours, 0);
     const consumedHours = this.ownedItems.reduce((sum, item) => sum + item.consumedHours, 0);
-    const completionRate = this.ownedItems.length
-      ? Math.round((this.completedItems.length / this.ownedItems.length) * 100)
-      : 0;
+    // The headline and Status Mix must describe the same collection, including cached views.
+    this.statusSlices = computeStatusSlices(this.ownedItems);
+    const completionRate = this.statusSlices.find(slice => slice.label === 'Completed')?.percent ?? 0;
 
     const health = computeHealth(this.ownedItems, this.activeItems, this.backlogItems, this.quickWins, remainingHours, completionRate);
     this.healthScore = health.score;
@@ -329,7 +325,6 @@ export class StatisticPage implements OnInit {
     this.trend = computeTrend(this.completedItems);
     this.topGenres = computeGenres(this.ownedItems);
     this.timeBars = computeTimeBars(this.breakdown);
-    this.statusSlices = computeStatusSlices(this.ownedItems);
 
     const missingEstimates = this.breakdown.reduce((total, row) => total + row.missingEstimates, 0);
     this.metrics = computeMetrics({
@@ -339,9 +334,9 @@ export class StatisticPage implements OnInit {
       consumedHours,
       estimatedHours,
       completionRate,
-      ownedCount: summary?.total ?? this.ownedItems.length,
-      completedCount: summary?.completed ?? this.completedItems.length,
-      activeCount: summary?.active ?? this.activeItems.length,
+      ownedCount: this.ownedItems.length,
+      completedCount: this.completedItems.length,
+      activeCount: this.activeItems.length,
       backlogCount: this.backlogItems.length,
       topGenre: this.topGenres[0],
       ratedCount: this.ratedCount,
@@ -349,7 +344,7 @@ export class StatisticPage implements OnInit {
       trendThisMonth: this.trend.thisMonth,
     });
 
-    this.flags = computeFlags(this.activeItems, this.backlogItems, this.quickWins, remainingHours, completionRate, missingEstimates);
+    this.flags = computeFlags(this.activeItems, this.quickWins, remainingHours, completionRate, missingEstimates);
   }
 
   private completeRefresh(event?: CustomEvent): void {

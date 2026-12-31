@@ -14,14 +14,13 @@ import { DatePipe, DecimalPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { IonIcon } from '@ionic/angular/standalone';
 
-import { BacklogItem, KIND_ICONS, StatisticKind } from '../../models/statistic.model';
+import { BacklogItem, KIND_ICONS, StatisticKind, libraryKindFor } from 'src/app/media/models/backlog-item.model';
 import {
   GalaxyCluster,
   GalaxyScope,
   GalaxyStar,
   buildGalaxyLayout,
   filterGalaxyItems,
-  galaxyLibraryKind,
 } from '../../domain/media-galaxy.layout';
 import { GalaxyHoverEvent, MediaGalaxyScene } from './media-galaxy.scene';
 
@@ -187,6 +186,6 @@ export class StatisticMediaGalaxyComponent implements AfterViewInit, OnDestroy {
   }
 
   libraryLinkParams(item: BacklogItem): { mediaKind: string; mediaId: number } {
-    return { mediaKind: galaxyLibraryKind(item.kind), mediaId: item.id };
+    return { mediaKind: libraryKindFor(item.kind), mediaId: item.id };
   }
 }

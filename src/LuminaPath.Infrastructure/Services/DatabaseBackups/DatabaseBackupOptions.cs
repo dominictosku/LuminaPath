@@ -1,4 +1,4 @@
-namespace LuminaPath.Infrastructure.Services.Application;
+namespace LuminaPath.Infrastructure.Services.DatabaseBackups;
 
 public sealed class DatabaseBackupOptions
 {

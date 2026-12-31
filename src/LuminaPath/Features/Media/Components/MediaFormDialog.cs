@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Forms;
 using MudBlazor;
 
-namespace LuminaPath.Pages.Media.Components
+namespace LuminaPath.Features.Media.Components
 {
     public abstract class MediaFormDialog<TEntity, TDocument> : BaseFormDialog<TEntity> where TEntity : IMedia<TDocument> where TDocument : IDocument
     {

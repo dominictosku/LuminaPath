@@ -1,4 +1,6 @@
-namespace LuminaPath.Infrastructure.Services.Application.BackgroundJobs;
+using LuminaPath.Infrastructure.Services.DatabaseBackups;
+
+namespace LuminaPath.Infrastructure.Services.BackgroundJobs;
 
 public sealed class BackgroundJobMaintenanceService
 {

@@ -1,6 +1,6 @@
 import { summarizeLibraryIntelligence } from './library-intelligence';
-import { GameStatus } from '../models/library-status.model';
-import { MediaItem, UserMediaEntry } from '../models/media-item.model';
+import { GameStatus } from 'src/app/media/models/library-status.model';
+import { MediaItem, UserMediaEntry } from 'src/app/media/models/media-item.model';
 
 function makeItem(overrides: Partial<MediaItem> = {}): MediaItem {
   return {

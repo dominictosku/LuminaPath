@@ -1,15 +1,8 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnDestroy, effect, inject, input, model, output } from '@angular/core';
 import { IonBadge, IonIcon, IonLabel, IonSegment, IonSegmentButton } from '@ionic/angular/standalone';
 
-type QuestFilter = 'today' | 'upcoming' | 'inbox' | 'all';
-
-type FilterOption = {
-  value: QuestFilter;
-  label: string;
-  icon: string;
-};
-
-export type QuestViewMode = 'cards' | 'compact';
+import { FilterOption, QuestViewMode } from '../../models/quest-board-view.model';
+import { QuestFilter } from '../../domain/quest-sections.builder';
 
 /**
  * Filter segment + search input + tag chips. Owns no business state itself —

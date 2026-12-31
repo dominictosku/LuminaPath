@@ -1,4 +1,4 @@
-import { LibraryQueryService, LibrarySummary } from 'src/app/features/library/services/library-query.service';
+import { LibraryQueryService, LibrarySummary } from 'src/app/media/services/library-query.service';
 import { collectMediaPages } from 'src/app/shared/services/media-pages';
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnInit, computed, inject } from '@angular/core';
 import { DatePipe } from '@angular/common';
@@ -7,21 +7,21 @@ import { Router, RouterLink } from '@angular/router';
 import { catchError, finalize, forkJoin, from, of, Subscription, takeUntil } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { SessionScope } from 'src/app/core/auth/services/session-scope.service';
-import { GameStatus, WatchStatus } from '../../library/models/library-status.model';
+import { GameStatus, WatchStatus } from 'src/app/media/models/library-status.model';
 import {
   IonContent,
   IonIcon,
   IonRefresher,
   IonRefresherContent,
 } from '@ionic/angular/standalone';
-import { Game } from '../../games/models/games.model';
-import { GameService } from '../../games/services/game.service';
-import { Anime } from '../../anime/models/anime.model';
-import { AnimeService } from '../../anime/services/anime.service';
-import { Movie } from '../../movies/models/movies.model';
-import { MovieService } from '../../movies/services/movie.service';
-import { Series } from '../../series/models/series.model';
-import { SeriesService } from '../../series/services/series.service';
+import { Game } from 'src/app/media/models/games.model';
+import { GameService } from 'src/app/media/services/game.service';
+import { Anime } from 'src/app/media/models/anime.model';
+import { AnimeService } from 'src/app/media/services/anime.service';
+import { Movie } from 'src/app/media/models/movies.model';
+import { MovieService } from 'src/app/media/services/movie.service';
+import { Series } from 'src/app/media/models/series.model';
+import { SeriesService } from 'src/app/media/services/series.service';
 import { GamingSession, GamingSessionService } from '../../planning/services/gaming-session.service';
 import { QuestBoardService, QuestBoardState } from '../../quests/services/quest-board.service';
 import { MediaFilter } from 'src/app/core/entities/media-filter';
@@ -48,7 +48,7 @@ import {
   topPlayingItems,
 } from '../domain/dashboard.derivations';
 import { LiveSessionTrackerService } from 'src/app/shared/services/live-session-tracker.service';
-import { RequestCache } from 'src/app/shared/services/request-cache.service';
+import { RequestCache } from 'src/app/core/services/request-cache.service';
 import { DashboardHeroComponent } from '../components/dashboard-hero/dashboard-hero.component';
 import { DashboardMetricsComponent } from '../components/dashboard-metrics/dashboard-metrics.component';
 import { DashboardMomentumComponent } from '../components/dashboard-momentum/dashboard-momentum.component';

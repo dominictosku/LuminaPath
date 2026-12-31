@@ -3,13 +3,13 @@ using System.Text.RegularExpressions;
 using LuminaPath.Core.Enums;
 using LuminaPath.Core.Models.ThirdParty;
 using LuminaPath.Infrastructure.Identity;
-using LuminaPath.Infrastructure.Services;
 using LuminaPath.Infrastructure.Services.Imports;
+using LuminaPath.Infrastructure.Services.Settings;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
-namespace LuminaPath.Infrastructure.Services.ThirdParty;
+namespace LuminaPath.Infrastructure.Services.Integrations;
 
 public sealed partial class SteamService : ISteamAchievementClient
 {

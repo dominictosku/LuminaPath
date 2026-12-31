@@ -1,9 +1,8 @@
+using System.Linq.Expressions;
 using LuminaPath.Core.Entities;
 using LuminaPath.Core.Entities.Results;
-using LuminaPath.Core.Interfaces;
-using System.Linq.Expressions;
 
-namespace LuminaPath.Infrastructure.Services.ModelServices.Base
+namespace LuminaPath.Core.Interfaces
 {
     public interface IGenericMyModelService<TEntity> where TEntity : class, IBasicInfo, IMyMedia
     {

@@ -4,10 +4,10 @@ using LuminaPath.Core.Interfaces;
 using LuminaPath.Core.Models;
 using LuminaPath.Infrastructure;
 using LuminaPath.Infrastructure.Services.Storage;
+using LuminaPath.Tests.Utilities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Moq;
-using Test.Utilities;
 
 namespace LuminaPath.Tests.Services.Storage;
 
@@ -19,7 +19,7 @@ public sealed class StorageReconciliationServiceTests
     [Fact]
     public async Task ReconcileAsync_ReturnsHealthy_WhenAllMatched()
     {
-        var dbOptions = Test.Utilities.DbContext.TestDbContextOptions();
+        var dbOptions = LuminaPath.Tests.Utilities.DbContext.TestDbContextOptions();
         await using (var context = new LuminaPathDbContext(dbOptions))
         {
             context.MediaDocuments.Add(new MediaDocument
@@ -51,7 +51,7 @@ public sealed class StorageReconciliationServiceTests
     [Fact]
     public async Task ReconcileAsync_MatchesUploadedVideosAndReportsMissingVideoFiles()
     {
-        var dbOptions = Test.Utilities.DbContext.TestDbContextOptions();
+        var dbOptions = LuminaPath.Tests.Utilities.DbContext.TestDbContextOptions();
         await using (var context = new LuminaPathDbContext(dbOptions))
         {
             context.MediaVideos.AddRange(
@@ -75,7 +75,7 @@ public sealed class StorageReconciliationServiceTests
     [Fact]
     public async Task ReconcileAsync_DetectsGhostsAndOrphansWithGracePeriod()
     {
-        var dbOptions = Test.Utilities.DbContext.TestDbContextOptions();
+        var dbOptions = LuminaPath.Tests.Utilities.DbContext.TestDbContextOptions();
         await using (var context = new LuminaPathDbContext(dbOptions))
         {
             context.MediaDocuments.Add(new MediaDocument

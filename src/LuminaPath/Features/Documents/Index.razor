@@ -7,7 +7,6 @@
 @using LuminaPath.Features.Documents.Components
 @using LuminaPath.Features.Media
 @using LuminaPath.Features.Media.Components
-@using LuminaPath.Pages.Media.Components
 @using Microsoft.AspNetCore.Authorization
 @attribute [Authorize(Policy = AuthorizationPolicies.CatalogEditors)]
 @using LuminaPath.Features.Auth
@@ -143,7 +142,7 @@
     }
     else
     {
-        <LuminaPath.Pages.Media.Components.LuminaGrid ServerData="@(ServerReload)"
+        <LuminaPath.Features.Media.Components.LuminaGrid ServerData="@(ServerReload)"
                      Loading="@loading"
                      MultiSelection="true"
                      @bind-SelectedItems="selectedItems"
@@ -230,7 +229,7 @@
             <PagerContent>
                 <MudDataGridPager />
             </PagerContent>
-        </LuminaPath.Pages.Media.Components.LuminaGrid>
+        </LuminaPath.Features.Media.Components.LuminaGrid>
     }
 </section>
 

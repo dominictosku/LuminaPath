@@ -2,7 +2,7 @@ using LuminaPath.Core.Dtos;
 using LuminaPath.Infrastructure.Identity;
 using Microsoft.EntityFrameworkCore;
 
-namespace LuminaPath.Infrastructure.Services.ModelServices;
+namespace LuminaPath.Infrastructure.Services.Accounts;
 
 public partial class LuminaUserService
 {

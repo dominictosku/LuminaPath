@@ -1,10 +1,10 @@
-using LuminaPath.Infrastructure.Services.Application;
+using LuminaPath.Infrastructure.Services.DatabaseBackups;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Moq;
 
-namespace Test.Services;
+namespace LuminaPath.Tests.Services;
 
 public class DatabaseBackupServiceTests : IDisposable
 {

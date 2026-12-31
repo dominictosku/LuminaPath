@@ -1,4 +1,4 @@
-import { BacklogItem, KIND_COLORS, StatisticKind } from '../models/statistic.model';
+import { BacklogItem, KIND_COLORS, StatisticKind } from 'src/app/media/models/backlog-item.model';
 
 export type GalaxyScope = 'all' | 'completed' | 'active' | 'favorites';
 
@@ -73,22 +73,6 @@ export function filterGalaxyItems(
     case 'all':
     default:
       return [...items];
-  }
-}
-
-/**
- * Map a StatisticKind to the /library route's mediaKind query param.
- */
-export function galaxyLibraryKind(kind: StatisticKind): 'games' | 'animes' | 'movies' | 'series' {
-  switch (kind) {
-    case 'Games':
-      return 'games';
-    case 'Anime':
-      return 'animes';
-    case 'Movies':
-      return 'movies';
-    case 'Series':
-      return 'series';
   }
 }
 

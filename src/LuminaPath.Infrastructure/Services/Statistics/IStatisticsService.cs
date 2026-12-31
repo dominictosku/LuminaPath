@@ -1,6 +1,6 @@
 using LuminaPath.Core.Dtos.Statistics;
 
-namespace LuminaPath.Infrastructure.Services.ModelServices;
+namespace LuminaPath.Infrastructure.Services.Statistics;
 
 public interface IStatisticsService
 {

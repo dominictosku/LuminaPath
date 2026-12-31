@@ -2,7 +2,7 @@ using System.Net.Http.Json;
 using LuminaPath.Core.Models.ThirdParty;
 using Microsoft.Extensions.Logging;
 
-namespace LuminaPath.Infrastructure.Services.ThirdParty;
+namespace LuminaPath.Infrastructure.Services.Integrations;
 
 public sealed partial class SteamService
 {

@@ -1,6 +1,7 @@
+using LuminaPath.Infrastructure.Services.Settings;
 using Microsoft.Extensions.Options;
 
-namespace LuminaPath.Infrastructure.Services.ThirdParty.GoogleCalendar;
+namespace LuminaPath.Infrastructure.Services.Integrations.GoogleCalendar;
 
 /// <summary>
 /// Resolves the effective Google Calendar settings, preferring values an admin

@@ -6,15 +6,16 @@ using LuminaPath.Core.Models;
 using LuminaPath.Features.Media.Models;
 using LuminaPath.Features.Media.Services;
 using LuminaPath.Infrastructure;
-using LuminaPath.Infrastructure.Services.Application.BackgroundJobs;
-using LuminaPath.Infrastructure.Services.ModelServices;
+using LuminaPath.Infrastructure.Services.BackgroundJobs;
+using LuminaPath.Infrastructure.Services.Documents;
+using LuminaPath.Infrastructure.Services.Media;
+using LuminaPath.Tests.Utilities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using Npgsql;
-using Test.Utilities;
 using Testcontainers.PostgreSql;
 
 namespace LuminaPath.Tests.Integration;
@@ -134,7 +135,7 @@ public sealed class PostgresTestcontainersIntegrationTests(
 
     [PostgresFact]
     public Task PsnTrophySync_CommitsEachGameAndRetriesWithoutDuplicateUnlocks()
-        => Test.Services.PsnImportServiceTests.VerifyInterruptedTrophySyncAsync(_options!);
+        => LuminaPath.Tests.Services.PsnImportServiceTests.VerifyInterruptedTrophySyncAsync(_options!);
 
     [PostgresFact]
     public async Task Migrations_EpisodicMediaTph_AndCompositeMediaNameIndex_WorkOnRealPostgres()
@@ -195,7 +196,7 @@ public sealed class PostgresTestcontainersIntegrationTests(
         await db.SaveChangesAsync();
 
         var factory = new TestDbContextFactory(_options!);
-        var service = new LuminaPath.Infrastructure.Services.ExcelService(factory,
+        var service = new LuminaPath.Infrastructure.Services.Imports.ExcelService(factory,
             new LuminaPath.Infrastructure.Services.Imports.GameImportPipeline(factory));
         using var stream = new MemoryStream(await service.ExportLibraryWorkbookAsync(owner));
         // A missing owner forces a foreign key violation during the single save.

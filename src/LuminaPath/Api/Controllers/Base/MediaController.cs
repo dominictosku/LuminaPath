@@ -1,14 +1,14 @@
+using System.Security.Claims;
 using LuminaPath.Api.RateLimiting;
 using LuminaPath.Core.Entities;
 using LuminaPath.Core.Interfaces;
 using LuminaPath.Core.Mapping;
 using LuminaPath.Core.Models.Base;
 using LuminaPath.Infrastructure.Identity;
-using LuminaPath.Infrastructure.Services.ModelServices.Base;
+using LuminaPath.Infrastructure.Services.Media.Base;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
-using System.Security.Claims;
 
 namespace LuminaPath.Api.Controllers.Base;
 

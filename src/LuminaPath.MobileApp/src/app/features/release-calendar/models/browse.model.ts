@@ -1,5 +1,5 @@
 import { MediaFile } from 'src/app/shared/models/media-file.model';
-import { UserMediaEntry } from '../../library/models/media-item.model';
+import { UserMediaEntry } from 'src/app/media/models/media-item.model';
 
 export type BrowseKind = 'games' | 'animes';
 

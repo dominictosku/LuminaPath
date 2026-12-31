@@ -48,10 +48,11 @@ applies migrations automatically and permits the bundled local admin account
 (`admin@example.com` / `ChangeMe!1AdminAccess`). Set `Admin__Email` and
 `Admin__Password` in the host environment to use your own credentials.
 
-For frontend hot reload, set `apiEndpoint` in
-`src/LuminaPath.MobileApp/src/assets/env.js` to `https://localhost:7013/api`,
-then run the frontend commands below. When using the Docker API instead,
-start `db redis api` with the development overlay, use `http://localhost:8080/api`,
+For frontend hot reload, `npm start` already uses `https://localhost:7013/api`.
+The development endpoint is in `src/LuminaPath.MobileApp/src/environments/environment.ts`.
+The production web build reads `assets/env.js` at runtime. To use the Docker API
+during development, start `db redis api` with the development overlay,
+set the development endpoint to `http://localhost:8080/api`,
 and add `Cors__AllowedOrigins__0=http://localhost:4200` to `.env`.
 Use trusted HTTPS for cross-site cookie authentication.
 
@@ -154,7 +155,7 @@ Allow the Capacitor app origin in the backend CORS configuration:
 
 ```text
 Cors__AllowedOrigins__0=capacitor://localhost
-Cors__AllowedOrigins__1=http://localhost
+Cors__AllowedOrigins__1=https://localhost
 Cors__AllowedOrigins__2=https://luminapath.yourdomain.com
 Auth__CookieSameSite=None
 Auth__CookieSecurePolicy=Always

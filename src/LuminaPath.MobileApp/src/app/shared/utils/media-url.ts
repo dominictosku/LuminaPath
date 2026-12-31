@@ -1,4 +1,4 @@
-import { resolveApiEndpoint } from 'src/app/shared/services/api-endpoint.service';
+import { resolveApiEndpoint } from 'src/app/core/services/api-endpoint.service';
 import { MediaFile } from 'src/app/shared/models/media-file.model';
 
 export const placeholderImage = 'assets/png/Placeholder.png';

@@ -1,7 +1,8 @@
 using LuminaPath.Core.Entities.Results;
 using LuminaPath.Infrastructure.Services.Auditing;
+using LuminaPath.Infrastructure.Services.DatabaseBackups;
 
-namespace LuminaPath.Infrastructure.Services.Application.BackgroundJobs;
+namespace LuminaPath.Infrastructure.Services.BackgroundJobs;
 
 public sealed class DatabaseBackupJobRunner : IBackgroundJobRunner
 {

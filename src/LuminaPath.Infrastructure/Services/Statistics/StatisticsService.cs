@@ -2,7 +2,7 @@ using LuminaPath.Core.Dtos.Statistics;
 using LuminaPath.Core.Enums;
 using Microsoft.EntityFrameworkCore;
 
-namespace LuminaPath.Infrastructure.Services.ModelServices.Statistics;
+namespace LuminaPath.Infrastructure.Services.Statistics;
 
 /// <summary>
 /// Per-user aggregate queries for the statistics page. Currently just PSN

@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using System.Linq.Expressions;
 using LuminaPath.Infrastructure.Identity;
 
-namespace LuminaPath.Infrastructure.Services.ModelServices.Base
+namespace LuminaPath.Infrastructure.Services.Media.Base
 {
     abstract public class GenericMyModelService<TEntity> : IGenericMyModelService<TEntity> where TEntity : class, IBasicInfo, IMyMedia
     {

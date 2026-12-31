@@ -1,5 +1,3 @@
-using static LuminaPath.Infrastructure.Services.ModelServices.QuestRules;
-using static LuminaPath.Infrastructure.Services.ModelServices.QuestRecurrenceService;
 using LuminaPath.Core.Dtos;
 using LuminaPath.Core.Entities.Results;
 using LuminaPath.Core.Enums;
@@ -7,8 +5,10 @@ using LuminaPath.Core.Models;
 using LuminaPath.Infrastructure.Helper;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using static LuminaPath.Infrastructure.Services.Quests.QuestRecurrenceService;
+using static LuminaPath.Infrastructure.Services.Quests.QuestRules;
 
-namespace LuminaPath.Infrastructure.Services.ModelServices
+namespace LuminaPath.Infrastructure.Services.Quests
 {
     public sealed class QuestService : IQuestService
     {

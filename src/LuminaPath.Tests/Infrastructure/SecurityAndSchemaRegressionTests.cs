@@ -1,13 +1,14 @@
 using System.Security.Claims;
+using LuminaPath.Api.Controllers;
 using LuminaPath.Core.Dtos;
 using LuminaPath.Core.Interfaces;
 using LuminaPath.Core.Models;
 using LuminaPath.Core.Models.Base;
 using LuminaPath.Infrastructure;
 using LuminaPath.Infrastructure.Configuration;
-using LuminaPath.Api.Controllers;
 using LuminaPath.Infrastructure.Identity;
 using LuminaPath.Infrastructure.Services.Auditing;
+using LuminaPath.Tests.Utilities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
@@ -16,7 +17,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
-using Test.Utilities;
 
 namespace LuminaPath.Tests.Infrastructure;
 
@@ -67,7 +67,7 @@ public sealed class SecurityAndSchemaRegressionTests
     [Fact]
     public async Task FilesController_GetImage_BlocksOtherUsersFromPrivateUserDocument_AllowsOwnerAndAdmin()
     {
-        var options = Test.Utilities.DbContext.TestDbContextOptions();
+        var options = LuminaPath.Tests.Utilities.DbContext.TestDbContextOptions();
         await using (var seedContext = new LuminaPathDbContext(options))
         {
             seedContext.UserDocuments.Add(new UserDocument
@@ -111,7 +111,7 @@ public sealed class SecurityAndSchemaRegressionTests
     [Fact]
     public void DbContextModel_UsesCompositeMediaDiscriminatorNameIndex_AndUniqueUserLibraryIndexes()
     {
-        var options = Test.Utilities.DbContext.TestDbContextOptions();
+        var options = LuminaPath.Tests.Utilities.DbContext.TestDbContextOptions();
         using var dbContext = new LuminaPathDbContext(options);
 
         var mediaEntity = dbContext.Model.FindEntityType(typeof(Media))!;

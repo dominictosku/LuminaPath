@@ -4,14 +4,14 @@ import { provideIonicAngular } from '@ionic/angular/standalone';
 import { of } from 'rxjs';
 
 import { PaginateResult } from 'src/app/core/entities/paginated-result';
-import { RequestCache } from 'src/app/shared/services/request-cache.service';
+import { RequestCache } from 'src/app/core/services/request-cache.service';
 import { createSpyObj, flushMicrotasks } from 'src/app/testing/vitest-helpers';
-import { AnimeService } from '../../anime/services/anime.service';
-import { GameService } from '../../games/services/game.service';
-import { MovieService } from '../../movies/services/movie.service';
+import { AnimeService } from 'src/app/media/services/anime.service';
+import { GameService } from 'src/app/media/services/game.service';
+import { MovieService } from 'src/app/media/services/movie.service';
 import { QuestBoardService } from '../../quests/services/quest-board.service';
 import { BrowseService } from '../../release-calendar/services/browse.service';
-import { SeriesService } from '../../series/services/series.service';
+import { SeriesService } from 'src/app/media/services/series.service';
 import { JourneyPage } from './journey.page';
 
 function pageOf<T>(items: T[]): PaginateResult<T> {

@@ -5,7 +5,7 @@ import { BrowsePage } from './browse.page';
 import { BrowseService } from '../services/browse.service';
 import { BrowseItem } from '../models/browse.model';
 import { MediaModeService } from 'src/app/shared/services/media-mode.service';
-import { MediaLibraryFacade } from '../../library/services/media-library.facade';
+import { MediaLibraryFacade } from 'src/app/media/services/media-library.facade';
 
 const releases: BrowseItem[] = [
   { id: 1, name: 'Zelda', kind: 'games', releaseDate: '2026-10-02', description: '', genre: '', image: null, addedCount: 20 },

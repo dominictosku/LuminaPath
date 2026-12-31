@@ -1,13 +1,13 @@
-import { Anime } from '../../anime/models/anime.model';
-import { Game, platformLabelFromValue } from '../../games/models/games.model';
-import { Movie } from '../../movies/models/movies.model';
-import { Series } from '../../series/models/series.model';
+import { Anime } from 'src/app/media/models/anime.model';
+import { Game, platformLabelFromValue } from 'src/app/media/models/games.model';
+import { Movie } from 'src/app/media/models/movies.model';
+import { Series } from 'src/app/media/models/series.model';
 import {
   estimatedHoursOfGame,
   gameStatusOf,
   playedHoursOfGame,
   remainingHoursOfGame,
-} from '../../games/domain/game-library-metrics';
+} from 'src/app/media/domain/game-library-metrics';
 
 import { DashboardMediaItem, DashboardMediaKind } from '../models/dashboard.model';
 

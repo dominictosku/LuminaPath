@@ -4,7 +4,7 @@ import { firstValueFrom } from 'rxjs';
 import { TestBed } from '@angular/core/testing';
 
 import { Credentials } from '../models/user.model';
-import { ApiEndpointService } from 'src/app/shared/services/api-endpoint.service';
+import { ApiEndpointService } from '../../services/api-endpoint.service';
 import { AuthService } from './auth.service';
 
 describe('AuthService', () => {

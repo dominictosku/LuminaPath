@@ -1,4 +1,5 @@
-import { LibraryQueryService } from 'src/app/features/library/services/library-query.service';
+import { PageMode, QuestEditDraft, QuestQuickAddSubmit, QuestViewMode } from '../models/quest-board-view.model';
+import { LibraryQueryService } from 'src/app/media/services/library-query.service';
 import { computed, inject } from '@angular/core';
 import { signalStore, withComputed, withHooks, withMethods, withState, patchState } from '@ngrx/signals';
 import { firstValueFrom } from 'rxjs';
@@ -15,10 +16,6 @@ import {
 } from '../services/quest-board.service';
 import { QuestBoardFeedbackService } from '../services/quest-board-feedback.service';
 import { QuestBoardPreferencesService } from '../services/quest-board-preferences.service';
-import { QuestViewMode } from '../components/quest-board-toolbar/quest-board-toolbar.component';
-import { QuestEditDraft } from '../components/quest-detail-sheet/quest-detail-sheet.component';
-import { QuestQuickAddSubmit } from '../components/quest-quick-add/quest-quick-add.component';
-import { PageMode } from '../models/quest-board-view.model';
 import {
   QuestFilter,
   buildQuestSections,

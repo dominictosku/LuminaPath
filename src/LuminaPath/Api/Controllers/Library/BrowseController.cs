@@ -1,10 +1,10 @@
+using System.Security.Claims;
 using LuminaPath.Api.RateLimiting;
 using LuminaPath.Core.Dtos;
-using LuminaPath.Infrastructure.Services.Application;
+using LuminaPath.Infrastructure.Services.Media;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
-using System.Security.Claims;
 
 namespace LuminaPath.Api.Controllers
 {

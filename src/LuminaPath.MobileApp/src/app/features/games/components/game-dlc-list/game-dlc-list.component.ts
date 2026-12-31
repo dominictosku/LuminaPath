@@ -2,20 +2,20 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output, si
 import { RouterLink } from '@angular/router';
 import { AlertController, IonIcon } from '@ionic/angular/standalone';
 import { firstValueFrom } from 'rxjs';
-import { LibraryCreateDialogComponent } from 'src/app/features/library/components/library-create-dialog/library-create-dialog.component';
-import { emptyCreateForm } from 'src/app/features/library/components/library-create-dialog/library-create-dialog.model';
-import { GameStatus, gameStatusLabel } from 'src/app/features/library/models/library-status.model';
-import { MediaLibraryViewService } from 'src/app/features/library/services/media-library-view.service';
+import { LibraryCreateDialogComponent } from 'src/app/media/components/library-create-dialog/library-create-dialog.component';
+import { emptyCreateForm } from 'src/app/media/components/library-create-dialog/library-create-dialog.model';
+import { GameStatus, gameStatusLabel } from 'src/app/media/models/library-status.model';
+import { MediaLibraryViewService } from 'src/app/media/services/media-library-view.service';
 import { MEDIA_MODE_OPTIONS } from 'src/app/shared/services/media-mode.service';
 import { extractErrorMessage } from 'src/app/shared/utils/extract-error';
 import { formatShortDate } from 'src/app/shared/utils/format';
 import { mediaImageUrl } from 'src/app/shared/utils/media-url';
-import { buildGamePost } from '../../domain/game-catalog';
+import { buildGamePost } from 'src/app/media/domain/game-catalog';
 import { buildLibraryUpdate } from '../../domain/my-game-details.helpers';
-import { GameSummary } from '../../models/games.model';
-import { GameService } from '../../services/game.service';
-import { MyGameService } from '../../services/my-game.service';
-import { GamePickerComponent } from '../game-picker/game-picker.component';
+import { GameSummary } from 'src/app/media/models/games.model';
+import { GameService } from 'src/app/media/services/game.service';
+import { MyGameService } from 'src/app/media/services/my-game.service';
+import { GamePickerComponent } from 'src/app/media/components/game-picker/game-picker.component';
 
 @Component({
   selector: 'app-game-dlc-list',

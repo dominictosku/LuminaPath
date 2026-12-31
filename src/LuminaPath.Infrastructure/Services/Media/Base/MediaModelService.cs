@@ -1,16 +1,16 @@
+using System.Linq.Expressions;
 using LuminaPath.Core.Entities.Results;
 using LuminaPath.Core.Interfaces;
 using LuminaPath.Core.Mapping;
 using LuminaPath.Core.Models.Base;
 using LuminaPath.Infrastructure.Services.Auditing;
-using LuminaPath.Infrastructure.Services.ModelServices;
+using LuminaPath.Infrastructure.Services.Documents;
 using Microsoft.EntityFrameworkCore;
-using System.Linq.Expressions;
 
-namespace LuminaPath.Infrastructure.Services.ModelServices.Base;
+namespace LuminaPath.Infrastructure.Services.Media.Base;
 
 public abstract partial class MediaModelService<TMedia, TUserMedia> : GenericModelService<TMedia>
-    where TMedia : Media
+    where TMedia : Core.Models.Base.Media
     where TUserMedia : MyMedia, IMyMedia
 {
     private readonly DocumentService _documentService;
@@ -126,7 +126,7 @@ public abstract partial class MediaModelService<TMedia, TUserMedia> : GenericMod
             .AnyAsync(media => media.Id != entity.Id && media.Name == entity.Name);
 
         return exists
-            ? new ValidationFailed(new ValidationFailure(nameof(Media.Name), "Title is already registered"))
+            ? new ValidationFailed(new ValidationFailure(nameof(Core.Models.Base.Media.Name), "Title is already registered"))
             : null;
     }
 

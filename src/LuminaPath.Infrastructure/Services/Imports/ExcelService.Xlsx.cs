@@ -4,7 +4,7 @@ using LuminaPath.Infrastructure.Helper;
 using LuminaPath.Infrastructure.Services.Imports;
 using System.Globalization;
 
-namespace LuminaPath.Infrastructure.Services;
+namespace LuminaPath.Infrastructure.Services.Imports;
 
 public partial class ExcelService
 {

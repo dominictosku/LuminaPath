@@ -1,10 +1,10 @@
+using System.Linq.Expressions;
 using LuminaPath.Core.Mapping;
 using LuminaPath.Core.Models;
-using LuminaPath.Infrastructure.Services.ModelServices.Base;
+using LuminaPath.Infrastructure.Services.Media.Base;
 using Microsoft.EntityFrameworkCore;
-using System.Linq.Expressions;
 
-namespace LuminaPath.Infrastructure.Services.ModelServices
+namespace LuminaPath.Infrastructure.Services.Media
 {
     public class MyMovieService : UserMediaModelService<MyMovie, Movie>
     {

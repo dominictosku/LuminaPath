@@ -1,3 +1,4 @@
+import { WeeklyScheduleMutations, isMissing } from '../services/weekly-schedule-mutations';
 import { WeeklyScheduleDraftService } from '../services/weekly-schedule-draft.service';
 import { WeeklyScheduleStore } from '../state/weekly-schedule.store';
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, Injector, ViewChild, afterNextRender, inject } from '@angular/core';
@@ -30,7 +31,6 @@ import {
   WeekScheduleBlock,
   WeekScheduleDay,
   buildWeekDays,
-  dateAtMinutes,
   dateKey,
   eventHeight,
   eventTop,
@@ -48,18 +48,15 @@ import {
   type WeeklyScheduleCalendarGroupId,
 } from '../domain/weekly-schedule.builder';
 import {
-  clampedDuration,
   combineDateTime,
   createQuestDraftForSlot,
   editQuestDraftForQuest,
   questDraftRange,
-  questDurationMinutes,
   sessionDraftForSession,
   type LibraryGameOption,
   type QuestScheduleDraft,
   type SessionScheduleDraft,
 } from '../domain/weekly-schedule.drafts';
-import type { DragPayload } from '../domain/weekly-schedule.drag';
 import {
   buildSidebarQuestGroups,
   overviewSessionWindow,
@@ -105,6 +102,7 @@ export class WeeklySchedulePage {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly injector = inject(Injector);
+  private readonly mutations = inject(WeeklyScheduleMutations);
   private readonly drafts = inject(WeeklyScheduleDraftService);
   private questService = inject(QuestBoardService);
   private sessionService = inject(GamingSessionService);
@@ -315,7 +313,11 @@ export class WeeklySchedulePage {
     clickEvent.stopPropagation();
     if (event.kind === 'quest') {
       if (event.projected) {
-        await this.openProjectedOverviewQuest(event, day);
+        if (!event.startAt || !event.endAt) {
+          await this.openPlannerDay(day);
+        } else {
+          await this.openOccurrence(event.sourceId, event.occurrenceDate ?? day.key, event.startAt, event.endAt);
+        }
         return;
       }
 
@@ -426,12 +428,13 @@ export class WeeklySchedulePage {
 
   protected async openQuest(block: WeekScheduleBlock): Promise<void> {
     if (block.kind !== 'quest') return;
+    const questId = block.sourceId ?? Number(block.id.replace('quest-', ''));
+    if (!Number.isFinite(questId)) return;
     if (block.projected) {
-      await this.openProjectedQuestBlock(block);
+      await this.openOccurrence(questId, block.occurrenceDate ?? dateKey(new Date(block.startAt)), block.startAt, block.endAt);
       return;
     }
 
-    const questId = block.sourceId ?? Number(block.id.replace('quest-', ''));
     this.openQuestById(questId);
   }
 
@@ -469,71 +472,58 @@ export class WeeklySchedulePage {
       return;
     }
 
-    this.isSaving = true;
-    this.draftError = '';
-    try {
-      const result = await this.drafts.saveQuest(this.draft, range);
-      if (result) {
-        if (this.draft?.mode === 'create') {
-          this.clearSelection();
-          this.groupVisibility.quests = true;
-        }
-        this.applyQuestMutation(result);
+    const draft = this.draft;
+    await this.persistQuestDraft(async () => {
+      const result = await this.drafts.saveQuest(draft, range);
+      if (result && draft.mode === 'create') {
+        this.clearSelection();
+        this.groupVisibility.quests = true;
       }
-      this.closeDraft();
-    } catch {
-      this.draftError = 'Quest could not be saved.';
-    } finally {
-      this.isSaving = false;
-      this.cdr.markForCheck();
-    }
+      return result;
+    }, 'Quest could not be saved.');
   }
 
   protected async clearDraftSchedule(): Promise<void> {
-    if (!this.draft || this.draft.mode !== 'edit' || this.draft.questId == null || this.isSaving) return;
-    this.isSaving = true;
-    try {
-      const result = await this.questService.updateQuest(this.draft.questId, {
-        clearSchedule: true,
-        editScope: this.draft.editScope,
-      });
-      this.applyQuestMutation(result);
-      this.closeDraft();
-    } catch {
-      this.draftError = 'Schedule could not be cleared.';
-    } finally {
-      this.isSaving = false;
-      this.cdr.markForCheck();
-    }
+    if (this.draft?.mode !== 'edit' || this.draft.questId == null) return;
+    const { questId, editScope } = this.draft;
+    await this.persistQuestDraft(
+      () => this.questService.updateQuest(questId, { clearSchedule: true, editScope }),
+      'Schedule could not be cleared.',
+    );
   }
 
   protected async deleteDraftQuest(): Promise<void> {
-    if (!this.draft || this.draft.mode !== 'edit' || this.draft.questId == null || this.isSaving) return;
+    if (this.draft?.mode !== 'edit' || this.draft.questId == null) return;
     const id = this.draft.questId;
-    this.isSaving = true;
-    try {
+    await this.persistQuestDraft(async () => {
       await this.questService.deleteQuest(id);
       this.removeQuest(id);
-      this.closeDraft();
-    } catch {
-      this.draftError = 'Quest could not be deleted.';
-    } finally {
-      this.isSaving = false;
-      this.cdr.markForCheck();
-    }
+      return null;
+    }, 'Quest could not be deleted.');
   }
 
   protected async toggleDraftComplete(): Promise<void> {
-    if (!this.draft || this.draft.mode !== 'edit' || this.draft.questId == null || this.isSaving) return;
-    const quest = this.store.quests().find((item) => item.id === this.draft!.questId);
+    if (this.draft?.mode !== 'edit' || this.draft.questId == null) return;
+    const quest = this.store.quests().find(item => item.id === this.draft?.questId);
     if (!quest) return;
+    await this.persistQuestDraft(
+      () => this.questService.updateQuest(quest.id, { completed: !quest.completed }),
+      'Quest could not be updated.',
+    );
+  }
+
+  private async persistQuestDraft(
+    save: () => Promise<QuestMutationResult | null>, failure: string,
+  ): Promise<void> {
+    if (this.isSaving) return;
     this.isSaving = true;
+    this.draftError = '';
     try {
-      const result = await this.questService.updateQuest(quest.id, { completed: !quest.completed });
-      this.applyQuestMutation(result);
+      const result = await save();
+      if (result) this.applyQuestMutation(result);
       this.closeDraft();
     } catch {
-      this.draftError = 'Quest could not be updated.';
+      this.draftError = failure;
     } finally {
       this.isSaving = false;
       this.cdr.markForCheck();
@@ -675,7 +665,12 @@ export class WeeklySchedulePage {
     }
 
     if (payload.type === 'questOccurrence') {
-      await this.scheduleProjectedOccurrenceAt(payload, day.date, minutes);
+      try {
+        this.applyQuestMutation(await this.mutations.moveOccurrence(payload, day.date, minutes));
+      } catch {
+        this.errorMessage = 'Quest occurrence could not be moved.';
+        this.cdr.markForCheck();
+      }
       return;
     }
 
@@ -821,145 +816,36 @@ export class WeeklySchedulePage {
     }
   }
 
-  private async openProjectedQuestBlock(block: WeekScheduleBlock): Promise<void> {
-    const questId = block.sourceId ?? Number(block.id.replace('quest-', ''));
-    if (!Number.isFinite(questId)) {
-      return;
-    }
-
-    const result = await this.materializeQuestOccurrence(
-      questId,
-      block.occurrenceDate ?? dateKey(new Date(block.startAt)),
-      block.startAt,
-      block.endAt,
-      'Quest occurrence could not be opened.',
-    );
-    if (!result) {
-      return;
-    }
-
-    this.applyQuestMutation(result);
-    this.openQuestById(result.quest.id);
-    this.cdr.markForCheck();
-  }
-
-  private async openProjectedOverviewQuest(event: TimelineEvent, day: PlanningCalendarDay): Promise<void> {
-    if (!event.startAt || !event.endAt) {
-      await this.openPlannerDay(day);
-      return;
-    }
-
-    const result = await this.materializeQuestOccurrence(
-      event.sourceId,
-      event.occurrenceDate ?? day.key,
-      event.startAt,
-      event.endAt,
-      'Quest occurrence could not be opened.',
-    );
-    if (!result) {
-      return;
-    }
-
-    this.applyQuestMutation(result);
-    this.openQuestById(result.quest.id);
-    this.cdr.markForCheck();
-  }
-
-  private async scheduleProjectedOccurrenceAt(
-    payload: Extract<DragPayload, { type: 'questOccurrence' }>,
-    day: Date,
-    minutes: number,
-  ): Promise<void> {
-    const start = dateAtMinutes(day, minutes);
-    const end = new Date(start);
-    end.setMinutes(start.getMinutes() + clampedDuration(minutes, this.durationMinutesFromRange(
-      payload.scheduledStartAt,
-      payload.scheduledEndAt,
-    )));
-
-    const result = await this.materializeQuestOccurrence(
-      payload.questId,
-      payload.occurrenceDate,
-      start.toISOString(),
-      end.toISOString(),
-      'Quest occurrence could not be moved.',
-    );
-    if (result) {
-      this.applyQuestMutation(result);
-      this.cdr.markForCheck();
-    }
-  }
-
-  private async materializeQuestOccurrence(
-    questId: number,
-    occurrenceDate: string,
-    scheduledStartAt: string,
-    scheduledEndAt: string,
-    errorMessage: string,
-  ): Promise<QuestMutationResult | null> {
+  private async openOccurrence(questId: number, date: string, startAt: string, endAt: string): Promise<void> {
     try {
-      return await this.questService.materializeOccurrence(questId, {
-        occurrenceDate,
-        scheduledStartAt,
-        scheduledEndAt,
-      });
+      const result = await this.mutations.materialize(questId, date, startAt, endAt);
+      this.applyQuestMutation(result);
+      this.openQuestById(result.quest.id);
     } catch {
-      this.errorMessage = errorMessage;
+      this.errorMessage = 'Quest occurrence could not be opened.';
+    } finally {
       this.cdr.markForCheck();
-      return null;
     }
   }
 
   private async scheduleQuestAt(quest: Quest, day: Date, minutes: number): Promise<void> {
     this.errorMessage = '';
-    const start = dateAtMinutes(day, minutes);
-    const end = new Date(start);
-    end.setMinutes(start.getMinutes() + clampedDuration(minutes, questDurationMinutes(quest)));
-    this.upsertQuest({
-      ...quest,
-      dueDate: dateKey(start),
-      scheduledStartAt: start.toISOString(),
-      scheduledEndAt: end.toISOString(),
-    });
     try {
-      const result = await this.questService.updateQuest(quest.id, {
-        dueDate: dateKey(start),
-        scheduledStartAt: start.toISOString(),
-        scheduledEndAt: end.toISOString(),
-        editScope: 'occurrence',
-      });
+      const result = await this.mutations.scheduleQuest(quest, day, minutes, item => this.upsertQuest(item));
       if (this.pendingQuestId === quest.id) this.pendingQuestId = null;
       this.groupVisibility.quests = true;
       this.applyQuestMutation(result);
     } catch {
-      this.store.upsertQuest(quest);
-      this.rebuildCalendar();
-      this.buildOverviewCalendar();
       this.errorMessage = 'Quest could not be scheduled.';
     } finally {
       this.cdr.markForCheck();
     }
   }
 
-  private durationMinutesFromRange(startAt: string, endAt: string): number {
-    const start = new Date(startAt).getTime();
-    const end = new Date(endAt).getTime();
-    const minutes = Math.round((end - start) / 60_000);
-    return Number.isFinite(minutes) && minutes > 0 ? minutes : 60;
-  }
-
   private async createSessionAt(myGameId: number | null, day: Date, minutes: number): Promise<void> {
     this.errorMessage = '';
-    const start = dateAtMinutes(day, minutes);
-    const durationMinutes = clampedDuration(minutes, 90);
     try {
-      const created = await firstValueFrom(this.sessionService.create({
-        myGameId,
-        scheduledAt: start.toISOString(),
-        durationMinutes,
-        completed: false,
-        notes: null,
-      }));
+      const created = await this.mutations.createSession(myGameId, day, minutes);
       if (this.pendingGameId === myGameId) this.pendingGameId = null;
       this.groupVisibility.sessions = true;
       this.upsertSession(created);
@@ -971,30 +857,13 @@ export class WeeklySchedulePage {
   }
 
   private async rescheduleSessionAt(session: GamingSession, day: Date, minutes: number): Promise<void> {
-    const start = dateAtMinutes(day, minutes);
-    const durationMinutes = clampedDuration(minutes, session.durationMinutes);
-    this.upsertSession({
-      ...session,
-      scheduledAt: start.toISOString(),
-      durationMinutes,
-    });
     try {
-      const updated = await firstValueFrom(this.sessionService.update(session.id, {
-        id: session.id,
-        myGameId: session.myGameId,
-        scheduledAt: start.toISOString(),
-        durationMinutes,
-        completed: session.completed,
-        completedAt: session.completedAt,
-        notes: session.notes,
-      }));
-      this.upsertSession(updated);
+      await this.mutations.moveSession(session, day, minutes, item => this.upsertSession(item));
     } catch (error) {
       if (isMissing(error)) {
         this.removeSession(session.id);
         this.errorMessage = 'This session is no longer on the schedule.';
       } else {
-        this.upsertSession(session);
         this.errorMessage = 'Gaming session could not be rescheduled.';
       }
     } finally {
@@ -1003,10 +872,9 @@ export class WeeklySchedulePage {
   }
 
   private applyQuestMutation(result: QuestMutationResult): void {
-    this.upsertQuest(result.quest);
-    if (result.spawnedQuest) {
-      this.upsertQuest(result.spawnedQuest);
-    }
+    this.store.upsertQuest(result.quest);
+    if (result.spawnedQuest) this.store.upsertQuest(result.spawnedQuest);
+    this.refreshViews();
   }
 
   private upsertQuest(quest: Quest): void {
@@ -1081,8 +949,4 @@ export class WeeklySchedulePage {
       .formatToParts(new Date())
       .find((part) => part.type === 'timeZoneName')?.value ?? 'Local';
   }
-}
-
-function isMissing(error: unknown): boolean {
-  return !!error && typeof error === 'object' && 'status' in error && error.status === 404;
 }

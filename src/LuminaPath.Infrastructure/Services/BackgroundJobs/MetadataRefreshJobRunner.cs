@@ -1,6 +1,6 @@
-using LuminaPath.Infrastructure.Services.Application;
+using LuminaPath.Infrastructure.Services.Integrations;
 
-namespace LuminaPath.Infrastructure.Services.Application.BackgroundJobs;
+namespace LuminaPath.Infrastructure.Services.BackgroundJobs;
 
 public sealed class MetadataRefreshJobRunner : IBackgroundJobRunner
 {

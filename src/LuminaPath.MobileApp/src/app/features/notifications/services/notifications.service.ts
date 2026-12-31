@@ -1,4 +1,4 @@
-import { CalendarRelease, LibraryQueryService } from '../../library/services/library-query.service';
+import { CalendarRelease, LibraryQueryService } from 'src/app/media/services/library-query.service';
 import { Injectable, inject } from '@angular/core';
 import { Observable, catchError, combineLatest, finalize, map, of, shareReplay, takeUntil } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';

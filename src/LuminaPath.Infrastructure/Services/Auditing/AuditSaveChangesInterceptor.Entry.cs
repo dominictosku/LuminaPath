@@ -1,7 +1,7 @@
 using System.Text.Json;
 using LuminaPath.Core.Models;
 using LuminaPath.Infrastructure.Identity;
-using LuminaPath.Infrastructure.Services.Application;
+using LuminaPath.Infrastructure.Services.Settings;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;

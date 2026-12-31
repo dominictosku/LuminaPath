@@ -1,8 +1,8 @@
-﻿using LuminaPath.Infrastructure.Identity;
-using LuminaPath.Infrastructure.Services.ModelServices;
+﻿using System.Security.Claims;
+using LuminaPath.Infrastructure.Identity;
+using LuminaPath.Infrastructure.Services.Accounts;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
-using System.Security.Claims;
 
 namespace LuminaPath.Features.Auth
 {

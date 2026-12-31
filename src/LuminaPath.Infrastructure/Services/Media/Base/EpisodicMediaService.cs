@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using LuminaPath.Core.Entities;
 using LuminaPath.Core.Entities.Results;
 using LuminaPath.Core.Extensions;
@@ -5,10 +6,10 @@ using LuminaPath.Core.Interfaces;
 using LuminaPath.Core.Mapping;
 using LuminaPath.Core.Models.Base;
 using LuminaPath.Infrastructure.Services.Auditing;
+using LuminaPath.Infrastructure.Services.Documents;
 using Microsoft.EntityFrameworkCore;
-using System.Linq.Expressions;
 
-namespace LuminaPath.Infrastructure.Services.ModelServices.Base;
+namespace LuminaPath.Infrastructure.Services.Media.Base;
 
 public abstract class EpisodicMediaService<TMedia, TUserMedia> : MediaModelService<TMedia, TUserMedia>
     where TMedia : EpisodicMedia

@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { IonBadge, IonIcon } from '@ionic/angular/standalone';
 
-import { GameWithFlexibleLibrary } from '../../models/my-game.model';
+import { GameWithFlexibleLibrary } from 'src/app/media/models/my-game.model';
 
 /**
  * Hero card at the top of the my-game-details page: backdrop image,

@@ -4,7 +4,7 @@ import { IonBadge, IonIcon } from '@ionic/angular/standalone';
 import { EmptyStateComponent } from 'src/app/shared/components/empty-state/empty-state.component';
 import { formatShortDate } from 'src/app/shared/utils/format';
 
-import { UserGameAchievement } from '../../models/my-game.model';
+import { UserGameAchievement } from 'src/app/media/models/my-game.model';
 
 /**
  * "Trophies" tab content: lazy-loaded list of unlocked achievements,

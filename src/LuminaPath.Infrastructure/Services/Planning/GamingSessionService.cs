@@ -5,7 +5,7 @@ using LuminaPath.Infrastructure.Helper;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace LuminaPath.Infrastructure.Services.ModelServices
+namespace LuminaPath.Infrastructure.Services.Planning
 {
     public class GamingSessionService : IGamingSessionService
     {

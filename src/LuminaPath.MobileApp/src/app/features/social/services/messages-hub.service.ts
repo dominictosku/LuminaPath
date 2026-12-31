@@ -2,7 +2,7 @@ import { Injectable, OnDestroy, effect, inject, signal, untracked } from '@angul
 import { HubConnection, HubConnectionBuilder, HubConnectionState, LogLevel } from '@microsoft/signalr';
 import { Observable, Subject } from 'rxjs';
 import { AuthService } from 'src/app/core/auth/services/auth.service';
-import { ApiEndpointService } from 'src/app/shared/services/api-endpoint.service';
+import { ApiEndpointService } from 'src/app/core/services/api-endpoint.service';
 import { DirectMessage } from '../models/friend.model';
 
 @Injectable({ providedIn: 'root' })

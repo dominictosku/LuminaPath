@@ -4,7 +4,7 @@ using LuminaPath.Core.Models;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace LuminaPath.Infrastructure.Services.ModelServices;
+namespace LuminaPath.Infrastructure.Services.Quests;
 
 public sealed class QuestFolderService : IQuestFolderService
 {

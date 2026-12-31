@@ -2,37 +2,17 @@ import { ChangeDetectionStrategy, ChangeDetectorRef, Component, effect, inject, 
 import { FormsModule } from '@angular/forms';
 import { IonButton, IonIcon } from '@ionic/angular/standalone';
 
+import {
+  LibraryGame,
+  PriorityOption,
+  QuestQuickAddPreset,
+  QuestQuickAddSubmit,
+  RecurrenceOption,
+  TypeOption,
+} from '../../models/quest-board-view.model';
 import { QuestFolder, QuestPriority, QuestRecurrence, QuestSkill, QuestType } from '../../services/quest-board.service';
 import { QuestFilter } from '../../domain/quest-sections.builder';
 
-export type QuestQuickAddSubmit = {
-  title: string;
-  type: QuestType;
-  priority: QuestPriority;
-  recurrence: QuestRecurrence;
-  dueDate: string | null;
-  myGameId: number | null;
-  skillId: number | null;
-  folderId?: number | null;
-};
-
-/** Drop-in field values pushed from the parent (e.g. "Start a quest for this
- *  skill node" pre-fills title/due/skill on the quick-add row). Every property
- *  is optional — only the keys present are applied. Pass a *new* object each
- *  time you want the preset to take effect; the child watches by reference. */
-export type QuestQuickAddPreset = {
-  title?: string;
-  dueDate?: string | null;
-  skillId?: number | null;
-  myGameId?: number | null;
-  folderId?: number | null;
-  advancedOpen?: boolean;
-};
-
-type LibraryGame = { myGameId: number; gameName: string };
-type TypeOption = { value: QuestType; label: string; icon: string };
-type PriorityOption = { value: QuestPriority; label: string; weight: number };
-type RecurrenceOption = { value: QuestRecurrence; label: string };
 type QuickPreset = 'none' | 'today' | 'tomorrow';
 
 /**

@@ -7,7 +7,7 @@ import { of, throwError } from 'rxjs';
 
 import { Credentials } from '../../models/user.model';
 import { AuthService, LoginResult } from '../../services/auth.service';
-import { ApiEndpointService } from 'src/app/shared/services/api-endpoint.service';
+import { ApiEndpointService } from '../../../services/api-endpoint.service';
 import { LoginPage } from './login.page';
 
 describe('LoginPage', () => {

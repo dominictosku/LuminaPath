@@ -1,8 +1,8 @@
 using LuminaPath.Infrastructure;
-using LuminaPath.Infrastructure.Services.ThirdParty.GoogleCalendar;
+using LuminaPath.Infrastructure.Services.Integrations.GoogleCalendar;
+using LuminaPath.Tests.Utilities;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
-using Test.Utilities;
 
 namespace LuminaPath.Tests.Services;
 
@@ -14,7 +14,7 @@ public class GoogleCalendarConnectionServiceTests
     public async Task BuildConnectUrl_signsReturnPathInto_State_thatPeekRoundTrips()
     {
         var oauth = new CapturingOAuth();
-        var service = NewService(Test.Utilities.DbContext.TestDbContextOptions(), oauth);
+        var service = NewService(LuminaPath.Tests.Utilities.DbContext.TestDbContextOptions(), oauth);
 
         await service.BuildConnectUrlAsync("user-1", "/Account/Manage/GoogleCalendar", RedirectUri, CancellationToken.None);
 
@@ -24,7 +24,7 @@ public class GoogleCalendarConnectionServiceTests
     [Fact]
     public async Task CompleteConnectionAsync_withMismatchedUser_throwsAndStoresNothing()
     {
-        var options = Test.Utilities.DbContext.TestDbContextOptions();
+        var options = LuminaPath.Tests.Utilities.DbContext.TestDbContextOptions();
         var oauth = new CapturingOAuth();
         var service = NewService(options, oauth);
         await service.BuildConnectUrlAsync("user-1", "/settings", RedirectUri, CancellationToken.None);
@@ -39,7 +39,7 @@ public class GoogleCalendarConnectionServiceTests
     [Fact]
     public async Task CompleteConnectionAsync_storesEncryptedRefreshTokenAndEmail()
     {
-        var options = Test.Utilities.DbContext.TestDbContextOptions();
+        var options = LuminaPath.Tests.Utilities.DbContext.TestDbContextOptions();
         var oauth = new CapturingOAuth();
         var service = NewService(options, oauth);
         await service.BuildConnectUrlAsync("user-1", "/settings", RedirectUri, CancellationToken.None);

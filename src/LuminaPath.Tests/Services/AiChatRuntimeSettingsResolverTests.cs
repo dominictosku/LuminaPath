@@ -1,12 +1,12 @@
 using LuminaPath.Core.Models;
 using LuminaPath.Infrastructure;
-using LuminaPath.Infrastructure.Services;
 using LuminaPath.Infrastructure.Services.AiChat;
+using LuminaPath.Infrastructure.Services.Settings;
+using LuminaPath.Tests.Utilities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
-using Test.Utilities;
 
-namespace Test.Services;
+namespace LuminaPath.Tests.Services;
 
 public class AiChatRuntimeSettingsResolverTests
 {

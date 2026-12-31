@@ -1,6 +1,6 @@
 using LuminaPath.Core.Dtos;
 
-namespace LuminaPath.Infrastructure.Services.ModelServices;
+namespace LuminaPath.Infrastructure.Services.Search;
 
 public interface IGlobalSearchService
 {

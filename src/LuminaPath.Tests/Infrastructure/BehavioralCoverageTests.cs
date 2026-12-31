@@ -12,11 +12,16 @@ using LuminaPath.Core.Enums;
 using LuminaPath.Core.Models;
 using LuminaPath.Infrastructure;
 using LuminaPath.Infrastructure.Identity;
+using LuminaPath.Infrastructure.Services.Accounts;
 using LuminaPath.Infrastructure.Services.AiChat;
-using LuminaPath.Infrastructure.Services.Application.BackgroundJobs;
 using LuminaPath.Infrastructure.Services.Auditing;
+using LuminaPath.Infrastructure.Services.BackgroundJobs;
 using LuminaPath.Infrastructure.Services.Imports;
-using LuminaPath.Infrastructure.Services.ModelServices;
+using LuminaPath.Infrastructure.Services.Planning;
+using LuminaPath.Infrastructure.Services.Search;
+using LuminaPath.Infrastructure.Services.Social;
+using LuminaPath.Infrastructure.Services.Statistics;
+using LuminaPath.Tests.Utilities;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
@@ -28,7 +33,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
-using Test.Utilities;
 
 namespace LuminaPath.Tests.Infrastructure;
 
@@ -128,7 +132,7 @@ public sealed class BehavioralCoverageTests(LuminaPathWebApplicationFactory fact
     [Fact]
     public async Task LuminaSignInManager_BlocksInactiveUser_AndSignalsBlockedReason()
     {
-        var options = Test.Utilities.DbContext.TestDbContextOptions();
+        var options = LuminaPath.Tests.Utilities.DbContext.TestDbContextOptions();
         var dbFactory = new TestDbContextFactory(options);
         var audit = new AuditLogService(dbFactory);
 
@@ -172,7 +176,7 @@ public sealed class BehavioralCoverageTests(LuminaPathWebApplicationFactory fact
     [Fact]
     public async Task QueuedBackgroundJobService_RecoversOnlyExpiredLeases_AndFailsExhaustedJobs()
     {
-        var options = Test.Utilities.DbContext.TestDbContextOptions();
+        var options = LuminaPath.Tests.Utilities.DbContext.TestDbContextOptions();
         var now = new DateTime(2026, 12, 10, 12, 0, 0, DateTimeKind.Utc);
 
         int activeLeaseJobId;
@@ -238,7 +242,7 @@ public sealed class BehavioralCoverageTests(LuminaPathWebApplicationFactory fact
     [Fact]
     public async Task QueuedBackgroundJobService_MarksJobFailed_WhenWorkerCannotStartIt()
     {
-        var options = Test.Utilities.DbContext.TestDbContextOptions();
+        var options = LuminaPath.Tests.Utilities.DbContext.TestDbContextOptions();
         int jobId;
         await using (var seed = new LuminaPathDbContext(options))
         {
@@ -325,7 +329,7 @@ public sealed class BehavioralCoverageTests(LuminaPathWebApplicationFactory fact
     [Fact]
     public async Task GamingSessions_DistinguishesRemovedSessionsFromInvalidEdits()
     {
-        var options = Test.Utilities.DbContext.TestDbContextOptions();
+        var options = LuminaPath.Tests.Utilities.DbContext.TestDbContextOptions();
         var service = new GamingSessionService(new TestDbContextFactory(options));
         var controller = WithUser(new GamingSessionsController(service, CreateMockUserManager()), "u1");
 

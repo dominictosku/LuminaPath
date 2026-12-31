@@ -18,14 +18,14 @@ import { Subscription, catchError, forkJoin, from, of } from 'rxjs';
 
 import { MediaFilter } from 'src/app/core/entities/media-filter';
 import { collectMediaPages } from 'src/app/shared/services/media-pages';
-import { RequestCache } from 'src/app/shared/services/request-cache.service';
-import { AnimeService } from '../../anime/services/anime.service';
-import { GameService } from '../../games/services/game.service';
-import { MovieService } from '../../movies/services/movie.service';
+import { RequestCache } from 'src/app/core/services/request-cache.service';
+import { AnimeService } from 'src/app/media/services/anime.service';
+import { GameService } from 'src/app/media/services/game.service';
+import { MovieService } from 'src/app/media/services/movie.service';
 import { QuestBoardService } from '../../quests/services/quest-board.service';
 import { BrowseService } from '../../release-calendar/services/browse.service';
-import { SeriesService } from '../../series/services/series.service';
-import { fromAnime, fromGame, fromMovie, fromSeries } from '../../statistics/domain/statistic.mappers';
+import { SeriesService } from 'src/app/media/services/series.service';
+import { fromAnime, fromGame, fromMovie, fromSeries } from 'src/app/media/domain/backlog.mappers';
 import {
   buildJourneyPathData,
   collectJourneyMilestones,

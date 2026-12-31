@@ -1,4 +1,4 @@
-namespace LuminaPath.Infrastructure.Services.Application.BackgroundJobs;
+namespace LuminaPath.Infrastructure.Services.BackgroundJobs;
 
 public static class BackgroundJobTypes
 {

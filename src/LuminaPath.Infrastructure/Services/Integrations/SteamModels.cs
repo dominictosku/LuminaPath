@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace LuminaPath.Infrastructure.Services.ThirdParty;
+namespace LuminaPath.Infrastructure.Services.Integrations;
 
 public sealed class SteamProfile
 {
@@ -22,7 +22,7 @@ public sealed class SteamOwnedGame
 public sealed class SteamLibraryPreview
 {
     public SteamProfile Profile { get; set; } = new();
-    public int GameCount { get; set; }
+    public required int GameCount { get; set; }
     public List<SteamOwnedGame> Games { get; set; } = new();
 }
 

@@ -5,7 +5,7 @@ namespace LuminaPath.Infrastructure.Services.Imports;
 
 // Reject conflicting identifiers before updating a shared catalog entry.
 // Registration keeps later rows aware of titles and IDs added during import.
-internal sealed class MediaImportIndex<T> where T : Media
+internal sealed class MediaImportIndex<T> where T : Core.Models.Base.Media
 {
     private readonly Dictionary<(ExternalMediaProvider Provider, string ExternalId), T> _byExternalId = new(ExternalIdKeyComparer.Instance);
     private readonly Dictionary<string, T> _byName = new(StringComparer.OrdinalIgnoreCase);

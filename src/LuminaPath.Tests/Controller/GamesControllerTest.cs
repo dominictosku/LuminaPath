@@ -1,27 +1,27 @@
-using LuminaPath.Infrastructure;
+using LuminaPath.Api.Controllers;
 using LuminaPath.Core.Dtos;
+using LuminaPath.Core.Entities;
+using LuminaPath.Core.Enums;
+using LuminaPath.Core.Interfaces;
 using LuminaPath.Core.Mapping;
 using LuminaPath.Core.Models;
+using LuminaPath.Infrastructure;
+using LuminaPath.Infrastructure.Services.Documents;
+using LuminaPath.Infrastructure.Services.Integrations;
+using LuminaPath.Infrastructure.Services.Media;
+using LuminaPath.Infrastructure.Services.Settings;
+using LuminaPath.Tests.Utilities;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.Extensions.Caching.Distributed;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Moq;
-using Test.Utilities;
-using LuminaPath.Api.Controllers;
-using LuminaPath.Infrastructure.Services.Application;
-using LuminaPath.Infrastructure.Services.ModelServices;
-using LuminaPath.Infrastructure.Services;
-using LuminaPath.Infrastructure.Services.ThirdParty;
-using LuminaPath.Core.Interfaces;
-using LuminaPath.Core.Entities;
-using Microsoft.Extensions.Caching.Memory;
-using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Options;
-using LuminaPath.Core.Enums;
+using Moq;
 
-namespace Test.Controller
+namespace LuminaPath.Tests.Controller
 {
     public class GamesControllerTest
 	{

@@ -1,8 +1,8 @@
 import { inject } from '@angular/core';
 import { patchState, signalStoreFeature, type, withMethods } from '@ngrx/signals';
+import { SkillForm } from '../models/quest-board-view.model';
 import { startOfDay, toISODate } from 'src/app/shared/utils/date-helpers';
 
-import { SkillForm } from '../components/skill-modal/skill-modal.component';
 import { QuestBoardFeedbackService } from '../services/quest-board-feedback.service';
 import { QuestBoardPreferencesService } from '../services/quest-board-preferences.service';
 import { QuestBoardService, QuestSkill } from '../services/quest-board.service';

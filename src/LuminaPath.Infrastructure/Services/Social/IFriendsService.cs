@@ -1,7 +1,7 @@
 using LuminaPath.Core.Dtos;
 using LuminaPath.Core.Entities.Results;
 
-namespace LuminaPath.Infrastructure.Services.ModelServices;
+namespace LuminaPath.Infrastructure.Services.Social;
 
 public interface IFriendsService
 {
