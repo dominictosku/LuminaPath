@@ -6,6 +6,7 @@ import { DataExportService } from 'src/app/shared/services/data-export.service';
 import { extractErrorMessage } from 'src/app/shared/utils/extract-error';
 import { triggerDownload } from 'src/app/shared/utils/download-file';
 import {
+  GameImportPreviewItem,
   GameImportPreviewResult,
   LibraryExcelPreviewResult,
   LibraryImportService,
@@ -13,6 +14,7 @@ import {
 } from '../../services/library-import.service';
 
 export type ImportSourceTab = 'steam' | 'excel' | 'psn';
+export type PsnPreviewSortField = 'change' | 'title';
 
 @Component({
   selector: 'app-library-import-card',
@@ -52,10 +54,30 @@ export class LibraryImportCardComponent implements OnInit {
   });
   readonly psnOnlineId = signal('');
   readonly psnPreview = signal<GameImportPreviewResult | null>(null);
+  readonly psnSortField = signal<PsnPreviewSortField>('change');
+  readonly psnSortDirection = signal<'asc' | 'desc'>('asc');
+  readonly expandedPsnRow = signal<number | null>(null);
 
   readonly psnLinked = computed(() => {
     const linked = this.psnStatus();
     return !!linked.psnAccountId && this.psnOnlineId().trim().toLowerCase() === linked.psnOnlineId?.toLowerCase();
+  });
+
+  readonly sortedPsnRows = computed<GameImportPreviewItem[]>(() => {
+    const rows = this.psnPreview()?.rows ?? [];
+    const field = this.psnSortField();
+    const factor = this.psnSortDirection() === 'asc' ? 1 : -1;
+
+    return [...rows].sort((left, right) => {
+      if (field === 'change') {
+        const rankDiff = this.getChangeSortOrder(left.changeType) - this.getChangeSortOrder(right.changeType);
+        if (rankDiff !== 0) return rankDiff * factor;
+      }
+
+      const nameDiff = (left.name ?? '').localeCompare(right.name ?? '', undefined, { sensitivity: 'base' });
+      if (nameDiff !== 0) return field === 'title' ? nameDiff * factor : nameDiff;
+      return Number(left.rowNumber ?? 0) - Number(right.rowNumber ?? 0);
+    });
   });
 
   ngOnInit(): void {
@@ -167,6 +189,7 @@ export class LibraryImportCardComponent implements OnInit {
 
     await this.runTask(async () => {
       this.psnPreview.set(null);
+      this.expandedPsnRow.set(null);
       const synced = await firstValueFrom(this.importService.syncPsnProfile(onlineId));
       this.psnOnlineId.set(synced.onlineId);
       this.psnStatus.set({
@@ -183,12 +206,51 @@ export class LibraryImportCardComponent implements OnInit {
 
     await this.runTask(async () => {
       this.psnPreview.set(null);
+      this.expandedPsnRow.set(null);
       const preview = await firstValueFrom(this.importService.previewPsn());
       this.psnPreview.set(preview);
       const count = Number(preview.createdMyGames ?? 0) + Number(preview.updatedMyGames ?? 0);
-      const message = `${count} PlayStation title(s) ready to import. ${preview.duplicateRows ?? 0} duplicate(s).`;
+      const unchanged = Number(preview.unchangedRows ?? 0);
+      const duplicates = Number(preview.duplicateRows ?? 0);
+      const message = `${count} PlayStation title(s) ready to import. ${unchanged} unchanged, ${duplicates} duplicate(s).`;
       this.setFeedback(message, preview.errors?.length ? 'error' : 'success');
     }, 'Could not preview PlayStation titles.');
+  }
+
+  togglePsnSort(field: PsnPreviewSortField): void {
+    if (this.psnSortField() === field) {
+      this.psnSortDirection.update((dir) => (dir === 'asc' ? 'desc' : 'asc'));
+      return;
+    }
+
+    this.psnSortField.set(field);
+    this.psnSortDirection.set('asc');
+  }
+
+  togglePsnRow(rowNumber: number | string | undefined): void {
+    const id = Number(rowNumber ?? -1);
+    this.expandedPsnRow.update((current) => (current === id ? null : id));
+  }
+
+  isPsnRowExpanded(rowNumber: number | string | undefined): boolean {
+    return this.expandedPsnRow() === Number(rowNumber ?? -1);
+  }
+
+  psnChangeBadgeClass(changeType: string | undefined): string {
+    switch ((changeType ?? '').toLowerCase()) {
+      case 'new':
+      case 'create':
+        return 'psn-badge--new';
+      case 'updated':
+      case 'update':
+        return 'psn-badge--updated';
+      case 'duplicate':
+        return 'psn-badge--duplicate';
+      case 'error':
+        return 'psn-badge--error';
+      default:
+        return 'psn-badge--unchanged';
+    }
   }
 
   async importPsn(): Promise<void> {
@@ -197,10 +259,30 @@ export class LibraryImportCardComponent implements OnInit {
     await this.runTask(async () => {
       const summary = await firstValueFrom(this.importService.importPsn());
       this.psnPreview.set(null);
+      this.expandedPsnRow.set(null);
       const message = `Imported ${summary.importedCount} PlayStation title(s).`;
       const warning = summary.errors?.[0];
       this.setFeedback(warning ? `${message} ${warning}` : message, warning ? 'neutral' : 'success');
     }, 'Could not import PlayStation titles.');
+  }
+
+  private getChangeSortOrder(changeType: string | undefined): number {
+    switch ((changeType ?? '').toLowerCase()) {
+      case 'new':
+      case 'create':
+        return 0;
+      case 'updated':
+      case 'update':
+        return 1;
+      case 'error':
+        return 2;
+      case 'duplicate':
+        return 3;
+      case 'unchanged':
+        return 4;
+      default:
+        return 5;
+    }
   }
 
   private async runTask(work: () => Promise<void>, fallbackError: string): Promise<void> {

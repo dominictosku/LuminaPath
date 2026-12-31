@@ -13,6 +13,8 @@ export type PsnProfileSyncResponse = ApiSchemas['PsnProfileSyncResponse'];
 export type PsnImportSummaryResponse = ApiSchemas['PsnImportSummaryResponse'];
 
 export type GameImportPreviewResult = ApiSchemas['GameImportPreviewResult'];
+export type GameImportPreviewItem = ApiSchemas['GameImportPreviewItem'];
+export type GameImportFieldChange = ApiSchemas['GameImportFieldChange'];
 
 export type LibraryExcelPreviewResult = ApiSchemas['LibraryExcelPreviewResult'];
 export type LibraryExcelImportResult = ApiSchemas['LibraryExcelImportResult'];

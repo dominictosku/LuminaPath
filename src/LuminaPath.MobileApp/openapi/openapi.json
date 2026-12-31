@@ -239,6 +239,16 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -9314,6 +9324,29 @@
           }
         }
       },
+      "GameImportFieldChange": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string"
+          },
+          "previousValue": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "newValue": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "GameImportPreviewItem": {
         "type": "object",
         "properties": {
@@ -9327,6 +9360,12 @@
           },
           "name": {
             "type": "string"
+          },
+          "matchedGameName": {
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "source": {
             "type": "string"
@@ -9345,6 +9384,15 @@
           },
           "error": {
             "type": "string"
+          },
+          "changes": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/GameImportFieldChange"
+            }
           }
         }
       },
@@ -9360,6 +9408,14 @@
             "format": "int32"
           },
           "duplicateRows": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "unchangedRows": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
               "integer",

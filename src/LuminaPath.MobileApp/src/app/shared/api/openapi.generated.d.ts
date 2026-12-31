@@ -314,6 +314,15 @@ export interface paths {
                     };
                     content?: never;
                 };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -5837,22 +5846,32 @@ export interface components {
             /** Format: int32 */
             weeksAtCurrentPace?: null | number | string;
         };
+        GameImportFieldChange: {
+            field?: string;
+            scope?: string;
+            previousValue?: null | string;
+            newValue?: null | string;
+        };
         GameImportPreviewItem: {
             /** Format: int32 */
             rowNumber?: number | string;
             name?: string;
+            matchedGameName?: null | string;
             source?: string;
             externalId?: string;
             gameAction?: string;
             libraryAction?: string;
             changeType?: string;
             error?: string;
+            changes?: null | components["schemas"]["GameImportFieldChange"][];
         };
         GameImportPreviewResult: {
             /** Format: int32 */
             rowsDetected?: number | string;
             /** Format: int32 */
             duplicateRows?: number | string;
+            /** Format: int32 */
+            unchangedRows?: number | string;
             /** Format: int32 */
             createdGames?: number | string;
             /** Format: int32 */

@@ -149,6 +149,77 @@
             </ul>
           </details>
         }
+        @if (psnLinked() && sortedPsnRows().length) {
+          <div class="psn-preview-list">
+            <div class="psn-preview-toolbar">
+              <span class="import-hint">Tap an entry to see exact changes</span>
+              <div class="psn-sort-controls">
+                <button
+                  type="button"
+                  class="psn-sort-chip"
+                  [class.psn-sort-chip--active]="psnSortField() === 'change'"
+                  (click)="togglePsnSort('change')">
+                  Change {{ psnSortField() === 'change' ? (psnSortDirection() === 'asc' ? '↑' : '↓') : '' }}
+                </button>
+                <button
+                  type="button"
+                  class="psn-sort-chip"
+                  [class.psn-sort-chip--active]="psnSortField() === 'title'"
+                  (click)="togglePsnSort('title')">
+                  Title {{ psnSortField() === 'title' ? (psnSortDirection() === 'asc' ? '↑' : '↓') : '' }}
+                </button>
+              </div>
+            </div>
+            <div class="psn-preview-rows">
+              @for (row of sortedPsnRows(); track row.rowNumber ?? $index) {
+                <div class="psn-preview-row" [class.psn-preview-row--open]="isPsnRowExpanded(row.rowNumber)">
+                  <button
+                    type="button"
+                    class="psn-preview-row__trigger"
+                    [attr.aria-expanded]="isPsnRowExpanded(row.rowNumber)"
+                    (click)="togglePsnRow(row.rowNumber)">
+                    <span class="psn-preview-row__title">{{ row.name || 'Untitled' }}</span>
+                    <span class="psn-badge" [class]="psnChangeBadgeClass(row.changeType)">
+                      {{ row.changeType === 'Updated' && (row.changes?.length ?? 0) > 0
+                        ? row.changeType + ' (' + row.changes?.length + ')'
+                        : row.changeType }}
+                    </span>
+                  </button>
+                  @if (isPsnRowExpanded(row.rowNumber)) {
+                    <div class="psn-preview-row__details">
+                      @if (row.externalId) {
+                        <div class="psn-preview-row__meta">PSN ID: {{ row.externalId }}</div>
+                      }
+                      @if (row.matchedGameName && row.matchedGameName !== row.name) {
+                        <div class="psn-preview-row__meta">Matched library title: {{ row.matchedGameName }}</div>
+                      }
+                      @if (row.error) {
+                        <p class="psn-preview-row__note psn-preview-row__note--error">{{ row.error }}</p>
+                      } @else if (row.changeType === 'Duplicate') {
+                        <p class="psn-preview-row__note">Duplicate of an earlier row in this import and will be skipped.</p>
+                      } @else if (!row.changes?.length) {
+                        <p class="psn-preview-row__note">No changes detected — your library already matches PlayStation.</p>
+                      } @else {
+                        <ul class="psn-diff-list">
+                          @for (change of row.changes; track change.scope + ':' + change.field) {
+                            <li class="psn-diff-item">
+                              <span class="psn-diff-item__field">{{ change.field }}</span>
+                              <span class="psn-diff-item__values">
+                                <span class="psn-diff-item__old">{{ change.previousValue || '—' }}</span>
+                                <span class="psn-diff-item__arrow">→</span>
+                                <span class="psn-diff-item__new">{{ change.newValue || '—' }}</span>
+                              </span>
+                            </li>
+                          }
+                        </ul>
+                      }
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+          </div>
+        }
         <div class="settings-card__actions">
           <ion-button
             shape="round"

@@ -31,7 +31,7 @@ public sealed partial class GameImportPipeline(IDbContextFactory<LuminaPathDbCon
         try
         {
             await context.SaveChangesAsync(cancellationToken);
-            result.RowsImported = staged.CreatedGames + staged.UpdatedGames;
+            result.RowsImported = staged.Rows.Count(row => row.ChangeType is "New" or "Updated");
             result.CreatedGames = staged.CreatedGames;
             result.UpdatedGames = staged.UpdatedGames;
             result.CreatedMyGames = staged.CreatedMyGames;
@@ -92,46 +92,79 @@ public sealed partial class GameImportPipeline(IDbContextFactory<LuminaPathDbCon
             result.RowsDetected++;
             if (game is not null && seen.Contains(game))
             {
+                preview.MatchedGameName = game.Name;
                 preview.GameAction = preview.ChangeType = "Duplicate";
                 preview.LibraryAction = "Skip";
                 result.DuplicateRows++;
                 continue;
             }
 
-            if (game is null)
+            var isNewGame = game is null;
+            bool gameChanged;
+            if (isNewGame)
             {
                 game = new Game { Name = item.Name.Trim(), Source = string.IsNullOrWhiteSpace(item.Source) ? "Excel" : item.Source };
                 context.Games.Add(game);
                 preview.GameAction = "Create";
-                preview.ChangeType = "New";
                 result.CreatedGames++;
+                ApplyNewGameValues(game, item, preview.Changes);
+                gameChanged = true;
             }
             else
             {
+                preview.MatchedGameName = game!.Name;
                 preview.GameAction = "Update";
-                preview.ChangeType = "Updated";
-                result.UpdatedGames++;
+                gameChanged = ApplyGameChanges(game, item, preview.Changes);
             }
-            ApplyGameValues(game, item);
+
             seen.Add(game);
-            EnsureExternalId(game, item);
+            if (EnsureExternalId(game, item, preview.Changes))
+            {
+                gameChanged = true;
+            }
             index.Register(game);
 
             var myGame = game.MyGames?.FirstOrDefault(entry => entry.LuminaUserId == user.Id);
-            if (myGame is null)
+            var isNewMyGame = myGame is null;
+            bool myGameChanged;
+            if (isNewMyGame)
             {
                 myGame = new MyGame { Game = game, LuminaUserId = user.Id, Status = GameStatus.Planned };
                 context.MyGames.Add(myGame);
                 preview.LibraryAction = "Create";
                 result.CreatedMyGames++;
+                ApplyNewMyGameValues(myGame, item, preview.Changes);
+                myGameChanged = true;
             }
             else
             {
                 preview.LibraryAction = "Update";
-                result.UpdatedMyGames++;
+                myGameChanged = ApplyMyGameChanges(myGame!, item, preview.Changes);
             }
 
-            ApplyMyGameValues(myGame, item);
+            if (isNewGame || isNewMyGame)
+            {
+                preview.ChangeType = "New";
+                if (!isNewGame && gameChanged)
+                {
+                    result.UpdatedGames++;
+                }
+            }
+            else if (gameChanged || myGameChanged)
+            {
+                preview.ChangeType = "Updated";
+                if (gameChanged)
+                {
+                    result.UpdatedGames++;
+                }
+                result.UpdatedMyGames++;
+            }
+            else
+            {
+                preview.ChangeType = "Unchanged";
+                result.UnchangedRows++;
+            }
+
             preview.Source = game.Source;
             if (item.ExportedId is int id) importedByExportedId[id] = game;
             if (item.ParentGameId is int parentId) parentLinks.Add((game, parentId));

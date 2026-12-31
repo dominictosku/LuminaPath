@@ -89,7 +89,7 @@ describe('LibraryImportCardComponent', () => {
   it('shows valid PSN rows and skipped title warnings separately', async () => {
     component.setTab('psn');
     importService.previewPsn.mockReturnValue(of({
-      rowsDetected: 4, createdMyGames: 1, updatedMyGames: 1, duplicateRows: 1, errors: ['Missing title ID'],
+      rowsDetected: 4, createdMyGames: 1, updatedMyGames: 1, unchangedRows: 1, duplicateRows: 1, errors: ['Missing title ID'],
     }));
     await component.previewPsn();
     expect(component.message()).toContain('2 PlayStation title(s) ready to import');
@@ -99,6 +99,48 @@ describe('LibraryImportCardComponent', () => {
     await component.importPsn();
     expect(component.message()).toContain('Imported 2 PlayStation title(s). Missing title ID');
     expect(component.messageTone()).toBe('neutral');
+  });
+
+  it('sorts PSN preview entries by change and expands a clicked row to show field diffs', async () => {
+    component.setTab('psn');
+    importService.previewPsn.mockReturnValue(of({
+      rowsDetected: 3,
+      createdMyGames: 1,
+      updatedMyGames: 1,
+      unchangedRows: 1,
+      duplicateRows: 0,
+      rows: [
+        { rowNumber: 1, name: 'Astro Bot', changeType: 'Unchanged', externalId: 'NPWR-1', changes: [] },
+        {
+          rowNumber: 2,
+          name: 'Elden Ring',
+          changeType: 'Updated',
+          externalId: 'PPSA-2',
+          changes: [{ scope: 'Library', field: 'Tracked hours', previousValue: '40 h', newValue: '47.25 h' }],
+        },
+        {
+          rowNumber: 3,
+          name: 'Returnal',
+          changeType: 'New',
+          externalId: 'PPSA-3',
+          changes: [{ scope: 'Game', field: 'Title', previousValue: null, newValue: 'Returnal' }],
+        },
+      ],
+      errors: [],
+    }));
+
+    await component.previewPsn();
+    expect(component.sortedPsnRows().map((r) => r.name)).toEqual(['Returnal', 'Elden Ring', 'Astro Bot']);
+
+    component.togglePsnSort('change');
+    expect(component.sortedPsnRows().map((r) => r.name)).toEqual(['Astro Bot', 'Elden Ring', 'Returnal']);
+
+    component.togglePsnRow(2);
+    fixture.detectChanges();
+    const text = fixture.nativeElement.textContent;
+    expect(text).toContain('Tracked hours');
+    expect(text).toContain('40 h');
+    expect(text).toContain('47.25 h');
   });
 
   it('does not import the saved PSN account while a different online ID is entered', async () => {

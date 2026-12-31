@@ -291,6 +291,18 @@
     margin-bottom: 14px;
 }
 
+.psn-preview-hint {
+    margin-top: 4px;
+    font-size: .84rem;
+    color: var(--import-muted);
+}
+
+.psn-change-cell {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
 .excel-action-stack {
     display: grid;
     grid-template-columns: 1fr;

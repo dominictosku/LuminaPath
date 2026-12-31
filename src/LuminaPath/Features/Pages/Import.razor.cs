@@ -137,7 +137,8 @@ public partial class Import
         psnBusy = true;
         try
         {
-            if (!await ConfirmAsync("Add to Library", $"Import all {ImportedGameCount} valid games from {model.PSNOnlineId}?",
+            if (!await ConfirmAsync("Add to Library",
+                    $"Apply {ImportedGameCount} change{(ImportedGameCount == 1 ? string.Empty : "s")} ({psnPreview?.CreatedMyGames ?? 0} new, {psnPreview?.UpdatedMyGames ?? 0} updated) from {model.PSNOnlineId}?",
                     "Import Games", Icons.Material.Filled.LibraryAdd)) return;
 
             var result = await psnService.ImportGames(User, games);
@@ -560,15 +561,58 @@ public partial class Import
         return importStream;
     }
 
+    GameImportPreviewItem? GetPsnPreviewItem(MyGameDto game)
+        => psnActions.TryGetValue(game, out var action) ? action : null;
+
+    string GetPsnChangeType(MyGameDto game)
+        => GetPsnPreviewItem(game)?.ChangeType ?? string.Empty;
+
+    async Task OnPsnRowClick(DataGridRowClickEventArgs<MyGameDto> args)
+    {
+        var preview = GetPsnPreviewItem(args.Item);
+        if (preview is null) return;
+
+        var parameters = new DialogParameters<ImportChangeDetailsDialog>
+        {
+            { dialog => dialog.PreviewItem, preview },
+            { dialog => dialog.IncomingGame, args.Item },
+            { dialog => dialog.ChangeColor, GetImportChangeColor(preview.ChangeType) }
+        };
+
+        var options = new DialogOptions
+        {
+            CloseButton = true,
+            CloseOnEscapeKey = true,
+            MaxWidth = MaxWidth.Medium,
+            FullWidth = true
+        };
+
+        await DialogService.ShowAsync<ImportChangeDetailsDialog>(preview.Name, parameters, options);
+    }
+
     Color GetImportChangeColor(string? changeType)
     {
         return (changeType ?? string.Empty).ToLowerInvariant() switch
         {
             "new" or "create" => Color.Success,
             "updated" or "update" => Color.Info,
+            "unchanged" => Color.Default,
             "duplicate" => Color.Warning,
             "error" => Color.Error,
             _ => Color.Default
+        };
+    }
+
+    static int GetImportChangeSortOrder(string? changeType)
+    {
+        return (changeType ?? string.Empty).ToLowerInvariant() switch
+        {
+            "new" or "create" => 0,
+            "updated" or "update" => 1,
+            "error" => 2,
+            "duplicate" => 3,
+            "unchanged" => 4,
+            _ => 5
         };
     }
 

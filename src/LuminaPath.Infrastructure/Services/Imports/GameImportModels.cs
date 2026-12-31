@@ -74,6 +74,8 @@ public sealed class GameImportPreviewResult
 
     public int DuplicateRows { get; set; }
 
+    public int UnchangedRows { get; set; }
+
     public int CreatedGames { get; set; }
 
     public int UpdatedGames { get; set; }
@@ -93,6 +95,8 @@ public sealed class GameImportPreviewItem
 
     public string Name { get; set; } = string.Empty;
 
+    public string? MatchedGameName { get; set; }
+
     public string Source { get; set; } = string.Empty;
 
     public string ExternalId { get; set; } = string.Empty;
@@ -104,4 +108,17 @@ public sealed class GameImportPreviewItem
     public string ChangeType { get; set; } = string.Empty;
 
     public string Error { get; set; } = string.Empty;
+
+    public List<GameImportFieldChange> Changes { get; } = new();
+}
+
+public sealed class GameImportFieldChange
+{
+    public string Field { get; set; } = string.Empty;
+
+    public string Scope { get; set; } = string.Empty;
+
+    public string? PreviousValue { get; set; }
+
+    public string? NewValue { get; set; }
 }

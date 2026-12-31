@@ -1,0 +1,286 @@
+@using System.Globalization
+@using LuminaPath.Core.Dtos
+@using LuminaPath.Infrastructure.Services.Imports
+
+<MudDialog Class="import-diff-dialog">
+    <TitleContent>
+        <div class="import-diff-title">
+            <div class="import-diff-title__copy">
+                <MudText Typo="Typo.h6">@DisplayTitle</MudText>
+                @if (!string.IsNullOrWhiteSpace(MatchedDifferentName))
+                {
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                        Matched catalog entry: @MatchedDifferentName
+                    </MudText>
+                }
+                else if (!string.IsNullOrWhiteSpace(PreviewItem.ExternalId))
+                {
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                        PSN ID: @PreviewItem.ExternalId
+                    </MudText>
+                }
+            </div>
+            <MudChip T="string"
+                     Size="Size.Small"
+                     Variant="Variant.Outlined"
+                     Color="@ChangeColor">
+                @PreviewItem.ChangeType
+            </MudChip>
+        </div>
+    </TitleContent>
+    <DialogContent>
+        <div class="import-diff-body">
+            <div class="import-diff-meta">
+                <span>Row #@PreviewItem.RowNumber</span>
+                @if (!string.IsNullOrWhiteSpace(PreviewItem.ExternalId))
+                {
+                    <span>ID: @PreviewItem.ExternalId</span>
+                }
+                @if (!string.IsNullOrWhiteSpace(PreviewItem.GameAction))
+                {
+                    <span>Catalog: @PreviewItem.GameAction</span>
+                }
+                @if (!string.IsNullOrWhiteSpace(PreviewItem.LibraryAction))
+                {
+                    <span>Library: @PreviewItem.LibraryAction</span>
+                }
+                @if (!string.IsNullOrWhiteSpace(PreviewItem.Source))
+                {
+                    <span>Source: @PreviewItem.Source</span>
+                }
+            </div>
+
+            @if (!string.IsNullOrWhiteSpace(PreviewItem.Error))
+            {
+                <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true">
+                    @PreviewItem.Error
+                </MudAlert>
+            }
+            else if (string.Equals(PreviewItem.ChangeType, "Duplicate", StringComparison.OrdinalIgnoreCase))
+            {
+                <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">
+                    This row matches an earlier title in this import and will be skipped.
+                </MudAlert>
+            }
+            else if (PreviewItem.Changes.Count == 0)
+            {
+                <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
+                    No field changes detected — your LuminaPath library already matches PlayStation for this title.
+                </MudAlert>
+
+                @if (IncomingGame?.MyGameInfo is { } info)
+                {
+                    <div class="import-diff-snapshot">
+                        <div class="import-diff-snapshot__item">
+                            <span>First played</span>
+                            <strong>@FormatTimestamp(info.FirstPlayed)</strong>
+                        </div>
+                        <div class="import-diff-snapshot__item">
+                            <span>Last played</span>
+                            <strong>@FormatTimestamp(info.LastPlayed)</strong>
+                        </div>
+                        <div class="import-diff-snapshot__item">
+                            <span>Tracked hours</span>
+                            <strong>@FormatHours(info.TrackedHours)</strong>
+                        </div>
+                    </div>
+                }
+            }
+            else
+            {
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                    @ChangeSummaryText
+                </MudText>
+
+                <div class="import-diff-table-wrap">
+                    <table class="import-diff-table">
+                        <thead>
+                            <tr>
+                                <th>Field</th>
+                                <th>Current</th>
+                                <th>Incoming</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var change in PreviewItem.Changes)
+                            {
+                                <tr>
+                                    <td class="import-diff-field">
+                                        <strong>@change.Field</strong>
+                                        @if (!string.IsNullOrWhiteSpace(change.Scope))
+                                        {
+                                            <span class="import-diff-scope">@change.Scope</span>
+                                        }
+                                    </td>
+                                    <td class="import-diff-old">@(string.IsNullOrWhiteSpace(change.PreviousValue) ? "—" : change.PreviousValue)</td>
+                                    <td class="import-diff-new">@(string.IsNullOrWhiteSpace(change.NewValue) ? "—" : change.NewValue)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Close" Variant="Variant.Filled" Color="Color.Primary">Close</MudButton>
+    </DialogActions>
+</MudDialog>
+
+<style>
+    .import-diff-title {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 12px;
+    }
+
+    .import-diff-title__copy {
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .import-diff-body {
+        display: grid;
+        gap: 14px;
+        min-width: 0;
+    }
+
+    .import-diff-meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        font-size: .8rem;
+        color: var(--muted, #858e8e);
+    }
+
+    .import-diff-meta span {
+        padding: 4px 10px;
+        border: 1px solid var(--line, #252c2d);
+        border-radius: 999px;
+        background: var(--panel-soft, rgba(255, 255, 255, .04));
+    }
+
+    .import-diff-snapshot {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 10px;
+    }
+
+    .import-diff-snapshot__item {
+        display: grid;
+        gap: 4px;
+        padding: 12px;
+        border: 1px solid var(--line, #252c2d);
+        border-radius: 12px;
+        background: var(--panel-soft, rgba(255, 255, 255, .04));
+    }
+
+    .import-diff-snapshot__item span {
+        font-size: .75rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        color: var(--muted, #858e8e);
+    }
+
+    .import-diff-table-wrap {
+        overflow-x: auto;
+        border: 1px solid var(--line, #252c2d);
+        border-radius: 12px;
+    }
+
+    .import-diff-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: .9rem;
+    }
+
+    .import-diff-table th,
+    .import-diff-table td {
+        padding: 10px 12px;
+        border-bottom: 1px solid var(--line, #252c2d);
+        text-align: left;
+        vertical-align: top;
+        overflow-wrap: anywhere;
+    }
+
+    .import-diff-table tr:last-child td {
+        border-bottom: 0;
+    }
+
+    .import-diff-table th {
+        font-size: .78rem;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: .04em;
+        color: var(--muted, #858e8e);
+        background: var(--bg-subtle, #101617);
+    }
+
+    .import-diff-field {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+        min-width: 140px;
+    }
+
+    .import-diff-scope {
+        padding: 2px 7px;
+        border-radius: 999px;
+        border: 1px solid var(--line, #252c2d);
+        font-size: .7rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        color: var(--muted, #858e8e);
+    }
+
+    .import-diff-old {
+        color: var(--muted, #858e8e);
+    }
+
+    .import-diff-new {
+        color: var(--mint, #b2f5cf);
+        font-weight: 600;
+    }
+</style>
+
+@code {
+    [CascadingParameter]
+    private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    [Parameter]
+    public GameImportPreviewItem PreviewItem { get; set; } = new();
+
+    [Parameter]
+    public MyGameDto? IncomingGame { get; set; }
+
+    [Parameter]
+    public Color ChangeColor { get; set; } = Color.Default;
+
+    private string DisplayTitle => string.IsNullOrWhiteSpace(PreviewItem.Name)
+        ? (IncomingGame?.Game?.Name ?? "PSN entry")
+        : PreviewItem.Name;
+
+    private string? MatchedDifferentName =>
+        !string.IsNullOrWhiteSpace(PreviewItem.MatchedGameName)
+        && !string.Equals(PreviewItem.MatchedGameName, DisplayTitle, StringComparison.OrdinalIgnoreCase)
+            ? PreviewItem.MatchedGameName
+            : null;
+
+    private string ChangeSummaryText => string.Equals(PreviewItem.ChangeType, "New", StringComparison.OrdinalIgnoreCase)
+        ? $"Importing this entry will write {PreviewItem.Changes.Count} field{(PreviewItem.Changes.Count == 1 ? string.Empty : "s")}."
+        : $"{PreviewItem.Changes.Count} field{(PreviewItem.Changes.Count == 1 ? string.Empty : "s")} will be updated on import.";
+
+    private static string FormatTimestamp(DateTime value)
+        => value == default || value.Year <= 1
+            ? "—"
+            : value.ToUniversalTime().ToString("yyyy-MM-dd HH:mm 'UTC'", CultureInfo.InvariantCulture);
+
+    private static string FormatHours(double value)
+        => value > 0
+            ? $"{value.ToString("0.##", CultureInfo.InvariantCulture)} h"
+            : "—";
+
+    private void Close() => MudDialog.Close();
+}

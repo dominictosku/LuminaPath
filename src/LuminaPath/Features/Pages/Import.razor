@@ -175,7 +175,8 @@
 					@if (PsnLinked && psnPreview is not null)
 					{
 						<MudAlert Severity="@(psnPreview.Errors.Count > 0 ? Severity.Warning : Severity.Info)" Variant="MudBlazor.Variant.Outlined" Class="steam-alert">
-							@psnPreview.CreatedMyGames new games, @psnPreview.UpdatedMyGames updates, @psnPreview.DuplicateRows duplicates and @psnPreview.Errors.Count errors.
+							@psnPreview.CreatedMyGames new games, @psnPreview.UpdatedMyGames updates, @psnPreview.UnchangedRows unchanged, @psnPreview.DuplicateRows duplicates and @psnPreview.Errors.Count errors.
+							<div class="psn-preview-hint">Click any row to inspect exact changes. Sort by the Change column to group new and updated titles.</div>
 							@foreach (var error in psnPreview.Errors.Take(10))
 							{
 								<div>@error</div>
@@ -189,25 +190,36 @@
 							<MudDataGrid T="MyGameDto"
 										 Items="@games"
 										 Filterable="true"
+										 Hover="true"
 										 SortMode="SortMode.Multiple"
+										 RowClick="OnPsnRowClick"
+										 RowStyle="cursor: pointer;"
 										 RowsPerPage="8"
 										 Elevation="0"
 										 Class="psn-games-grid">
 								<Columns>
 									<PropertyColumn Property="x => x.Game != null ? x.Game.Name : string.Empty" Title="Title" HeaderStyle="width: 260px;" />
-									<TemplateColumn Title="Change" HeaderStyle="width: 130px;">
+									<PropertyColumn Property="x => GetPsnChangeType(x)"
+													SortBy="x => GetImportChangeSortOrder(GetPsnChangeType(x))"
+													InitialDirection="SortDirection.Ascending"
+													Title="Change"
+													HeaderStyle="width: 160px;">
 										<CellTemplate>
 											@{
-												var change = psnActions[context.Item].ChangeType;
+												var preview = GetPsnPreviewItem(context.Item);
+												var change = preview?.ChangeType ?? string.Empty;
+												var changeCount = preview?.Changes.Count ?? 0;
 											}
-											<MudChip T="string"
-													 Size="Size.Small"
-													 Variant="MudBlazor.Variant.Outlined"
-													 Color="@GetImportChangeColor(change)">
-												@change
-											</MudChip>
+											<div class="psn-change-cell">
+												<MudChip T="string"
+														 Size="Size.Small"
+														 Variant="MudBlazor.Variant.Outlined"
+														 Color="@GetImportChangeColor(change)">
+													@(change == "Updated" && changeCount > 0 ? $"{change} ({changeCount})" : change)
+												</MudChip>
+											</div>
 										</CellTemplate>
-									</TemplateColumn>
+									</PropertyColumn>
 									<PropertyColumn Property="x => x.MyGameInfo != null && x.MyGameInfo.FirstPlayed != default ? x.MyGameInfo.FirstPlayed : default(DateTime?)" Title="First played" HeaderStyle="width: 160px;" />
 									<PropertyColumn Property="x => x.MyGameInfo != null && x.MyGameInfo.LastPlayed != default ? x.MyGameInfo.LastPlayed : default(DateTime?)" Title="Last played" HeaderStyle="width: 160px;" />
 									<PropertyColumn Property="x => x.MyGameInfo != null ? x.MyGameInfo.TrackedHours : default(double?)" Title="Tracked hours" HeaderStyle="width: 150px;" />
@@ -485,7 +497,10 @@
 									<PropertyColumn Property="x => x.Name" Title="Title" HeaderStyle="width: 260px;" />
 									<PropertyColumn Property="x => x.MediaAction" Title="Media" HeaderStyle="width: 130px;" />
 									<PropertyColumn Property="x => x.LibraryAction" Title="Library" HeaderStyle="width: 130px;" />
-									<TemplateColumn Title="Change" HeaderStyle="width: 130px;">
+									<PropertyColumn Property="x => x.ChangeType"
+													SortBy="x => GetImportChangeSortOrder(x.ChangeType)"
+													Title="Change"
+													HeaderStyle="width: 130px;">
 										<CellTemplate>
 											<MudChip T="string"
 													 Size="Size.Small"
@@ -494,7 +509,7 @@
 												@context.Item.ChangeType
 											</MudChip>
 										</CellTemplate>
-									</TemplateColumn>
+									</PropertyColumn>
 									<PropertyColumn Property="x => x.Status" Title="Status" HeaderStyle="width: 140px;" />
 									<PropertyColumn Property="x => x.Source" Title="Source" HeaderStyle="width: 170px;" />
 									<PropertyColumn Property="x => x.ExternalId" Title="External ID" HeaderStyle="width: 220px;" />

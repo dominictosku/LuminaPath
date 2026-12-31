@@ -20,26 +20,56 @@ namespace LuminaPath.Tests.Services
     public class PsnImportServiceTests
     {
         [Fact]
-        public async Task PreviewGames_MarksExistingPsnLibraryEntry_AsUpdated()
+        public async Task PreviewGames_MarksExistingPsnLibraryEntry_AsUnchangedWhenNothingDiffers_AndTracksExactFieldChanges()
         {
             var options = CreateOptions();
             var user = new LuminaUser { Id = "user-1", UserName = "test@example.com" };
+            var firstPlayed = new DateTime(2025, 1, 10, 12, 0, 0, DateTimeKind.Utc);
+            var lastPlayed = new DateTime(2025, 2, 15, 18, 30, 0, DateTimeKind.Utc);
 
             await using (var context = new LuminaPathDbContext(options))
             {
                 context.Users.Add(user);
-                var game = new Game
+                var unchangedGame = new Game
                 {
                     Name = "Astro Bot",
                     Source = "PSN",
+                    Platforms = Platforms.Playstation5,
                     ExternalIds = [new MediaExternalId { Provider = ExternalMediaProvider.Psn, ExternalId = "NPWR-123" }]
                 };
-                context.Games.Add(game);
+                context.Games.Add(unchangedGame);
                 context.MyGames.Add(new MyGame
                 {
-                    Game = game,
+                    Game = unchangedGame,
                     LuminaUserId = user.Id,
-                    Status = GameStatus.Playing
+                    Status = GameStatus.Playing,
+                    MyGameInfo = new()
+                    {
+                        FirstPlayed = firstPlayed,
+                        LastPlayed = lastPlayed,
+                        TrackedHours = 12.5
+                    }
+                });
+
+                var updatedGame = new Game
+                {
+                    Name = "Elden Ring",
+                    Source = "Manual",
+                    Platforms = Platforms.Playstation4,
+                    ExternalIds = []
+                };
+                context.Games.Add(updatedGame);
+                context.MyGames.Add(new MyGame
+                {
+                    Game = updatedGame,
+                    LuminaUserId = user.Id,
+                    Status = GameStatus.Playing,
+                    MyGameInfo = new()
+                    {
+                        FirstPlayed = firstPlayed,
+                        LastPlayed = lastPlayed,
+                        TrackedHours = 40
+                    }
                 });
                 await context.SaveChangesAsync();
             }
@@ -53,16 +83,78 @@ namespace LuminaPath.Tests.Services
                     {
                         Name = "Astro Bot",
                         Source = "PSN",
+                        Platforms = Platforms.Playstation5,
                         PsnId = "NPWR-123"
                     },
-                    Status = GameStatus.Playing
+                    MyGameInfo = new()
+                    {
+                        FirstPlayed = firstPlayed,
+                        LastPlayed = lastPlayed,
+                        TrackedHours = 12.5
+                    }
+                },
+                new MyGameDto
+                {
+                    Game = new GamesNoIncludeDto
+                    {
+                        Name = "Elden Ring",
+                        Source = "PSN",
+                        Platforms = Platforms.Playstation5,
+                        PsnId = "PPSA-999"
+                    },
+                    MyGameInfo = new()
+                    {
+                        FirstPlayed = firstPlayed,
+                        LastPlayed = lastPlayed.AddDays(2),
+                        TrackedHours = 47.25
+                    }
+                },
+                new MyGameDto
+                {
+                    Game = new GamesNoIncludeDto
+                    {
+                        Name = "Returnal",
+                        Source = "PSN",
+                        Platforms = Platforms.Playstation5,
+                        PsnId = "PPSA-456"
+                    },
+                    MyGameInfo = new()
+                    {
+                        FirstPlayed = firstPlayed,
+                        LastPlayed = lastPlayed,
+                        TrackedHours = 8.5
+                    }
                 }
             ]);
 
-            var row = Assert.Single(preview.Rows);
-            Assert.Equal("Updated", row.ChangeType);
-            Assert.Equal("Update", row.GameAction);
-            Assert.Equal("Update", row.LibraryAction);
+            Assert.Equal(1, preview.CreatedMyGames);
+            Assert.Equal(1, preview.UpdatedMyGames);
+            Assert.Equal(1, preview.UnchangedRows);
+
+            var unchangedRow = Assert.Single(preview.Rows, r => r.Name == "Astro Bot");
+            Assert.Equal("Unchanged", unchangedRow.ChangeType);
+            Assert.Equal("Astro Bot", unchangedRow.MatchedGameName);
+            Assert.Empty(unchangedRow.Changes);
+
+            var updatedRow = Assert.Single(preview.Rows, r => r.Name == "Elden Ring");
+            Assert.Equal("Updated", updatedRow.ChangeType);
+            Assert.Equal("Update", updatedRow.GameAction);
+            Assert.Equal("Update", updatedRow.LibraryAction);
+            Assert.Contains(updatedRow.Changes, c => c.Field == "Platforms" && c.PreviousValue == "PlayStation 4" && c.NewValue == "PlayStation 4, PlayStation 5");
+            Assert.Contains(updatedRow.Changes, c => c.Field == "PSN ID" && c.PreviousValue is null && c.NewValue == "PPSA-999");
+            Assert.Contains(updatedRow.Changes, c => c.Field == "Last played" && c.PreviousValue == "2025-02-15 18:30 UTC" && c.NewValue == "2025-02-17 18:30 UTC");
+            Assert.Contains(updatedRow.Changes, c => c.Field == "Tracked hours" && c.PreviousValue == "40 h" && c.NewValue == "47.25 h");
+            Assert.DoesNotContain(updatedRow.Changes, c => c.Field == "First played");
+            Assert.DoesNotContain(updatedRow.Changes, c => c.Field == "Source");
+
+            var newRow = Assert.Single(preview.Rows, r => r.Name == "Returnal");
+            Assert.Equal("New", newRow.ChangeType);
+            Assert.Equal("Create", newRow.GameAction);
+            Assert.Equal("Create", newRow.LibraryAction);
+            Assert.Contains(newRow.Changes, c => c.Field == "Title" && c.PreviousValue is null && c.NewValue == "Returnal");
+            Assert.Contains(newRow.Changes, c => c.Field == "PSN ID" && c.NewValue == "PPSA-456");
+            Assert.Contains(newRow.Changes, c => c.Field == "Status" && c.NewValue == "Planned");
+            Assert.Contains(newRow.Changes, c => c.Field == "Tracked hours" && c.NewValue == "8.5 h");
         }
 
         [Fact]
